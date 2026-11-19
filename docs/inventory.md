@@ -3655,3 +3655,29 @@ F5 の結果の 5 の「未解決」（床当ては (b)(c) を支持し、R1 の
 ### 進め方の記録（C4-0）
 
 - 戻し方: この節のコミットの直前のコミット 893b702 から取り出せる（docs だけ）。
+
+## C4-1: 検証モードの実装（2026-11-19。コミット 36192f2。実機・カメラでは未確認）
+
+- 実装: `tools/camera_verify_run.py`（新規。`--verify-plan`・`--verify-survey`・`--verify-record`・`--verify-report`）と、`so_arm101_camera/record.py` の純粋な関数（印・高さの基準・hover の目標・A・B の判定・δ の推定）。`test_record.py` に 50 件を足した。腕には何も送らず、シリアルもカメラも開かない（購読は `/joint_states` と `/arm_controller/controller_state`、TF は tf2_ros）。CSV は `write_verify_row` だけが書く。
+- 変えていないもの: `tools/camera_record_run.py`・`test_camera_record_static.py`・`CMakeLists.txt`・`package.xml`。
+- 試験: camera の colcon test 420 件・失敗 0。
+- 守りを外す確認（スクラッチのコピー、別の build・install）: 18 通りすべてを試験が検出した。材料（`~/so_arm101_check/c4_1/`。git 管理外。読むだけ）: `mutate.sh` sha256 `e9c8e101c6829e32d9a45cd03490bf55c6cb12f2576380991708ba4a9cf0c8da`、`mutate2.log` `373fa3f3ab94ec9854637d45085197ed9b09782e636aaebd34ed5b0f924c1f54`。
+- **control_msgs の注記**: `camera_verify_run.py` は `control_msgs` を import するが、camera の `package.xml` には宣言していない（`so_arm101_ik` の exec_depend 経由で入る）。bringup の exec_depend の整理と合わせて、C4 の後の別の段で扱う（今回は変えない）。
+- 戻し方: 実装のコミット 36192f2 の直前のコミット ec0a8f2 から取り出せる。
+
+## C4: 4 点の組と手順書（2026-11-19。docs だけ。Python は 2 回: スクラッチの計算と `--verify-plan`。実機・launch・ビルド・カメラは使っていない）
+
+- 計算: スクラッチ `c4_set4.py`（`c4_0b_offline.py` を土台。材料のコピーは sha256 が `4c00e6c0…`・`a1f32bc5…` と一致）。印は後ろの辺から 0.221 m（base_link の x = 0.1999）、y = 0、pitch −91°、Δ = t = 0（仮置き）。スクリプト sha256 `e30057f166fbc33ec2f3452070dd1b2cca17c4d6a0e475dbe77cc8a6ab5155ab`、ログ `4c07c553763c4aa7d129ab272c4187d2b4c03d938c00da6994c364299fedf1b4`、`--verify-plan` のログ `59d2c128112b8f445357d1473f30c13cbe474605b1e9e8bdffcc8a3624d18344`（スクラッチ。git 管理外）。
+- 格子 30 通り（dx 5 × h 6）のうち届くのは 9 通り。4 点の組は 126 通りで、すべて有効。最悪の標準偏差 0.645°（lift 0.645、elbow 0.497）。
+- **決まった 4 点**（(dx, h)、TCP の目標、q_goal の度、最も近い関節の端）: V01 (0, 0.075)・0.1999 0 0.0726・−0.00 −10.83 13.36 88.47 0・0.114 rad、V02 (0.02, 0.062)・0.2199 0 0.0596・−0.00 −0.62 7.42 84.20 0・0.188 rad、V03 (0.02, 0.075)・0.2199 0 0.0726・−0.00 −0.83 2.15 89.68 0・0.093 rad、V04 (0.04, 0.062)・0.2399 0 0.0596・−0.00 9.62 −5.61 86.99 0・0.140 rad（最も近い端は 4 点とも wrist_flex の Q_MAX 側）。固定あごの最低点は REF_POINT と同じ z（ID 1 の面から 55.7 mm と 68.7 mm。Δ = t = 0）。`--verify-plan` と一致（目標は小数 4 桁、q_goal は小数 2 桁）。
+- 手順書 `docs/camera_c4_real_check.md`: 机の準備（印・Δ・t）、D4、調査、(a)・S01、C4-b（4 点。順番 V01 → V02 → V04 → V03）、S02、`--verify-report`。V03 を送る前の条件（余裕 0.08 rad 以上など）、定規で腕を押していないかの判定（`q_read` と move の CSV の `q_meas_after` の差 0.005 rad 以内）を入れた。
+- **名前**: ID 1 の記録の段は「(a)・S01（と S02）」と呼ぶ。「C4-a」は使わない。**元の C4-a（ID 0 と FK の比較）は道具が無いので今回は行わない。(a) と (b) で、カメラと FK をそれぞれ定規と比べるので、目的は覆える。**
+- ID 1 の中心は見えないので、定規の X・Y は黒い枠の辺（後ろの辺・右の辺）から測り、D4 の一辺 s の半分で直す: X = ax − s/2、Y = ay − s/2。置いたあとの ID 1 の中心も、辺から測って `--mark-rear` に入れる（hover の目標はその中心から出す）。
+- 判定の数字（ユーザーの承認）: (a) は水平 10 mm 以下合格・10〜20 mm 注意・20 mm 超不合格、高さ 10 mm、傾き 10°、ばらつき 1 mm。`reference − q_goal` は 0.04 rad。S02 は S01 との差 3 mm 以下（推測）。
+- 戻し方: この節のコミットの直前のコミット 2864406 から取り出せる（docs だけ）。
+
+## 別件の記録（2026-11-19。遠隔の作業者向け。コードは変えていない）
+
+- `docs/calibration_new_arm_remote.md`（別の PC・別の腕を、その腕専用の yaml のコピーで校正する手順。git で管理するファイルには触れない）を追加し、`vr_follow_quickstart.md` から参照した（コミット af934e9、ef211a3、2864406）。
+- **残課題 1（~ の件）**: ドライバが `calibration_file` の `~` を展開しない。`calibration_file:=~/…` は、ドライバに `~` のまま渡り、`cannot read calibration '~/…'; bad file` で起動に失敗する。今は docs で `$HOME` か絶対パスを使うよう注意している。ドライバの変更は別の段で扱う。
+- **残課題 2（Goal_Velocity の件）**: 遠隔の腕で、起動時に shoulder_pan の Goal_Velocity = 2400 を理由に起動が拒否された。電源の入れ直しで 0 に戻るかの確認待ち。Goal_Velocity は SRAM の項目と推定しているが、実機では未確認。
