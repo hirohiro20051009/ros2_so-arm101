@@ -47,6 +47,12 @@ DEG = 180.0 / math.pi
 T_Q_DEG = ps.T_POSE_DEG
 AT_POSE_TOL_RAD = 0.02  # "at T" / "at R": every joint this close (the same as jo.R_Q_MAX_RAD)
 FLOOR_TCP_Z_M = ps.TCP_Z_MIN  # 0.058 m (decision 3); the checks of ik_move are not changed
+NO_R_MESSAGE = ('no candidate for R (view margin, floor, ik_move limits). The camera is probably '
+                'too near: move the camera farther away, put it again and start with a new '
+                '--session. Stop and report')
+CAMERA_WARNING_LINE = ('The camera warnings above do not stop this tool. If the camera is too '
+                       'near, moving it farther away and putting it again is recommended; decide '
+                       'whether to go on.')
 COARSE_NORMAL_N = 4  # decision H: four normal points, four spare ones
 COARSE_NEED = 3  # fewer detected than this: the spare points are used; fewer after them: stop
 R_ROUND_DEG = 0.1  # the angles of R are rounded to this, so that the two commands agree

@@ -28,7 +28,7 @@ from so_arm101_camera import pose_selection as ps
 from so_arm101_camera import record as rec
 from so_arm101_ik import ik_move
 from so_arm101_ik import step_runner as sr
-from test_joint_offsets import camera_at, CHAIN, OFFSET
+from test_joint_offsets import camera_at, CHAIN, OFFSET, ROOT
 from test_record import FakeIo, MOUNT, Q_T, _chain
 
 T_DEG = au.T_Q_DEG
@@ -484,3 +484,16 @@ def test_record_frames_default_is_unchanged_and_forty_can_be_asked_for(tmp_path)
     assert len(forty.match.matched) == 40
     also = rec.RecordLoop(FakeIo(many), _chain(), MOUNT, None, {}).measure(frames=40)
     assert len(also.match.matched) == 40
+
+
+def test_the_messages_ask_for_the_camera_to_be_moved_farther_away():
+    assert 'farther away' in au.NO_R_MESSAGE and 'put it again' in au.NO_R_MESSAGE
+    assert 'no candidate for R' in au.NO_R_MESSAGE
+    line = au.CAMERA_WARNING_LINE
+    assert 'farther away' in line and 'decide whether to go on' in line
+    assert 'do not stop' in line
+
+
+def test_the_tool_prints_those_messages():
+    text = (ROOT / 'tools' / 'camera_auto_run.py').read_text(encoding='utf-8')
+    assert 'au.NO_R_MESSAGE' in text and 'au.CAMERA_WARNING_LINE' in text

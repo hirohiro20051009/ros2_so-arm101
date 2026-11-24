@@ -255,7 +255,9 @@ def camera_warnings(t, center=WORK_CENTER):
     distance = float(np.linalg.norm(t - np.asarray(center, dtype=float)))
     if distance < CAMERA_MIN_DISTANCE_M:
         out.append(('CAMERA_TOO_CLOSE',
-                    f'{distance:.2f} m from the work area (at least {CAMERA_MIN_DISTANCE_M} m)'))
+                    f'{distance:.2f} m from the work area (at least {CAMERA_MIN_DISTANCE_M} m). '
+                    'A candidate of R is very likely not found. Moving the camera farther away '
+                    'and putting it again is recommended'))
     if t[2] < CAMERA_MIN_HEIGHT_M:
         out.append(('CAMERA_TOO_LOW',
                     f'{t[2]:.2f} m high (at least {CAMERA_MIN_HEIGHT_M} m)'))

@@ -394,7 +394,7 @@ def cmd_coarse(ctx, mnode):
     if not options:
         state.update(stage='aborted', reason='no candidate for R')
         au.save_state(paths, state)
-        ctx.event('no candidate for R (view margin, floor, ik_move limits): stop and report')
+        ctx.event(au.NO_R_MESSAGE)
         return EXIT_NOT_SEEN
     state.update(stage='coarse', rough={'rotation': rotation, 'translation': translation},
                  camera_warnings=warnings, r_candidates=options, r_index=0, spots=[], r_obs=[],
@@ -402,8 +402,7 @@ def cmd_coarse(ctx, mnode):
     au.save_state(paths, state)
     print(f'rough camera position (base_link): {[round(float(v), 3) for v in translation]}')
     if warnings:
-        print('The camera warnings above do not stop this tool. Decide whether to put the camera '
-              'again before going on.')
+        print(au.CAMERA_WARNING_LINE)
     for line in r_lines(state):
         print(line)
     return EXIT_OK

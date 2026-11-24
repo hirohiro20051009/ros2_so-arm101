@@ -368,3 +368,11 @@ def test_the_information_of_the_selection_equals_that_of_the_fit():
     blocks = ps.info_blocks(ps.candidates_from_q(CHAIN, OFFSET, q), CHAIN, OFFSET, w['t'])
     total = blocks.sum(axis=0) + ps.height_info(SPOTS, w['t'])
     assert np.allclose(jw.T @ jw, total, rtol=1e-6, atol=1e-6 * np.abs(total).max())
+
+
+def test_the_too_close_warning_says_that_r_is_not_found_and_to_move_the_camera_away():
+    warnings = dict(ps.camera_warnings(np.array([0.65, 0.0, 0.45])))  # 0.55 m from the work area
+    text = warnings['CAMERA_TOO_CLOSE']
+    assert 'very likely not found' in text
+    assert 'farther away' in text and 'putting it again' in text
+    assert 'CAMERA_TOO_CLOSE' not in dict(ps.camera_warnings(np.array([0.8, 0.0, 0.6])))
