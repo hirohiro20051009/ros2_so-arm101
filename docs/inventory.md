@@ -3802,3 +3802,21 @@ F5 の結果の 5 の「未解決」（床当ては (b)(c) を支持し、R1 の
 - **判定**（ユーザーの基準: lift・elbow が 0.5° 以下、wrist_flex が 1.5° 以下）: **「入れる」を満たす**。ID 1 を 2 か所（できれば奥行き方向に 0.25 m 程度離す。0.15 m でも、y 方向でも、仮想の姿勢を足せば満たす）、ID 0 の姿勢を 5〜8 点にする。入れない場合の先端の誤差（実際のずれが 6° なら約 7 mm、最大 12〜14 mm）は、入れる場合（約 1〜2 mm）より大きい。実際のずれが 1° 以下なら差は小さい（1.1〜1.3 mm と 1.0〜1.4 mm）。
 - 限界: 線形化と雑音の仮定による。**カメラの位置・姿勢が C2 のときと違うと、可視性の条件が変わる**（±5 cm・±5° の余裕を入れてある）。ID 1 の高さの σ_h と台紙の厚みの共通のずれ（S1 の (e)）は、ここでは σ_h に含めた。
 - 戻し方: この節のコミットの直前のコミット de6ee29 から取り出せる（docs だけ）。
+
+## グリッパーの段 1: gripper の保護の ERR（電流・過負荷）を FAULT にしない（2026-11-24。コミット 52fab96。実機では未確認）
+
+- **目的**: 硬いもの（木片）を掴むと、gripper が電流・過負荷の ERR（0x08・0x20）を立て、`sync_read` 全体が失敗して FAULT がラッチされ、全関節の送信が止まる（再起動まで戻らない）。この ERR だけを、失敗にしないようにする。
+- **変更（`so_arm101_hardware`）**:
+  - `Sts3215Bus::set_tolerated_error(id, mask)`（ID ごと。既定は全 ID で 0）。`receive_status` は、ERR のビットのうち許容した以外が 1 つでも立てば従来どおり `ServoError`。許容したビットだけなら、応答のデータを使い、`BusCounters::tolerated_err`（`to_string()` の末尾に `tolerated_err=<n>`）で数える。直近の許容した ERR とその ID は `last_tolerated_error()`・`last_tolerated_id()`（`last_servo_error()` は変えない）。許容した応答でも、データの長さが合わなければ従来どおり `BadFrame`（数えない）。
+  - `Sts3215System`: `on_configure` で、**kind が `LinearPercent` の関節の ID**（ID の番号は書かない）に `kGripperToleratedError = 0x28` を設定する。**書き込みモードだけ**（`read_only` は変えない: gripper の ERR は従来どおり読みの失敗）。起動時の INFO 1 行（関節の名前・ID・mask・ビットの名前）。許容した ERR は、`read()` の中で 5 秒に 1 回の WARN（関節・ID・値・ビットの名前・回数）。`deactivated.` の行は、バスのカウンタ経由で `tolerated_err=<n>` を含む。`tolerated_err_total()` を追加。
+  - 許容は**コードの定数**（xacro・launch の引数にしていない）。xacro・launch・controllers.yaml・vr_follow は変えていない。
+- **入れなかったもの**: 段 1.5（gripper だけの Torque_Limit）。温度・電流・負荷の読み取り（段 2。bringup の動作中に別のツールでバスを読む手順は書かない）。
+- **試験**（`so_arm101_hardware` 全体: 155 件、失敗 0。以前は 138 件）:
+  - バス 5 件（`test_sts3215_bus.cpp`）: 0x20・0x08・0x28 が通る（データが使われ、ほかの関節の読みも失われない）、許容以外のビット（温度・電圧・温度+過負荷・角度+過負荷・センサ・角度）は失敗、ID ごと・既定は許さない・解除、単発の `read`、ERR の応答にデータが無ければ `BadFrame`（数えない）。
+  - システム 12 件（`test_sts3215_system.cpp` の `GripperTolerance`）: gripper の過負荷で全関節の読みと送信が続く（NaN にならない）、0x08・0x28、許容以外のビットは FAULT、gripper 以外の ID 1〜5 は 0x20・0x08 で FAULT、ラッチが残らず再起動できる、read_only は従来どおり、データの無い応答は読みの失敗、**kind で決まり ID の番号に依存しない**（gripper を id 3、elbow_flex を id 6 にした構成）、起動の INFO、WARN は 5 秒に 1 回でビットの名前が出る、許容が無ければ WARN なし、`deactivated.` の行。
+  - `fake_servo.hpp` に `set_err_without_data`、`Rig` に gripper の ID の引数を足した。既存の `ServoErrorByteLatchesUntilProcessRestart` などは通る。`test_bus_stale.cpp` の `to_string` の期待値に ` tolerated_err=0` を足した（書式を変えたため）。
+  - 1 回目の全体実行で、`BusFixCycleImpact`（周期の時間の試験）が 1 回落ちた（`failed_cycles` 1）。同じ試験は単独で 3 回通り、2 回目の全体実行も通った。**並列実行の負荷による不安定さの可能性がある（原因は未確認）。**
+- **前提（実機で確かめる）**: 本物のサーボが、ERR を立てた応答にも位置のデータを付けること。付けなければ `BadFrame`（読みの失敗）になり、段 1 の効果は無い。手順書 `docs/gripper_stage1_real_check.md`（柔らかいもの → 木片 5 秒以内 → 10 秒まで。温度は読まない）。**実機の確認は未実施。**
+- **安全上の注意**: 段 1 は、保護の ERR を FAULT にしないだけで、**掴む力は制限しない**。掴んだままだとサーボが保護の限界まで押し続ける。サーボ自身の保護（Protection_Current・Overload_Torque）が最後の砦のまま。保護でサーボがトルクを切るかは未確認（切れば monitor の Torque_Enable の確認で別の FAULT になる）。
+- **残課題（未着手）**: 段 1.5（gripper の Torque_Limit の引数化）、段 2（Present_Load・Present_Current・温度の読み取り。アドレスの確認、effort の state interface、xacro の変更）、段 3（接触での目標の戻し）。
+- 戻し方: コードの戻しは、実装のコミット 52fab96 の直前のコミット 6806627 から取り出せる。この節と手順書の追加は、この節のコミットの直前のコミット 52fab96 から取り出せる（docs だけ）。
