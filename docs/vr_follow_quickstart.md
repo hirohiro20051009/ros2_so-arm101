@@ -98,6 +98,22 @@ python3 -u tools/ik_move_run.py --joints-deg 0 -22 30 83 0
 - **RViz**（bringup が起動する RViz の Joints タブで、同じ関節値へ動かす。実績あり。手順は `docs/zero_offset_apply_real_check.md` の段 c）。**elbow は +91° より上にしない。**
 - 折りたたみへ戻すときは、ik_move が `GOAL_FLOOR`（先端 z が 0.048 m 未満）で拒否することがある。そのときは RViz で戻す。
 
+### 実際の VR を接続するとき（2026-11-20 の遠隔の実機の結果。**リポジトリでは未確認の部分あり**）
+
+- **起動の順**: bringup（端末 A）が先、`vr_follow`（端末 B）が後（遠隔では、この順で動いた）。
+- **静的 TF**: pose の `frame_id` を `base_link` にできないときは、`base_link` から VR の基準の座標系への静的 TF を出す。遠隔では、`frame_id` が `xr_calibrated`、変換は**回転なし（qw = 1）・並進 0** だった。書き方の例（Humble。別の端末で。`source` は上と同じ）:
+
+```bash
+ros2 run tf2_ros static_transform_publisher --x 0 --y 0 --z 0 --qx 0 --qy 0 --qz 0 --qw 1 --frame-id base_link --child-frame-id xr_calibrated
+```
+
+- **VR 側が出す座標**: 腕の座標系（x 前・y 左・z 上）で、**コントローラの初期位置からの差分**を送る。クラッチは、押した瞬間の手の位置を基準にするので、差分でも絶対位置でも動くが、向きが腕の軸と合っている必要がある（合わないときは `input_rotation_rpy_deg`）。
+- **クラッチの前に T へ移す**: 折りたたみ姿勢のままだと、クラッチが `REFUSED RANGE`（や `REFUSED FLOOR`）で拒否される。上の「作業姿勢への移り方」で T（0, −22, 30, 83, 0 度）へ移してから押す。遠隔でも、これで解決した。
+- **範囲の端**: 手を大きく動かすと、関節の範囲の端で `HOLD_RANGE`（`JOINT_RANGE`）になって止まり、手を戻すと急に再開する。使い勝手の課題として記録している（8 章）。対策は未定。
+- **orientation（コードで確かめたことだけ。実機で向きを確かめていない）**: 目標の姿勢は、手の基準からの相対の回転（倍率はかけない）を `input_rotation_rpy_deg` の R_fix で `base_link` の軸に直し、腕の基準の姿勢にかけたもの。腕は pitch と roll だけを作り、手の yaw は伝わらない（5 章）。**手を傾けたとき、腕がどちらへ傾くかは、実機で確かめていない。**
+- **硬いものを掴むとき（注意）**: 今のドライバは、**gripper が電流・過負荷の保護（ERR）を出すと、FAULT がラッチされて全関節の書き込みが止まり、再起動するまで戻らない**（その後、読みの失敗が 10 回続くと関節の値が NaN になり、TF の `gripper_link` が NaN の `TF_DENORMALIZED_QUATERNION` が出る）。**木片のような硬いものを閉じたまま強く掴むと、これが起きうる**（遠隔で、木片を掴むと全体が止まった。ERR のログは取れていない）。柔らかいものでの様子は、報告を受けていない。グリッパーへの `max_effort` は Humble のコントローラでは使われず、掴む力は制限できない。対策（段 1）は計画中で、入るまでは、強く掴まない。止まったら、bringup を再起動する。
+- `max_consecutive_failures` の説明は、launch の引数にした後に書く。
+
 ## 4. VR 側が出すもの、ノードが出すもの
 
 VR 側が出す（トピック名は `config/vr_follow.yaml` の `joy_topic`・`pose_topic` で変えるか、launch で remap する）:
@@ -218,3 +234,6 @@ ros2 node list --no-daemon
 8. **HOLD 中の IK の比べ方の修正**（f34a6c2）は、実機・モックで未確認。次に jump を行うときに、再開の瞬間の `ik_jump` が小さいことを見る。
 9. **手の yaw は腕に伝わらない**（5 関節。設計上の制約）。
 10. **入力の QoS**: Joy・PoseStamped の購読は RELIABLE。VR のブリッジが BEST_EFFORT だと届かない（`ros2 topic info --verbose` で確かめる）。ブリッジ側を RELIABLE にするか、ノードの QoS を変える（コードの変更。未対応）。
+11. **範囲の端の使い勝手**と **5 関節の不足**（2026-11-20、実際の VR）: 別に議論する。調査だけ（`inventory.md` の「別件の記録（2026-11-24）」）。
+12. **硬いものを掴むと FAULT で全体が止まる**（グリッパーの保護の ERR）: 段階案を `inventory.md` に記録した。計画と承認の後に実装する。
+13. **VR のカメラの位置・姿勢で、入力が途切れる**: 今の作業の最後に、計画の一つとして挙げる（ユーザーの判断）。今は対策を作らない。関係する判定（`stale_s`、飛び、再開の条件）は `inventory.md` に整理した。
