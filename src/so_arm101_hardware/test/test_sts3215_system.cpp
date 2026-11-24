@@ -33,7 +33,7 @@ const int kPresent[] = {2097, 2029, 1975, 2037, 2064, 2400};
 
 struct Rig
 {
-  fake::FakeServos servos{{1, 2, 3, 4, 5, 6}, 6};
+  fake::FakeServos servos;
   std::string cal_file;  // cal より先に宣言する（初期化の順序）
   Calibration cal;
   std::unique_ptr<Sts3215System> sys;
@@ -41,10 +41,11 @@ struct Rig
   std::vector<hardware_interface::StateInterface> states;
   double t{0.0};
 
-  explicit Rig(const std::string & yaml = CALIBRATION_YAML)
-  : cal_file(yaml), cal(load_calibration(yaml))
+  /// gripper_id は、偽サーボのうち gripper の値（トルク系の EEPROM）を持たせる ID。yaml の gripper の id と合わせる。
+  explicit Rig(const std::string & yaml = CALIBRATION_YAML, uint8_t gripper_id = 6)
+  : servos({1, 2, 3, 4, 5, 6}, gripper_id), cal_file(yaml), cal(load_calibration(yaml))
   {
-    for (int i = 0; i < 6; ++i) {servos.set_present(i + 1, kPresent[i]);}
+    for (int i = 0; i < 6; ++i) {servos.set_present(cal.joints[i].id, kPresent[i]);}
     // 実機の EEPROM は yaml のキャリブレーションと一致している（段階2c-1a: 不一致なら書き込みモードは拒否する）。
     // 試験の homing_offset は正の値だけ（sign-magnitude でも同じ値）。
     for (const auto & j : cal.joints) {
@@ -989,4 +990,203 @@ TEST(LogCaptureGuard, RestoresTheHandlerWhenTheScopeEnds)
     EXPECT_NE(rcutils_logging_get_output_handler(), before);
   }
   EXPECT_EQ(rcutils_logging_get_output_handler(), before);
+}
+
+// ---------------------------------------------------------------- gripper の保護の ERR を許す（段 1）
+namespace
+{
+/// fixture の elbow_flex と gripper の id を入れ替えた yaml（gripper が id 3、elbow_flex が id 6）。
+std::string fixture_with_gripper_at_id3()
+{
+  std::ifstream in(CALIBRATION_YAML);
+  std::stringstream ss;
+  ss << in.rdbuf();
+  std::string text = ss.str();
+  const std::string elbow = "elbow_flex: {id: 3,";
+  const std::string grip = "gripper: {id: 6,";
+  const size_t pe = text.find(elbow);
+  const size_t pg = text.find(grip);
+  EXPECT_NE(pe, std::string::npos);
+  EXPECT_NE(pg, std::string::npos);
+  if (pe == std::string::npos || pg == std::string::npos) {return CALIBRATION_YAML;}
+  text.replace(pg, grip.size(), "gripper: {id: 3,");
+  text.replace(text.find(elbow), elbow.size(), "elbow_flex: {id: 6,");
+  const std::string path = ::testing::TempDir() + "gripper_at_id3_fixture.yaml";
+  std::ofstream(path) << text;
+  return path;
+}
+}  // namespace
+
+TEST(GripperTolerance, OverloadOnTheGripperDoesNotStopTheArmOrTheReads)
+{
+  Rig r;
+  ASSERT_TRUE(r.start());
+  r.cycle(3);
+  const auto sent = r.servos.instruction_counts().at(0x83);
+  r.servos.set_err(6, 0x20);  // gripper: 過負荷の保護（木片を掴んだ状態）
+  r.servos.set_present(1, 2200);
+  r.servos.set_present(6, 2500);
+  r.cycle(40);  // 0.8 s: 1 Hz ではない monitor_period_s=0.1 の監視も数回通る
+  EXPECT_FALSE(r.sys->fault_latched());
+  EXPECT_GT(r.sys->tolerated_err_total(), 0u);
+  EXPECT_EQ(r.sys->failed_cycles_total(), 0u);
+  // 全関節の読みが更新され続ける（NaN にならない）。gripper の応答のデータも使われる
+  for (int i = 0; i < 6; ++i) {EXPECT_TRUE(std::isfinite(r.position(i))) << i;}
+  EXPECT_NEAR(r.position(0), r.rad_of(0, 2200), 1e-6);
+  EXPECT_NEAR(r.position(5), r.rad_of(5, 2500), 1e-6);
+  EXPECT_GT(r.servos.instruction_counts().at(0x83), sent + 30) << "Goal_Position keeps being sent";
+}
+
+TEST(GripperTolerance, CurrentAndOverloadBitsAreBothTolerated)
+{
+  for (uint8_t err : {0x08, 0x28}) {
+    Rig r;
+    ASSERT_TRUE(r.start());
+    r.servos.set_err(6, err);
+    r.cycle(15);
+    EXPECT_FALSE(r.sys->fault_latched()) << int(err);
+    EXPECT_GT(r.sys->tolerated_err_total(), 0u) << int(err);
+  }
+}
+
+TEST(GripperTolerance, OtherBitsOnTheGripperStillRaiseTheFault)
+{
+  for (uint8_t err : {0x04, 0x01, 0x24, 0x30, 0x02, 0x10}) {  // 温度・電圧・温度+過負荷・角度+過負荷・センサ・角度
+    Rig r;
+    ASSERT_TRUE(r.start());
+    r.cycle(3);
+    r.servos.set_err(6, err);
+    r.cycle(3);
+    EXPECT_TRUE(r.sys->fault_latched()) << "err 0x" << std::hex << int(err);
+    EXPECT_NE(r.sys->fault_reason().find("protection"), std::string::npos);
+  }
+}
+
+TEST(GripperTolerance, EveryOtherJointStillRaisesTheFaultOnOverloadOrCurrent)
+{
+  for (int id = 1; id <= 5; ++id) {
+    for (uint8_t err : {0x20, 0x08}) {
+      Rig r;
+      ASSERT_TRUE(r.start());
+      r.cycle(3);
+      r.servos.set_err(id, err);
+      r.cycle(3);
+      EXPECT_TRUE(r.sys->fault_latched()) << "id " << id << " err 0x" << std::hex << int(err);
+    }
+  }
+}
+
+TEST(GripperTolerance, AToleratedErrDoesNotLatchAndTheSystemCanBeRestarted)
+{
+  Rig r;
+  ASSERT_TRUE(r.start());
+  r.servos.set_err(6, 0x20);
+  r.cycle(10);
+  ASSERT_EQ(r.deactivate(), CallbackReturn::SUCCESS);
+  r.servos.set_err(6, 0);
+  EXPECT_EQ(r.activate(), CallbackReturn::SUCCESS) << "no latch is left by a tolerated ERR";
+  EXPECT_FALSE(r.sys->fault_latched());
+}
+
+TEST(GripperTolerance, ReadOnlyModeIsUnchangedAGripperErrIsStillAReadFailure)
+{
+  Rig r;
+  ASSERT_TRUE(r.init({}, true));
+  ASSERT_EQ(r.configure(), CallbackReturn::SUCCESS);
+  ASSERT_EQ(r.activate(), CallbackReturn::SUCCESS);
+  r.cycle(3);
+  EXPECT_EQ(r.sys->failed_cycles_total(), 0u);
+  r.servos.set_err(6, 0x20);
+  r.cycle(3);
+  EXPECT_GT(r.sys->failed_cycles_total(), 0u);
+  EXPECT_EQ(r.sys->tolerated_err_total(), 0u);
+}
+
+TEST(GripperTolerance, AResponseWithoutDataIsAReadFailureNotASilentSuccess)
+{
+  // 段 1 の前提が崩れる場合（サーボが ERR を立てた応答にデータを付けない）: 許容していても読みの失敗になる
+  Rig r;
+  ASSERT_TRUE(r.start());
+  r.cycle(3);
+  r.servos.set_err(6, 0x20);
+  r.servos.set_err_without_data(6, true);
+  r.cycle(3);
+  EXPECT_GT(r.sys->failed_cycles_total(), 0u);
+  EXPECT_EQ(r.sys->tolerated_err_total(), 0u);
+  EXPECT_FALSE(r.sys->fault_latched()) << "a bad frame is a read failure, not a latched protection fault";
+}
+
+TEST(GripperTolerance, ItFollowsTheJointKindNotTheIdNumber)
+{
+  // gripper（kind linear_percent）を id 3 に、elbow_flex を id 6 にした構成
+  const std::string yaml = fixture_with_gripper_at_id3();
+  LogCapture log;
+  Rig r(yaml, 3);
+  ASSERT_EQ(r.cal.joints[5].name, "gripper");
+  ASSERT_EQ(r.cal.joints[5].id, 3);
+  ASSERT_EQ(r.cal.joints[2].id, 6);
+  ASSERT_TRUE(r.start());
+  EXPECT_TRUE(log.has_text("on joint 'gripper' id=3 (kind LinearPercent)"));
+  EXPECT_FALSE(log.has_text("id=6 (kind LinearPercent)"));
+  r.cycle(3);
+  r.servos.set_err(3, 0x20);  // gripper の ID（3）の ERR は許す
+  r.cycle(20);
+  EXPECT_FALSE(r.sys->fault_latched());
+  EXPECT_GT(r.sys->tolerated_err_total(), 0u);
+  r.servos.set_err(3, 0);
+  r.servos.set_err(6, 0x20);  // 元の gripper の番号（6）は今は elbow_flex: 許さない
+  r.cycle(5);
+  EXPECT_TRUE(r.sys->fault_latched());
+}
+
+TEST(GripperTolerance, StartupInfoNamesTheJointTheIdAndTheMask)
+{
+  LogCapture log;
+  Rig r;
+  ASSERT_TRUE(r.start());
+  EXPECT_EQ(log.count(RCUTILS_LOG_SEVERITY_INFO, "tolerating servo ERR bits 0x28 (current+overload) on joint "
+      "'gripper' id=6 (kind LinearPercent)"), 1);
+  // 読み取り専用では許さないので、この行は出ない
+  LogCapture log2;
+  Rig r2;
+  ASSERT_TRUE(r2.init({}, true));
+  ASSERT_EQ(r2.configure(), CallbackReturn::SUCCESS);
+  EXPECT_FALSE(log2.has_text("tolerating servo ERR"));
+}
+
+TEST(GripperTolerance, WarnIsAtMostOnceEveryFiveSecondsAndNamesTheBits)
+{
+  LogCapture log;
+  Rig r;
+  ASSERT_TRUE(r.start());
+  r.servos.set_err(6, 0x20);
+  r.cycle(300);  // 6 秒（周期 0.02 s）。1 周期目と 5 秒後の 2 回だけ
+  EXPECT_FALSE(r.sys->fault_latched());
+  EXPECT_EQ(log.count(RCUTILS_LOG_SEVERITY_WARN, "servo ERR tolerated on joint 'gripper' id=6: 0x20 (overload)"), 2);
+  EXPECT_EQ(log.count(RCUTILS_LOG_SEVERITY_ERROR, "FAULT"), 0);
+  EXPECT_GT(r.sys->tolerated_err_total(), 300u);
+}
+
+TEST(GripperTolerance, NoWarnWithoutAToleratedErr)
+{
+  LogCapture log;
+  Rig r;
+  ASSERT_TRUE(r.start());
+  r.cycle(300);
+  EXPECT_EQ(log.count(RCUTILS_LOG_SEVERITY_WARN, "servo ERR tolerated"), 0);
+  EXPECT_EQ(r.sys->tolerated_err_total(), 0u);
+}
+
+TEST(GripperTolerance, DeactivatedLineCarriesTheToleratedErrCount)
+{
+  LogCapture log;
+  Rig r;
+  ASSERT_TRUE(r.start());
+  r.cycle(3);
+  r.servos.set_err(6, 0x20);
+  r.cycle(10);
+  ASSERT_EQ(r.deactivate(), CallbackReturn::SUCCESS);
+  EXPECT_TRUE(log.has_text("deactivated. reads="));
+  EXPECT_TRUE(log.has_text("tolerated_err="));
+  EXPECT_FALSE(log.has_text("tolerated_err=0"));
 }

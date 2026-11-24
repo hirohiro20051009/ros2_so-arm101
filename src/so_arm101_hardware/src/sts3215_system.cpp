@@ -341,6 +341,21 @@ hardware_interface::CallbackReturn Sts3215System::on_configure(const rclcpp_life
     bus_ = std::move(wb);
   }
   bus_->set_drain_quiet(std::chrono::milliseconds(drain_quiet_ms_));
+  tolerated_warned_ = 0;
+  last_tolerated_warn_s_ = -1e9;
+  if (!read_only_) {
+    // 関節の種類で決める（ID の番号は書かない）: kind が LinearPercent（gripper）の関節の ID だけ、電流・過負荷の ERR を許す
+    for (const JointCalibration * c : cal_) {
+      if (c->kind == JointKind::LinearPercent) {
+        bus_->set_tolerated_error(c->id, kGripperToleratedError);
+        RCLCPP_INFO(
+          logger(), "tolerating servo ERR bits 0x%02X (%s) on joint '%s' id=%d (kind LinearPercent): a gripper "
+          "protection ERR no longer stops the read of all joints; any other ERR bit, or any other joint, still "
+          "causes a FAULT", kGripperToleratedError, describe_servo_error(kGripperToleratedError).c_str(),
+          c->name.c_str(), int(c->id));
+      }
+    }
+  }
   if (!run_diagnostics() || !run_servo_config_diagnostics()) {
     port_.close();
     bus_.reset();
@@ -474,6 +489,12 @@ unsigned long Sts3215System::failed_cycles_total() const
   return failed_cycles_;
 }
 
+unsigned long Sts3215System::tolerated_err_total() const
+{
+  std::lock_guard<std::mutex> lock(mu_);
+  return bus_ ? bus_->counters().tolerated_err : 0;
+}
+
 hardware_interface::return_type Sts3215System::read(const rclcpp::Time & time, const rclcpp::Duration & period)
 {
   std::lock_guard<std::mutex> lock(mu_);
@@ -488,6 +509,23 @@ hardware_interface::return_type Sts3215System::read(const rclcpp::Time & time, c
     std::string why2;
     ok = read_raw_positions(&raw, &why2, &st);
     if (!ok) {why = why2;}
+  }
+  {
+    // 許容した ERR（gripper の保護）を受け取ったら、5 秒に 1 回だけ WARN（ビットの名前と回数）
+    const unsigned long tolerated = bus_->counters().tolerated_err;
+    if (tolerated > tolerated_warned_ && time.seconds() - last_tolerated_warn_s_ >= 5.0) {
+      std::string joint = "?";
+      for (const JointCalibration * c : cal_) {
+        if (c->id == bus_->last_tolerated_id()) {joint = c->name;}
+      }
+      RCLCPP_WARN(
+        logger(), "servo ERR tolerated on joint '%s' id=%d: 0x%02X (%s); %lu responses so far (since the last "
+        "warning: %lu). The servo protection is active and the arm keeps running; release the grip soon",
+        joint.c_str(), int(bus_->last_tolerated_id()), bus_->last_tolerated_error(),
+        describe_servo_error(bus_->last_tolerated_error()).c_str(), tolerated, tolerated - tolerated_warned_);
+      tolerated_warned_ = tolerated;
+      last_tolerated_warn_s_ = time.seconds();
+    }
   }
   if (!ok && !read_only_ && st == Status::ServoError && armed_) {
     // ケース D: サーボ側の保護。送信を止める。再開はプロセスの再起動だけ

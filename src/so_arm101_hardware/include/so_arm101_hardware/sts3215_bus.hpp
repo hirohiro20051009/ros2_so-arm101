@@ -14,6 +14,7 @@
 //   scservo_sdk/scservo_def.py              INST_*, BROADCAST_ID
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -99,7 +100,9 @@ struct BusCounters
   unsigned long answered_first{0};    // SYNC_READ で、後ろの ID が先に返ったので Timeout に読み替えた回数
   unsigned long timeouts{0};
   unsigned long bad_checksum{0};
-  /// "bus: flushed_requests=… flushed_bytes=… drained_bytes=… id_mismatch=… answered_first=… timeouts=… bad_checksum=…"
+  unsigned long tolerated_err{0};     // 許容した ERR（set_tolerated_error）を立てた応答を、失敗にせず受け取った回数
+  /// "bus: flushed_requests=… flushed_bytes=… drained_bytes=… id_mismatch=… answered_first=… timeouts=…
+  ///  bad_checksum=… tolerated_err=…"
   std::string to_string() const;
 };
 
@@ -134,6 +137,14 @@ public:
   const std::string & last_error() const {return last_error_;}
   /// 直近の ServoError で受け取った ERR バイト（それ以外では 0）。
   uint8_t last_servo_error() const {return last_servo_error_;}
+
+  /// この ID の応答の ERR バイトのうち、mask のビットだけは失敗にしない（応答のデータは使う）。mask 以外のビットが
+  /// 1 つでも立てば、従来どおり ServoError。既定は全 ID で 0（何も許さない）。0 で解除。
+  void set_tolerated_error(uint8_t id, uint8_t mask) {tolerated_[id] = mask;}
+  uint8_t tolerated_error(uint8_t id) const {return tolerated_[id];}
+  /// 直近に許容した ERR の値とサーボの ID（許容したことが無ければ 0）。last_servo_error() とは別。
+  uint8_t last_tolerated_error() const {return last_tolerated_error_;}
+  uint8_t last_tolerated_id() const {return last_tolerated_id_;}
   /// 直近の失敗が通信エラー（再送で直りうるもの: タイムアウト・フレーム不良・チェックサム不良）か。
   static bool is_comm_error(Status s)
   {
@@ -167,6 +178,9 @@ protected:
   std::string last_error_;
   int last_rx_id_{-1};  // 直近に受信したパケットの ID（IdMismatch の分類用）
   uint8_t last_servo_error_{0};
+  std::array<uint8_t, 256> tolerated_{};  // ID ごとの、失敗にしない ERR のビット（既定 0）
+  uint8_t last_tolerated_error_{0};
+  uint8_t last_tolerated_id_{0};
   // 診断用（通信エラーのときに last_error() へ 16 進で添える）
   std::vector<uint8_t> last_request_;
   std::vector<uint8_t> rx_bytes_;       // 今回の応答で受信したバイト（ヘッダから）

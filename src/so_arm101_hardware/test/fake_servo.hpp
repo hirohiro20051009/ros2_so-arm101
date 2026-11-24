@@ -185,6 +185,14 @@ public:
     err_[id] = err;
   }
 
+  /// true にすると、この ID は ERR が 0 でない応答に、データを付けない（実機のサーボがそうする場合の再現。既定 false =
+  /// データを付ける）。
+  void set_err_without_data(uint8_t id, bool on)
+  {
+    std::lock_guard<std::mutex> g(m_);
+    if (on) {err_nodata_.insert(id);} else {err_nodata_.erase(id);}
+  }
+
   // --- 応答のタイミング（試験用。ドライバは変えない）---
   /// この ID の全応答を、要求を受けた時刻から us だけ遅らせる（既定 0）。
   void set_reply_delay_us(uint8_t id, int us)
@@ -318,14 +326,17 @@ private:
     if (silent_) {return;}
     uint8_t err;
     int delay_us;
+    bool no_data;
     {
       std::lock_guard<std::mutex> g(m_);
       err = err_.count(id) ? err_[id] : 0;
+      no_data = err != 0 && err_nodata_.count(id) > 0;
       delay_us = (reply_delay_us_.count(id) ? reply_delay_us_[id] : 0) + extra_delay_us;
       if (in_sync) {delay_us += frame_spacing_us_ * sync_slot_++;}
     }
-    std::vector<uint8_t> body{id, static_cast<uint8_t>(data.size() + 2), err};
-    body.insert(body.end(), data.begin(), data.end());
+    const size_t n_data = no_data ? 0 : data.size();
+    std::vector<uint8_t> body{id, static_cast<uint8_t>(n_data + 2), err};
+    if (!no_data) {body.insert(body.end(), data.begin(), data.end());}
     std::vector<uint8_t> out{0xFF, 0xFF};
     out.insert(out.end(), body.begin(), body.end());
     out.push_back(static_cast<uint8_t>(chk(body) ^ (corrupt ? 0x01 : 0x00)));
@@ -493,6 +504,7 @@ private:
   std::map<uint8_t, std::array<uint8_t, 256>> mem_;
   std::map<uint8_t, bool> is_gripper_;
   std::map<uint8_t, uint8_t> err_;
+  std::set<uint8_t> err_nodata_;  // ERR が 0 でない応答にデータを付けない ID（set_err_without_data）
   std::map<std::pair<uint8_t, uint8_t>, int> corrupt_, drop_;
   std::set<uint8_t> ignored_addr_;
   std::set<std::pair<uint8_t, uint8_t>> ignored_id_addr_;

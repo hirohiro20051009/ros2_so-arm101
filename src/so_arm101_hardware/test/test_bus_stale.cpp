@@ -219,7 +219,7 @@ TEST(BusCounters, AHealthyBusHasZeroDrainedBytesAndZeroMismatches)
   EXPECT_EQ(c.bad_checksum, 0u);
   EXPECT_EQ(c.flushed_bytes, 0u);
   EXPECT_EQ(c.to_string(),
-    "bus: flushed_requests=0 flushed_bytes=0 drained_bytes=0 id_mismatch=0 answered_first=0 timeouts=0 bad_checksum=0");
+    "bus: flushed_requests=0 flushed_bytes=0 drained_bytes=0 id_mismatch=0 answered_first=0 timeouts=0 bad_checksum=0 tolerated_err=0");
 }
 
 TEST(BusCounters, DrainedBytesEqualTheRemainingRepliesAfterAFailedSyncRead)

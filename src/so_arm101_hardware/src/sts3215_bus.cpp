@@ -48,7 +48,8 @@ std::string BusCounters::to_string() const
   return "bus: flushed_requests=" + std::to_string(flushed_requests) + " flushed_bytes=" +
          std::to_string(flushed_bytes) + " drained_bytes=" + std::to_string(drained_bytes) + " id_mismatch=" +
          std::to_string(id_mismatch) + " answered_first=" + std::to_string(answered_first) + " timeouts=" +
-         std::to_string(timeouts) + " bad_checksum=" + std::to_string(bad_checksum);
+         std::to_string(timeouts) + " bad_checksum=" + std::to_string(bad_checksum) + " tolerated_err=" +
+         std::to_string(tolerated_err);
 }
 
 std::string describe_servo_error(uint8_t err)
@@ -215,7 +216,7 @@ Status Sts3215Bus::receive_status(uint8_t expect_id, size_t data_len, std::vecto
       "expected id " + std::to_string(expect_id) + ", got " + std::to_string(id));
   }
   const uint8_t err = rest[0];
-  if (err != 0) {
+  if ((err & static_cast<uint8_t>(~tolerated_[id])) != 0) {  // 許容したビット以外が 1 つでも立てば失敗
     last_error_.clear();
     char hex[8];
     std::snprintf(hex, sizeof(hex), "0x%02X", err);
@@ -229,6 +230,12 @@ Status Sts3215Bus::receive_status(uint8_t expect_id, size_t data_len, std::vecto
     return fail(
       Status::BadFrame, "unexpected data length " + std::to_string(len - 2) + " (expected " +
       std::to_string(data_len) + ")");
+  }
+  if (err != 0) {
+    // 許容したビットだけの ERR: 応答のデータは使う。数えて、直近の値を別の変数に残す（last_servo_error_ は 0 のまま）
+    ++counters_.tolerated_err;
+    last_tolerated_error_ = err;
+    last_tolerated_id_ = id;
   }
   data->assign(rest.begin() + 1, rest.end() - 1);
   return Status::Ok;

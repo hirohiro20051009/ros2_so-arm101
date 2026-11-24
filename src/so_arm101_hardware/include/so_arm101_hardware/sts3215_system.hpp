@@ -35,6 +35,9 @@ constexpr double kDefaultLimitWindow = 0.08;   // s
 constexpr int kDefaultAcceleration = 50;       // 単位は未確認。電源投入時は 0（意味は未確認）なので 0 は許さない
 constexpr int kDefaultTorqueLimit = 1000;
 constexpr int kGripperTorqueLimit = 500;
+// gripper（kind が LinearPercent の関節）の応答で、失敗にしない ERR のビット（0x08 電流 + 0x20 過負荷）。書き込みモードだけ。
+// 硬いものを掴んだときのサーボの保護で、全関節の読みと送信が止まらないようにする（コードの定数。段 1）。
+constexpr uint8_t kGripperToleratedError = 0x28;
 constexpr double kDefaultMonitorPeriod = 1.0;  // s
 constexpr int kDefaultAnomalyCycles = 50;      // 異常な指令が続いたらフォルトにする周期数（50 Hz で 1 秒）
 // 限界外の指令がこの tick 数以内なら黙ってクランプし、異常と数えない（基準値）。zero_offset_deg で範囲が縮む側だけ、
@@ -71,6 +74,7 @@ public:
   unsigned long clamp_warned_total() const;  // 補正で縮んだ側のクランプ WARN を出した回数（間引き後）
   unsigned long retried_total() const;        // 周期の読み取りを再試行した回数（試験・測定用）
   unsigned long failed_cycles_total() const;  // 再試行しても失敗した周期の数（同上）
+  unsigned long tolerated_err_total() const;  // 許容した ERR を受け取った応答の数（バスのカウンタ。同上）
 
 private:
   /// 診断で読んだ、関節ごとの値（起動で使う）。
@@ -133,6 +137,8 @@ private:
   // 失敗の扱い
   int consecutive_failures_{0};
   unsigned long reads_{0}, retried_{0}, failed_cycles_{0};
+  unsigned long tolerated_warned_{0};          // 許容した ERR の WARN を出した時点のバスのカウンタ
+  double last_tolerated_warn_s_{-1e9};         // その WARN を出した時刻（5 秒に 1 回に間引く）
   unsigned long startup_retries_{0};  ///< 起動手順の読み戻しで行った再試行の回数（W0 の報告用）
   bool warned_discard_{false};
   bool read_only_{true};
