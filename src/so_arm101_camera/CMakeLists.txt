@@ -33,6 +33,12 @@ if(BUILD_TESTING)
                         ENV PYTEST_DISABLE_PLUGIN_AUTOLOAD=1)
   ament_add_pytest_test(test_extrinsics_offsets test/test_extrinsics_offsets.py
                         ENV PYTEST_DISABLE_PLUGIN_AUTOLOAD=1)
+  ament_add_pytest_test(test_joint_offsets test/test_joint_offsets.py
+                        ENV PYTEST_DISABLE_PLUGIN_AUTOLOAD=1)
+  ament_add_pytest_test(test_pose_selection test/test_pose_selection.py
+                        ENV PYTEST_DISABLE_PLUGIN_AUTOLOAD=1)
+  ament_add_pytest_test(test_joint_offsets_static test/test_joint_offsets_static.py
+                        ENV PYTEST_DISABLE_PLUGIN_AUTOLOAD=1)
 endif()
 
 ament_package()
