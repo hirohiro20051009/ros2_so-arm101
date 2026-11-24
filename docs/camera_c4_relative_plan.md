@@ -144,6 +144,8 @@
 
 ### 5.1 S2: 同時推定の純粋な関数と、表示だけの道具（実機・書き込みなし）
 
+**実装済み（2026-11-24。コミット 00d7046。実機では未確認）**: `so_arm101_camera/joint_offsets.py`、`so_arm101_camera/pose_selection.py`、`tools/camera_offsets_fit_run.py`（表示だけ）、試験 3 つ（`test_joint_offsets.py`、`test_pose_selection.py`、`test_joint_offsets_static.py`）、`CMakeLists.txt` に `ament_add_pytest_test` 3 行。camera の colcon test は 529 件、失敗 0。実装を使ったオフラインの確認の結果は `docs/inventory.md` の「S2 の実装を使ったオフラインの確認」。以下は計画の元の記述。
+
 - 変更の範囲（案）: `so_arm101_camera` に新しい純粋な関数（**新しい module `joint_offsets.py`（同時推定）と `pose_selection.py`（姿勢の選び方）**。numpy だけ。8 章の 6）と、表示だけの道具 `tools/camera_offsets_fit_run.py`（`zero_offset_fit_run.py` と同じ「貼る行」の形）。**CMakeLists.txt の install の追加が要る場合は、承認を得る。** package.xml は変えない。
 - 中身:
   - 未知数 = 外部パラメータ 6 + δ_lift・δ_elbow・δ_wrist_flex。観測 = ID 0 の点（3 つの数）と ID 1 の高さ（1 つの数、σ_h）。ガウス・ニュートン（S1 のヤコビアンの作り方。`tm.fk_tag` の中心差分）。δ は**記録時の yaml の `zero_offset_deg` に対する増分**として求める（記録の meta に書かれた `zero_offset_deg` を引き継ぐ。F6a: `/joint_states` は補正後なので、FK に δ を二重にかけない）。
