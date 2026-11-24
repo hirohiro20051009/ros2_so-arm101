@@ -497,3 +497,82 @@ def test_the_messages_ask_for_the_camera_to_be_moved_farther_away():
 def test_the_tool_prints_those_messages():
     text = (ROOT / 'tools' / 'camera_auto_run.py').read_text(encoding='utf-8')
     assert 'au.NO_R_MESSAGE' in text and 'au.CAMERA_WARNING_LINE' in text
+
+
+# ------------------------------------------------------------------------------ rstill
+
+def test_still_stats_of_known_positions():
+    p = np.array([[0.0, 0.0, 0.0], [0.002, 0.0, 0.0], [0.0, 0.0, 0.0], [0.002, 0.0, 0.0]])
+    stats = au.still_stats(p)
+    assert stats['n'] == 4
+    assert stats['std'] == pytest.approx([0.002 / np.sqrt(3.0), 0.0, 0.0])  # ddof = 1
+    assert stats['max_axis'] == pytest.approx([0.001, 0.0, 0.0])
+    assert stats['max_3d'] == pytest.approx(0.001)
+    same = au.still_stats(np.tile([0.1, 0.2, 0.7], (5, 1)))
+    assert same['max_3d'] == 0.0 and not same['std'].any()
+
+
+def test_still_stats_needs_two_takes_and_three_columns():
+    with pytest.raises(ValueError):
+        au.still_stats(np.zeros((1, 3)))
+    with pytest.raises(ValueError):
+        au.still_stats(np.zeros((4, 2)))
+
+
+def test_joint_difference_from_r_is_the_largest_one():
+    r_deg = [1.0, -22.0, 30.0, 83.0, 0.0]
+    q = np.radians(r_deg)
+    assert au.joint_diff_max(q, r_deg) == 0.0
+    q[2] += 0.013
+    q[4] -= 0.004
+    assert au.joint_diff_max(q, r_deg) == pytest.approx(0.013)
+    assert au.at_pose(q, r_deg) and not au.at_pose(q + 0.03, r_deg)  # the 0.02 rad of "at R"
+
+
+def test_still_lines_show_the_values_and_the_unchanged_threshold():
+    stats = au.still_stats(np.array([[0.0, 0.0, 0.0], [0.0004, 0.0, 0.0], [0.0, 0.0002, 0.0]]))
+    text = '\n'.join(au.still_lines(stats, 0.003))
+    assert 'standard deviation [mm]' in text and 'largest deviation from the mean' in text
+    assert 'largest 3D deviation [mm]: 0.2' in text or 'largest 3D deviation [mm]: 0.3' in text
+    assert 'the threshold of r_drift now: 2.0 mm; it is not changed' in text
+    assert 'largest joint difference from R over the takes: 0.0030 rad' in text
+    assert au.RSTILL_COUNT == 10 and au.RSTILL_INTERVAL_S == 5.0  # the defaults
+
+
+def test_rstill_rows_have_the_c2_form_in_their_own_csv(tmp_path):
+    from test_record import _frames, IDENTITY
+    paths = au.session_paths(tmp_path / 'session')
+    paths['dir'].mkdir()
+    assert paths['rstill'].name == 'rstill.csv' and paths['rstill'] not in (paths['id0'],)
+    loop = rec.RecordLoop(FakeIo(lambda index: _frames(1, start=index)), _chain(), MOUNT, None,
+                          IDENTITY, frames=40)
+    found = loop.measure()
+    for n in (1, 2):
+        row = rec.build_row(f'S{n}', 1.0, found.q_mean, found.q_span, (0.1, 0.0, 0.1),
+                            (0.2, 0.0, 0.2), found.match, found.window, found.still)
+        meta = rec.build_meta(IDENTITY, MOUNT, (-0.055, 0.0, 0.035), '2026-11-24')
+        rec.write_point(paths['rstill'], f'S{n}', IDENTITY, meta, row)
+    lines = paths['rstill'].read_text(encoding='utf-8').splitlines()
+    assert lines[0].split(',') == list(rec.COLUMNS)
+    assert [line.split(',')[rec.COLUMNS.index('label')] for line in lines[1:]] == ['S1', 'S2']
+    assert not paths['id0'].exists()  # the fit never reads these takes
+
+
+def test_rstill_files_are_in_the_state_and_the_sums(tmp_path):
+    paths = make_files(tmp_path)
+    paths['rstill'].write_text('label\nS1\n', encoding='utf-8')
+    au.save_state(paths, dict(au.new_state('now'), stage='coarse'))
+    assert au.load_state(paths, 'coarse')['files']['rstill'] == au.sha256_of(paths['rstill'])
+    assert 'rstill.csv' in paths['sums'].read_text(encoding='utf-8')
+    paths['rstill'].write_text('label\nS9\n', encoding='utf-8')
+    with pytest.raises(au.SessionFileError, match='changed'):
+        au.load_state(paths, 'coarse')
+
+
+def test_rstill_is_parsed_with_the_defaults_and_the_stage_is_kept():
+    text = (ROOT / 'tools' / 'camera_auto_run.py').read_text(encoding='utf-8')
+    assert "'rstill': cmd_rstill" in text
+    assert 'default=au.RSTILL_COUNT' in text and 'default=au.RSTILL_INTERVAL_S' in text
+    body = text.split('def cmd_rstill', 1)[1].split('# ----', 1)[0]
+    assert "state['stage']" not in body  # id1 --spot 1 still needs the stage "coarse"
+    assert "load_state(paths, 'coarse')" in body and 'require_at(ctx, cand' in body

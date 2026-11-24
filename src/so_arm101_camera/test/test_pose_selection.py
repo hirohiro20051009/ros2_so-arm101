@@ -218,11 +218,22 @@ def test_the_camera_distance_and_height_warnings_at_their_limits():
     def names(t):
         return [n for n, _ in ps.camera_warnings(t)]
 
-    assert names(at(0.601, 0.451)) == []
-    assert names(at(0.599, 0.451)) == ['CAMERA_TOO_CLOSE']
+    assert (ps.CAMERA_MIN_DISTANCE_M, ps.CAMERA_MAX_DISTANCE_M) == (0.63, 0.82)  # decision J'
+    assert names(at(0.631, 0.451)) == []
+    assert names(at(0.629, 0.451)) == ['CAMERA_TOO_CLOSE']
+    assert names(at(0.61, 0.451)) == ['CAMERA_TOO_CLOSE']  # was fine with the old limit 0.6 m
+    assert names(at(0.819, 0.451)) == []
+    assert names(at(0.821, 0.451)) == ['CAMERA_TOO_FAR']
     assert names(at(0.8, 0.449)) == ['CAMERA_TOO_LOW']
     assert names(at(0.55, 0.40)) == ['CAMERA_TOO_CLOSE', 'CAMERA_TOO_LOW']
-    assert names(np.array([0.8, 0.0, 0.6])) == []  # the best simulated venue camera
+    assert names(at(0.9, 0.40)) == ['CAMERA_TOO_FAR', 'CAMERA_TOO_LOW']
+    assert names(np.array([0.8, 0.0, 0.6])) == []  # the example venue camera (0.77 m)
+
+
+def test_the_too_far_warning_says_that_it_was_not_checked_and_does_not_stop():
+    text = dict(ps.camera_warnings(np.array([1.0, 0.0, 0.6])))['CAMERA_TOO_FAR']
+    assert 'farther than the range that was checked (up to 0.82 m)' in text
+    assert 'have not been checked' in text
 
 
 # ----------------------------------------------------------------------------- ID 1 warnings

@@ -105,6 +105,24 @@ def test_every_move_of_the_session_is_asked_through_the_gate():
     assert 'gate.begin(leg.q_deg)' in text and 'MoveLoop(gate, sender' in text
 
 
+def _function(tree, name):
+    return next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == name)
+
+
+def test_rstill_does_not_move_the_arm():
+    func = _function(_tree(TOOL), 'cmd_rstill')
+    names = _names(func)
+    moving = {'MoveLoop', 'move_legs', 'approve', 'MoveItSender', 'ConfirmGate', 'RunNode',
+              'mnode', 'gate', 'sender', 'begin', 'run', 'send', 'confirm', 'ik_move',
+              'ik_move_run', 'legs', 'make_route'}
+    assert not (names & moving), names & moving
+    assert not (names & FORBIDDEN_TOOL), names & FORBIDDEN_TOOL
+    assert {'measure', 'write', 'require_at'} <= names
+    main = _function(_tree(TOOL), 'main')
+    text = ast.get_source_segment(TOOL.read_text(encoding='utf-8'), main)
+    assert "None if args.command == 'rstill' else ik_move_run.RunNode" in text
+
+
 def test_the_checks_of_ik_move_are_still_in_its_loop():
     text = IK_MOVE.read_text(encoding='utf-8')
     for call in ('solve_goal(', 'check_plan(', 'recheck_before_send(', 'self._confirm('):

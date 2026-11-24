@@ -117,3 +117,17 @@ def test_r_candidate_counts_before_and_after_the_ik_move_narrowing(capsys):
     assert len(rows) == 16
     assert all(a <= b for _, _, b, a, _, _ in rows)
     assert all(a <= b for _, _, _, _, b, a in rows)
+
+
+def test_the_home_camera_meets_every_condition_of_the_procedure():
+    """Decision J': distance 63-82 cm, height 45 cm or more, the work area in the view."""
+    t, r = home_camera()
+    assert ps.camera_warnings(t) == []
+    distance = float(np.linalg.norm(t - np.array(ps.WORK_CENTER)))
+    assert ps.CAMERA_MIN_DISTANCE_M <= distance <= ps.CAMERA_MAX_DISTANCE_M
+    assert t[2] >= ps.CAMERA_MIN_HEIGHT_M
+    for x, y in ((0.22, 0.0), (0.35, 0.0), (0.14, 0.15), (0.14, -0.15), (0.35, 0.15)):
+        p = (np.array([x, y, 0.10]) - t) @ r
+        assert p[2] > 0.3
+        assert math.degrees(math.atan2(abs(p[0]), p[2])) <= ps.FOV_H_DEG
+        assert math.degrees(math.atan2(abs(p[1]), p[2])) <= ps.FOV_V_DEG

@@ -406,7 +406,7 @@ def session_paths(directory):
     d = Path(directory)
     return {'dir': d, 'state': d / 'state.json', 'events': d / 'events.log',
             'id0': d / 'id0.csv', 'id1': d / 'id1.csv', 'moves': d / 'moves.csv',
-            'sums': d / 'SHA256SUMS.txt'}
+            'rstill': d / 'rstill.csv', 'sums': d / 'SHA256SUMS.txt'}
 
 
 def sha256_of(path):
@@ -427,7 +427,7 @@ def new_state(created):
     return {'schema': SCHEMA, 'created': created, 'stage': 'new', 'invalid': [], 'files': {}}
 
 
-def save_state(paths, state, files=('id0', 'id1', 'moves')):
+def save_state(paths, state, files=('id0', 'id1', 'rstill', 'moves')):
     """Write state.json (a temporary file, then a replace) with the sha256 of the data files."""
     state = _plain(state)
     state['files'] = {name: sha256_of(paths[name]) for name in files if paths[name].exists()}
@@ -484,6 +484,48 @@ def r_command(q_deg, dry_run):
     angles = ' '.join(f'{v:.1f}' for v in q_deg)
     return (f'python3 tools/ik_move_run.py --joints-deg {angles}'
             + (' --dry-run' if dry_run else ''))
+
+
+RSTILL_COUNT = 10  # the default number of takes of rstill
+RSTILL_INTERVAL_S = 5.0  # the default wait between two takes
+RSTILL_MIN_SEEN = 2  # fewer seen takes than this: no statistics
+
+
+def joint_diff_max(q, q_deg):
+    """Return the largest absolute difference [rad] between the joints q [rad] and q_deg [deg]."""
+    return float(np.max(np.abs(np.asarray(q, dtype=float) - np.radians(
+        np.asarray(q_deg, dtype=float)))))
+
+
+def still_stats(positions):
+    """
+    Return the spread of the ID 0 positions [m] (optical frame) taken at one still pose.
+
+    positions: n x 3. 'std' is the standard deviation of each axis (n - 1 in the divisor),
+    'max_axis' the largest deviation from the mean on each axis, 'max_3d' the largest 3D one.
+    """
+    p = np.asarray(positions, dtype=float)
+    if p.ndim != 2 or p.shape[1] != 3 or len(p) < RSTILL_MIN_SEEN:
+        raise ValueError(f'at least {RSTILL_MIN_SEEN} positions (n x 3) are needed')
+    d = p - p.mean(axis=0)
+    return {'n': int(len(p)), 'std': np.std(p, axis=0, ddof=1),
+            'max_axis': np.max(np.abs(d), axis=0),
+            'max_3d': float(np.max(np.linalg.norm(d, axis=1)))}
+
+
+def still_lines(stats, joint_max, limit=jo.R_DRIFT_MAX_M):
+    """Return the lines that rstill prints; the limit is only shown beside the values."""
+    mm = 1000.0
+    s, m = stats['std'], stats['max_axis']
+    return [
+        f'rstill: {stats["n"]} takes at R (optical frame x, y, z)',
+        f'  standard deviation [mm]: x {s[0] * mm:.3f}  y {s[1] * mm:.3f}  z {s[2] * mm:.3f}',
+        f'  largest deviation from the mean [mm]: x {m[0] * mm:.3f}  y {m[1] * mm:.3f}  '
+        f'z {m[2] * mm:.3f}',
+        f'  largest 3D deviation [mm]: {stats["max_3d"] * mm:.3f}  '
+        f'(the threshold of r_drift now: {limit * mm:.1f} mm; it is not changed)',
+        f'  largest joint difference from R over the takes: {joint_max:.4f} rad '
+        f'(at R: {jo.R_Q_MAX_RAD} rad or less)']
 
 
 def digest_text(data):

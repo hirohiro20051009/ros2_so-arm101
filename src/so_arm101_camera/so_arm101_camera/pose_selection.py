@@ -66,7 +66,8 @@ LINK_RADIUS_M = 0.04  # a guess, for the line of sight test
 
 # --- the camera (decision E)
 WORK_CENTER = (0.22, 0.0, 0.10)
-CAMERA_MIN_DISTANCE_M = 0.6
+CAMERA_MIN_DISTANCE_M = 0.63  # decision J': the nearest row of the study with enough R candidates
+CAMERA_MAX_DISTANCE_M = 0.82  # decision J': the farthest row of the study
 CAMERA_MIN_HEIGHT_M = 0.45
 
 # --- ik_move limits (so_arm101_ik.ik_move: MAX_JOINT_MOVE, MAX_TIP_MOVE), repeated here on purpose
@@ -245,7 +246,7 @@ def rough_extrinsics(camera_points, fk_points):
 
 def camera_warnings(t, center=WORK_CENTER):
     """
-    Return [(name, detail)] for a camera that is too near to the work area or too low.
+    Return [(name, detail)] for a camera that is too near to, too far from or too low for the work.
 
     The distance is from the optical origin to ``center``, the height is z of the optical origin
     (base_link: the mounting plane is z = -0.0024 m, which is about the desk).
@@ -258,6 +259,11 @@ def camera_warnings(t, center=WORK_CENTER):
                     f'{distance:.2f} m from the work area (at least {CAMERA_MIN_DISTANCE_M} m). '
                     'A candidate of R is very likely not found. Moving the camera farther away '
                     'and putting it again is recommended'))
+    if distance > CAMERA_MAX_DISTANCE_M:
+        out.append(('CAMERA_TOO_FAR',
+                    f'{distance:.2f} m from the work area: farther than the range that was '
+                    f'checked (up to {CAMERA_MAX_DISTANCE_M} m). The candidates of R and the '
+                    'accuracy have not been checked'))
     if t[2] < CAMERA_MIN_HEIGHT_M:
         out.append(('CAMERA_TOO_LOW',
                     f'{t[2]:.2f} m high (at least {CAMERA_MIN_HEIGHT_M} m)'))

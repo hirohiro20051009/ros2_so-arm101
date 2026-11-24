@@ -2,6 +2,7 @@
 """C4 の自動撮影（腕を動かす。実行するのはユーザーだけ）。3 つの段をこの順に 1 回ずつ実行する。
 
   python3 tools/camera_auto_run.py coarse --session DIR           # 粗い点（T から回り、T へ戻る）
+  python3 tools/camera_auto_run.py rstill --session DIR           # R にいる。腕は動かさない。静止のばらつき
   python3 tools/camera_auto_run.py id1 --spot 1 --session DIR     # R にいる。ID 1 の 1 か所目
   python3 tools/camera_auto_run.py id1 --spot 2 --session DIR     # 2 か所目
   python3 tools/camera_auto_run.py auto --session DIR             # 自動撮影（R から R へ）
@@ -605,6 +606,57 @@ def cmd_auto(ctx, mnode):
     return EXIT_OK
 
 
+# ------------------------------------------------------------------------------ rstill
+
+def cmd_rstill(ctx, mnode):
+    """Measure the ID 0 at R several times without moving the arm (mnode is not used)."""
+    paths = ctx.paths
+    count, interval = ctx.args.count, ctx.args.interval
+    try:
+        state = au.load_state(paths, 'coarse')
+    except au.SessionFileError as exc:
+        print(f'refused: {exc}')
+        return EXIT_STOP
+    if paths['rstill'].exists():
+        print(f'refused: {paths["rstill"]} exists (rstill was done in this session)')
+        return EXIT_STOP
+    cand = r_of(state)
+    code = require_at(ctx, cand['q_deg'], 'R')
+    if code is not None:
+        return code
+    ctx.extra = ctx.cam.fetch_camera_extra(EXTRA_TIMEOUT)
+    if ctx.extra is None:
+        print('no camera_info or no camera_link TF: nothing was done')
+        return EXIT_NO_INPUT
+    positions, joint_diffs = [], []
+    for n in range(1, count + 1):
+        q = ctx.joints()
+        if q is None:
+            ctx.event(f'take {n}: no fresh joint angles (skipped)')
+        else:
+            joint_diffs.append(au.joint_diff_max(q, cand['q_deg']))
+            found = ctx.measure(ctx.mount.tag_id, au.FRAMES_R)
+            if ctx.seen(found):
+                ctx.write('rstill', ctx.mount.tag_id, f'S{n}', found, au.FRAMES_R)
+                positions.append(ctx.camera_of(found))
+                ctx.event(f'take {n}/{count}: recorded S{n} (joint difference from R '
+                          f'{joint_diffs[-1]:.4f} rad)')
+            else:
+                ctx.event(f'take {n}/{count}: the ID 0 is not seen (skipped)')
+        if n < count:
+            ctx.cam.wait(interval)
+    if len(positions) < au.RSTILL_MIN_SEEN:
+        ctx.event(f'only {len(positions)} takes were seen: no statistics')
+        return EXIT_NOT_SEEN
+    for line in au.still_lines(au.still_stats(positions), max(joint_diffs)):
+        ctx.event(line)
+    state['rstill'] = {'count': count, 'interval_s': interval, 'seen': len(positions)}
+    au.save_state(paths, state)
+    print(f'rstill done. Next: id1 --spot 1 (the same {count} takes are in {paths["rstill"].name}, '
+          'not in id0.csv: they are not used by the fit).')
+    return EXIT_OK
+
+
 # ------------------------------------------------------------------------------ main
 
 def parse_args(argv):
@@ -627,14 +679,21 @@ def parse_args(argv):
     p1.add_argument('--spot', type=int, choices=(1, 2), required=True)
     p1.add_argument('--r-check-only', action='store_true',
                     help='R で ID 0 が見えるかだけを確かめる（--spot 1 のみ）')
+    p2 = sub.add_parser('rstill', parents=[common],
+                        help='R の静止のばらつき（腕は動かさない。coarse の後、id1 の前）')
+    p2.add_argument('--count', type=int, default=au.RSTILL_COUNT, help='撮る回数（既定 10）')
+    p2.add_argument('--interval', type=float, default=au.RSTILL_INTERVAL_S,
+                    help='回と回の間の秒数（既定 5.0）')
     sub.add_parser('auto', parents=[common], help='自動撮影（R から R へ）')
     args = ap.parse_args(argv)
     if args.command == 'id1' and args.r_check_only and args.spot != 1:
         ap.error('--r-check-only is only for --spot 1')
+    if args.command == 'rstill' and (args.count < au.RSTILL_MIN_SEEN or args.interval < 0.0):
+        ap.error(f'--count must be {au.RSTILL_MIN_SEEN} or more and --interval 0 or more')
     return args
 
 
-COMMANDS = {'coarse': cmd_coarse, 'id1': cmd_id1, 'auto': cmd_auto}
+COMMANDS = {'coarse': cmd_coarse, 'id1': cmd_id1, 'rstill': cmd_rstill, 'auto': cmd_auto}
 
 
 def main(argv):
@@ -647,11 +706,13 @@ def main(argv):
         ctx = Context(args, cam)
         ctx.paths['dir'].mkdir(parents=True, exist_ok=True)
         csv_file, writer = open_moves_csv(ctx.paths)
-        mnode = ik_move_run.RunNode(writer, csv_file)
+        # rstill never moves the arm: it does not even make the node that talks to MoveIt
+        mnode = None if args.command == 'rstill' else ik_move_run.RunNode(writer, csv_file)
         try:
             code = COMMANDS[args.command](ctx, mnode)
         finally:
-            mnode.destroy_node()
+            if mnode is not None:
+                mnode.destroy_node()
     except (tm.TagMountError, rec.SessionError, OSError, ValueError) as error:
         print(f'refused: {error}', file=sys.stderr)
         code = EXIT_STOP
