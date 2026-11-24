@@ -300,9 +300,9 @@ def test_the_gates_are_exact_at_their_limits():
 
 def test_the_height_residual_gate():
     result = good_result()
-    result.height_residual_m = np.array([0.0021, 0.0])
+    result.height_residual_m = np.array([0.0031, 0.0])
     assert any('height residual' in f for f in jo.judge_fit(result)[0])
-    result.height_residual_m = np.array([0.002, -0.002])
+    result.height_residual_m = np.array([0.003, -0.003])
     assert jo.judge_fit(result)[0] == []
 
 
