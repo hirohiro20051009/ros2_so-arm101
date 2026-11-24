@@ -1,0 +1,673 @@
+#!/usr/bin/env python3
+"""C4 の自動撮影（腕を動かす。実行するのはユーザーだけ）。3 つの段をこの順に 1 回ずつ実行する。
+
+  python3 tools/camera_auto_run.py coarse --session DIR           # 粗い点（T から回り、T へ戻る）
+  python3 tools/camera_auto_run.py id1 --spot 1 --session DIR     # R にいる。ID 1 の 1 か所目
+  python3 tools/camera_auto_run.py id1 --spot 2 --session DIR     # 2 か所目
+  python3 tools/camera_auto_run.py auto --session DIR             # 自動撮影（R から R へ）
+
+id1 --spot 1 --r-check-only は、R で ID 0 が見えるかだけを確かめる（ID 1 を置く前に使う）。
+腕は so_arm101_ik.ik_move.MoveLoop だけが動かす（goal_checks・check_plan・recheck_before_send・
+床の検査はそのまま）。承認は「一覧の全体」に 1 回で、MoveLoop の確認は、一覧の順番どおりの移動
+にだけ自動で yes になる（auto_session.ConfirmGate）。どの検査が拒否しても、その場で止まる
+（検出できなかった姿勢だけは飛ばす）。Ctrl-C は、次の移動を送らないだけで、実行中のゴールは
+止まらない（MoveLoop の仕様）。
+書くのは --session の中だけ: state.json、events.log、id0.csv、id1.csv（と meta）、moves.csv、
+SHA256SUMS.txt。yaml・zero_offset_deg・外部パラメータは書かない（反映は別の承認）。
+終了コード: 0 成功、2 拒否・停止・警告（置き直し）・無効なセッション、3 検出できない・点が足りない、
+5 入力なし、130 Ctrl-C。
+"""
+
+import argparse
+import csv
+import datetime
+import os
+import sys
+import time
+
+from ament_index_python.packages import get_package_share_directory
+from apriltag_msgs.msg import AprilTagDetectionArray
+import numpy as np
+import rclpy
+from rclpy.node import Node
+from rclpy.qos import qos_profile_sensor_data
+from rclpy.time import Time
+from sensor_msgs.msg import CameraInfo, JointState
+from so_arm101_camera import auto_session as au
+from so_arm101_camera import joint_offsets as jo
+from so_arm101_camera import pose_selection as ps
+from so_arm101_camera import record as rec
+from so_arm101_camera import tag_mount as tm
+from so_arm101_ik import ik_move
+from so_arm101_ik import step_runner as sr
+from tf2_msgs.msg import TFMessage
+from tf2_ros import Buffer, TransformException, TransformListener
+
+import ik_move_run  # the same directory (the first entry of sys.path when run as a script)
+
+JOINT_STATES = '/joint_states'
+DETECTIONS = '/detections'
+TF_TOPIC = '/tf'
+CAMERA_INFO = '/camera/camera/color/camera_info'
+CAMERA_LINK = 'camera_link'
+OPTICAL_FRAME = 'camera_color_optical_frame'
+EXTRA_TIMEOUT = 5.0
+FLUSH_SECONDS = 0.3
+TF_DEPTH = 100
+APPROVE_TIMEOUT = 120.0  # s, the approval of a whole list
+ID1_TAG = 1
+ID1_INCIDENCE_MAX_DEG = 50.0
+
+EXIT_OK = 0
+EXIT_STOP = 2
+EXIT_NOT_SEEN = 3
+EXIT_NO_INPUT = 5
+EXIT_INTERRUPTED = 130
+
+
+def _stamp_ns(stamp):
+    return int(stamp.sec) * 1_000_000_000 + int(stamp.nanosec)
+
+
+class CamNode(Node):
+    """The io of RecordLoop: /joint_states, one tag (select_tag) from /detections and /tf."""
+
+    def __init__(self):
+        super().__init__('camera_auto_run_camera')
+        self._tag_id = None
+        self._tag_frame = None
+        self._q = None
+        self._q_at = None
+        self._detections = {}
+        self._transforms = {}
+        self._camera_info = None
+        self.create_subscription(JointState, JOINT_STATES, self._on_joint_state, 10)
+        self.create_subscription(AprilTagDetectionArray, DETECTIONS, self._on_detections,
+                                 qos_profile_sensor_data)
+        self.create_subscription(TFMessage, TF_TOPIC, self._on_tf, TF_DEPTH)
+        self.create_subscription(CameraInfo, CAMERA_INFO, self._on_camera_info,
+                                 qos_profile_sensor_data)
+
+    def select_tag(self, tag_id, frame):
+        self._tag_id, self._tag_frame = tag_id, frame
+        self._detections, self._transforms = {}, {}
+
+    def _on_joint_state(self, msg):
+        self._q = sr.positions_by_name(msg.name, msg.position)
+        self._q_at = time.monotonic() if self._q is not None else None
+
+    def _on_detections(self, msg):
+        stamp = _stamp_ns(msg.header.stamp)
+        for detection in msg.detections:
+            if detection.id == self._tag_id:
+                self._detections[stamp] = float(detection.decision_margin)
+
+    def _on_tf(self, msg):
+        for item in msg.transforms:
+            if item.child_frame_id != self._tag_frame or item.header.frame_id != OPTICAL_FRAME:
+                continue
+            t, q = item.transform.translation, item.transform.rotation
+            self._transforms[_stamp_ns(item.header.stamp)] = (
+                (t.x, t.y, t.z), (q.x, q.y, q.z, q.w))
+
+    def _on_camera_info(self, msg):
+        self._camera_info = msg
+
+    def _spin_for(self, seconds):
+        end = time.monotonic() + seconds
+        while rclpy.ok() and time.monotonic() < end:
+            rclpy.spin_once(self, timeout_sec=min(0.05, max(0.0, end - time.monotonic())))
+
+    # --- io of RecordLoop
+    def now(self):
+        return time.monotonic()
+
+    def wait(self, seconds):
+        self._spin_for(seconds)
+
+    def read_joints(self):
+        for _ in range(5):
+            rclpy.spin_once(self, timeout_sec=0.0)
+        return self._q, self._q_at
+
+    def flush(self):
+        self._spin_for(FLUSH_SECONDS)
+        self._detections, self._transforms = {}, {}
+
+    def poll(self, seconds):
+        self._detections, self._transforms = {}, {}
+        self._spin_for(seconds)
+        return dict(self._detections), dict(self._transforms)
+
+    def say(self, text):
+        print(text, flush=True)
+
+    def confirm(self, text):
+        return False  # never asked: this tool writes after its own checks
+
+    def wall_time(self):
+        return time.time()
+
+    def date_text(self):
+        return datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+
+    def fetch_camera_extra(self, timeout):
+        """Wait for camera_info and camera_link to the optical frame; None if not found."""
+        buffer = Buffer()
+        listener = TransformListener(buffer, self)
+        end = time.monotonic() + timeout
+        extra = None
+        while extra is None and rclpy.ok() and time.monotonic() < end:
+            rclpy.spin_once(self, timeout_sec=0.1)
+            if self._camera_info is None:
+                continue
+            try:
+                found = buffer.lookup_transform(CAMERA_LINK, OPTICAL_FRAME, Time())
+            except TransformException:
+                continue
+            info = self._camera_info
+            t, q = found.transform.translation, found.transform.rotation
+            extra = rec.camera_extra(info.k, info.d, info.width, info.height,
+                                     (t.x, t.y, t.z), (q.x, q.y, q.z, q.w))
+        del listener
+        return extra
+
+
+# ------------------------------------------------------------------------------ the context
+
+class Context:
+    """Files, chain, identities and the two nodes of one run."""
+
+    def __init__(self, args, cam):
+        self.args = args
+        self.cam = cam
+        self.paths = au.session_paths(args.session)
+        self.mount = tm.load_tag_mount(args.tag_mount, args.apriltag_yaml)
+        self.frames = {self.mount.tag_id: tm.tag_frame_name(args.apriltag_yaml, self.mount.tag_id),
+                       ID1_TAG: tm.tag_frame_name(args.apriltag_yaml, ID1_TAG)}
+        self.chain = rec.load_chain(args.urdf)
+        self.identity = {
+            tag: rec.identity_from_files(args.tag_mount, args.urdf, args.apriltag_yaml,
+                                         args.realsense_yaml, tag, args.calibration_yaml)
+            for tag in (self.mount.tag_id, ID1_TAG)}
+        self.extra = None
+
+    def stamp(self):
+        return self.cam.date_text()
+
+    def event(self, text):
+        au.log_event(self.paths, text, self.stamp())
+        print(text, flush=True)
+
+    def joints(self):
+        q, at = self.cam.read_joints()
+        if q is None or not sr.is_fresh(at, time.monotonic()):
+            return None
+        return np.asarray(q, dtype=float)
+
+    def measure(self, tag_id, frames):
+        """Measure a tag (the arm must be still); return a record.Measurement or None."""
+        self.cam.select_tag(tag_id, self.frames[tag_id])
+        loop = rec.RecordLoop(self.cam, self.chain, self.mount, None, self.identity[tag_id],
+                              frames=frames)
+        return loop.measure()
+
+    def seen(self, found, tag_id=None):
+        if found is None or found.window is None or not rec.is_seen(found.match):
+            return False
+        if tag_id == ID1_TAG:
+            incidence = rec.incidence_deg(found.window.position, found.window.normal)
+            return incidence <= ID1_INCIDENCE_MAX_DEG
+        return True
+
+    def write(self, csv_key, tag_id, label, found, frames):
+        """Write one point (C2 form). ID 1 has no fk_tag columns."""
+        q, tcp = found.q_mean, tm.fk_tcp(self.chain, found.q_mean)
+        tag = tm.fk_tag(self.chain, q, self.mount.offset)
+        row = rec.build_row(label, self.cam.wall_time(), q, found.q_span, tcp, tag, found.match,
+                            found.window, found.still)
+        if tag_id == ID1_TAG:
+            for axis in 'xyz':
+                row['fk_tag_' + axis] = ''
+        extra = dict(self.extra, frames_wanted=frames)
+        meta = rec.build_meta(self.identity[tag_id], self.mount,
+                              tm.offset_in_base_at_zero(self.chain, self.mount.offset),
+                              self.stamp(), extra)
+        rec.write_point(self.paths[csv_key], label, self.identity[tag_id], meta, row)
+
+    def camera_of(self, found):
+        return [float(v) for v in found.window.position]
+
+
+def move_legs(ctx, mnode, legs, handler, skip):
+    """
+    Run the approved legs in order. Return None, or the RunResult of the move that stopped.
+
+    skip(leg) is asked for the optional legs only. handler(leg) is called after each leg that
+    was reached. Everything that moves the arm is MoveLoop; it never cancels anything.
+    """
+    gate = au.ConfirmGate(mnode, legs)
+    sender = ik_move_run.MoveItSender(mnode)
+    for leg in legs:
+        if leg.optional and skip(leg):
+            ctx.event(f'skip {leg.label} (not needed)')
+            continue
+        if gate.begin(leg.q_deg) is None:
+            ctx.event(f'REFUSED {leg.label}: not the next move of the approved list')
+            return sr.RunResult(sr.EXIT_STOPPED, 'NOT_IN_LIST', None, 0)
+        ctx.event(f'move to {leg.label} ({leg.kind})')
+        result = ik_move.MoveLoop(gate, sender, joints_deg=list(leg.q_deg)).run()
+        if result.exit_code != sr.EXIT_OK:
+            ctx.event(f'STOP at {leg.label}: {result.reason} {result.detail}')
+            return result
+        handler(leg)
+    return None
+
+
+def approve(ctx, mnode, legs, extra_lines=()):
+    """Show the whole list and ask once. Return True if the answer is yes."""
+    for line in au.list_lines(ctx.chain, legs):
+        print(line)
+    for line in extra_lines:
+        print(line)
+    answer = mnode.confirm('Approve this whole list? Every move of it is then done with the '
+                           'checks of ik_move, in this order. [Enter = yes, n = no]',
+                           APPROVE_TIMEOUT)
+    ctx.event(f'approval: {answer}')
+    return answer == 'yes'
+
+
+def open_moves_csv(paths):
+    new = not paths['moves'].exists()
+    f = open(paths['moves'], 'a', newline='', encoding='utf-8')
+    writer = csv.DictWriter(f, fieldnames=list(ik_move.MOVE_CSV_FIELDS))
+    if new:
+        writer.writeheader()
+    return f, writer
+
+
+def rough_of(state):
+    return (np.asarray(state['rough']['rotation'], dtype=float),
+            np.asarray(state['rough']['translation'], dtype=float))
+
+
+def r_of(state):
+    return state['r_candidates'][state['r_index']]
+
+
+def r_lines(state):
+    cand = r_of(state)
+    n = state['r_index'] + 1
+    return [f'R candidate {n}/{len(state["r_candidates"])}: {cand["q_deg"]} deg, '
+            f'margin {cand["margin_deg"]:.1f} deg, incidence {cand["incidence_deg"]:.1f} deg',
+            'dry-run (look at it first):  ' + au.r_command(cand['q_deg'], True),
+            'run (a separate command):    ' + au.r_command(cand['q_deg'], False),
+            'then: python3 tools/camera_auto_run.py id1 --spot 1 --r-check-only --session '
+            + str(state['dir'])]
+
+
+def require_at(ctx, q_deg, name):
+    q = ctx.joints()
+    if q is None:
+        ctx.event('no fresh joint angles')
+        return EXIT_NO_INPUT
+    if not au.at_pose(q, q_deg):
+        diff = float(np.max(np.abs(q - np.radians(q_deg))))
+        ctx.event(f'REFUSED: the arm is not at {name} (largest joint difference {diff:.4f} rad, '
+                  f'over {au.AT_POSE_TOL_RAD}). Nothing was done.')
+        return EXIT_STOP
+    return None
+
+
+# ------------------------------------------------------------------------------ coarse
+
+def cmd_coarse(ctx, mnode):
+    paths = ctx.paths
+    if paths['state'].exists():
+        print('refused: state.json exists in this session (use a new --session directory)')
+        return EXIT_STOP
+    code = require_at(ctx, au.T_Q_DEG, 'T')
+    if code is not None:
+        return code
+    q = ps.coarse_poses()
+    targets = [(np.degrees(row), f'C{n + 1}', 'coarse' if n < au.COARSE_NORMAL_N else 'spare',
+                n >= au.COARSE_NORMAL_N) for n, row in enumerate(q)]
+    try:
+        legs = au.make_route(ctx.chain, au.T_Q_DEG, targets)
+    except au.RouteError as exc:
+        print(f'refused: {exc}')
+        return EXIT_STOP
+    low = au.floor_violations(ctx.chain, legs)
+    if low:
+        print('refused: below the floor limit of the candidates (TCP z >= '
+              f'{au.FLOOR_TCP_Z_M} m): ' + ', '.join(f'{n} {z * 1000:.1f} mm' for n, z in low))
+        return EXIT_STOP
+    ctx.extra = ctx.cam.fetch_camera_extra(EXTRA_TIMEOUT)
+    if ctx.extra is None:
+        print('no camera_info or no camera_link TF: nothing was done')
+        return EXIT_NO_INPUT
+    paths['dir'].mkdir(parents=True, exist_ok=True)
+    if not approve(ctx, mnode, legs, ['The spare points (marked) are used only if fewer than '
+                                      f'{au.COARSE_NEED} of the first four are seen.']):
+        return EXIT_STOP
+    state = au.new_state(ctx.stamp())
+    state.update(dir=str(paths['dir']), coarse=[])
+    seen = []
+
+    def handler(leg):
+        if leg.kind not in ('coarse', 'spare'):
+            return
+        found = ctx.measure(ctx.mount.tag_id, au.FRAMES_POINT)
+        if not ctx.seen(found):
+            ctx.event(f'{leg.label}: the tag is not seen (skipped)')
+            return
+        ctx.write('id0', ctx.mount.tag_id, leg.label, found, au.FRAMES_POINT)
+        seen.append((found.q_mean, ctx.camera_of(found)))
+        state['coarse'].append({'label': leg.label, 'q': [float(v) for v in found.q_mean]})
+        ctx.event(f'{leg.label}: recorded ({len(seen)} seen)')
+
+    def skip(leg):
+        return len(seen) >= au.COARSE_NEED
+
+    stopped = move_legs(ctx, mnode, legs, handler, skip)
+    if stopped is not None:
+        state.update(stage='aborted', reason=f'{stopped.reason} {stopped.detail}')
+        au.save_state(paths, state)
+        print('stopped: nothing more is done. Use a new --session to start again.')
+        return stopped.exit_code
+    if len(seen) < au.COARSE_NEED:
+        state.update(stage='aborted', reason='fewer than 3 coarse points were seen')
+        au.save_state(paths, state)
+        ctx.event(f'only {len(seen)} coarse points were seen (3 are needed): stop')
+        return EXIT_NOT_SEEN
+    try:
+        rotation, translation = au.rough_from_points(ctx.chain, ctx.mount.offset, seen)
+    except ValueError as exc:
+        state.update(stage='aborted', reason=str(exc))
+        au.save_state(paths, state)
+        ctx.event(f'rough extrinsics failed: {exc}')
+        return EXIT_NOT_SEEN
+    warnings = ps.camera_warnings(translation)
+    for name, detail in warnings:
+        ctx.event(f'WARNING {name}: {detail}')
+    options = au.r_options(ctx.chain, ctx.mount.offset, translation, rotation)[:au.R_TRY_MAX]
+    if not options:
+        state.update(stage='aborted', reason='no candidate for R')
+        au.save_state(paths, state)
+        ctx.event('no candidate for R (view margin, floor, ik_move limits): stop and report')
+        return EXIT_NOT_SEEN
+    state.update(stage='coarse', rough={'rotation': rotation, 'translation': translation},
+                 camera_warnings=warnings, r_candidates=options, r_index=0, spots=[], r_obs=[],
+                 picks=[])
+    au.save_state(paths, state)
+    print(f'rough camera position (base_link): {[round(float(v), 3) for v in translation]}')
+    if warnings:
+        print('The camera warnings above do not stop this tool. Decide whether to put the camera '
+              'again before going on.')
+    for line in r_lines(state):
+        print(line)
+    return EXIT_OK
+
+
+# ------------------------------------------------------------------------------ id1
+
+def cmd_id1(ctx, mnode):
+    paths = ctx.paths
+    spot = ctx.args.spot
+    try:
+        state = au.load_state(paths, 'coarse' if spot == 1 else 'spot1')
+    except au.SessionFileError as exc:
+        print(f'refused: {exc}')
+        return EXIT_STOP
+    rotation, translation = rough_of(state)
+    cand = r_of(state)
+    code = require_at(ctx, cand['q_deg'], 'R')
+    if code is not None:
+        return code
+    if spot == 1:
+        found = ctx.measure(ctx.mount.tag_id, au.FRAMES_R_CHECK)
+        if not ctx.seen(found):
+            ctx.event(f'R candidate {state["r_index"] + 1} does not show the ID 0')
+            state['r_index'] += 1
+            if state['r_index'] >= len(state['r_candidates']):
+                state['r_index'] = len(state['r_candidates']) - 1
+                au.save_state(paths, state)
+                ctx.event('no candidate of R shows the ID 0: stop, report and wait')
+                return EXIT_NOT_SEEN
+            au.save_state(paths, state)
+            for line in r_lines(state):
+                print(line)
+            return EXIT_NOT_SEEN
+        ctx.event('R: the ID 0 is seen')
+        if ctx.args.r_check_only:
+            print('R is fine. Put ID 1 and run the same command without --r-check-only.')
+            return EXIT_OK
+    ctx.extra = ctx.cam.fetch_camera_extra(EXTRA_TIMEOUT)
+    if ctx.extra is None:
+        print('no camera_info or no camera_link TF: nothing was done')
+        return EXIT_NO_INPUT
+    id1 = ctx.measure(ID1_TAG, au.FRAMES_ID1)
+    if not ctx.seen(id1, ID1_TAG):
+        ctx.event('ID 1 is not seen (or the incidence is over 50 deg): nothing was written')
+        return EXIT_NOT_SEEN
+    camera = ctx.camera_of(id1)
+    p = rotation @ np.asarray(camera) + translation
+    spots = [(s['x'], s['y']) for s in state['spots']] + [(float(p[0]), float(p[1]))]
+    k = len(spots) - 1
+    q_r = np.radians(cand['q_deg'])
+    polyline = ps.arm_polyline(ctx.chain, q_r, cand['tag'])
+
+    def shadow(xy):
+        return bool(ps.in_shadow([[xy[0], xy[1], jo.Z_FACE_M]], translation, polyline)[0])
+
+    advices, summary = au.placement_advice(k, spots, cand['tip'], cand['tag'], shadow)
+    ctx.event(f'ID 1 spot {spot}: x {p[0]:.3f} y {p[1]:.3f} z {p[2]:.4f} (base_link, rough)')
+    if advices:
+        for a in advices:
+            ctx.event(a.text)
+        if summary:
+            ctx.event(summary)
+        ctx.event('Nothing was written. Put the sheet again and run the same command.')
+        return EXIT_STOP
+    r_found = ctx.measure(ctx.mount.tag_id, au.FRAMES_R)
+    if not ctx.seen(r_found):
+        ctx.event('R: the ID 0 is not seen: nothing was written')
+        return EXIT_NOT_SEEN
+    label = f'R{spot}'
+    r_cam, r_q = ctx.camera_of(r_found), [float(v) for v in r_found.q_mean]
+    reasons = []
+    if spot == 2:
+        first = state['r_obs'][0]
+        d = jo.r_drift(ctx.chain, ctx.mount.offset, first['camera'], first['q'], r_cam, r_q,
+                       rotation)
+        ctx.event(au.drift_lines(label, first['label'], d))
+        reasons = jo.session_verdict([d], True)
+    ctx.write('id1', ID1_TAG, f'S{spot}', id1, au.FRAMES_ID1)
+    ctx.write('id0', ctx.mount.tag_id, label, r_found, au.FRAMES_R)
+    state['spots'].append({'label': f'S{spot}', 'x': float(p[0]), 'y': float(p[1]),
+                           'z': float(p[2]), 'camera': camera})
+    state['r_obs'].append({'label': label, 'q': r_q, 'camera': r_cam})
+    state['stage'] = f'spot{spot}'
+    if reasons:
+        state['invalid'] = reasons
+        ctx.event('session INVALID: ' + ', '.join(reasons))
+    au.save_state(paths, state)
+    if reasons:
+        return EXIT_STOP
+    print(f'recorded S{spot} and {label}. '
+          + ('Move the sheet to the second place (do not touch the arm), then run id1 --spot 2.'
+             if spot == 1 else 'Next: auto (hold the arm, a hand near the 12 V).'))
+    return EXIT_OK
+
+
+# ------------------------------------------------------------------------------ auto
+
+def cmd_auto(ctx, mnode):
+    paths = ctx.paths
+    try:
+        state = au.load_state(paths, 'spot2')
+    except au.SessionFileError as exc:
+        print(f'refused: {exc}')
+        return EXIT_STOP
+    rotation, translation = rough_of(state)
+    cand = r_of(state)
+    code = require_at(ctx, cand['q_deg'], 'R')
+    if code is not None:
+        return code
+    spots = [(s['x'], s['y']) for s in state['spots']]
+    used = [c['q'] for c in state['coarse']]
+    picks = au.select_picks(ctx.chain, ctx.mount.offset, translation, rotation, cand['q_deg'],
+                            used, spots, spots[1])
+    if len(picks) < au.PICK_MIN_N:
+        ctx.event(f'only {len(picks)} poses can be chosen: stop and report')
+        return EXIT_NOT_SEEN
+    targets = [(q, f'P{n + 1}', 'pick' if n < au.PICK_MAIN_N else 'extra', n >= au.PICK_MAIN_N)
+               for n, q in enumerate(picks)]
+    try:
+        legs = au.make_route(ctx.chain, cand['q_deg'], targets)
+    except au.RouteError as exc:
+        print(f'refused: {exc}')
+        return EXIT_STOP
+    low = au.floor_violations(ctx.chain, legs)
+    if low:
+        print('refused: below the floor limit (TCP z >= '
+              f'{au.FLOOR_TCP_Z_M} m): ' + ', '.join(f'{n} {z * 1000:.1f} mm' for n, z in low))
+        return EXIT_STOP
+    ctx.extra = ctx.cam.fetch_camera_extra(EXTRA_TIMEOUT)
+    if ctx.extra is None:
+        print('no camera_info or no camera_link TF: nothing was done')
+        return EXIT_NO_INPUT
+    note = (f'The marked poses are used only if fewer than {au.PICK_MAIN_N} are seen. '
+            'The last move goes back to R.')
+    if not approve(ctx, mnode, legs, [note]):
+        return EXIT_STOP
+    picked = []
+    skipped = []
+
+    def handler(leg):
+        if leg.kind not in ('pick', 'extra'):
+            return
+        found = ctx.measure(ctx.mount.tag_id, au.FRAMES_POINT)
+        if not ctx.seen(found):
+            ctx.event(f'{leg.label}: the tag is not seen (skipped)')
+            skipped.append(leg.label)
+            return
+        ctx.write('id0', ctx.mount.tag_id, leg.label, found, au.FRAMES_POINT)
+        picked.append(leg.label)
+        ctx.event(f'{leg.label}: recorded ({len(picked)} seen)')
+
+    def skip(leg):
+        return len(picked) >= au.PICK_MAIN_N
+
+    stopped = move_legs(ctx, mnode, legs, handler, skip)
+    state.update(picks=picked, skipped=skipped)
+    if stopped is not None:
+        state['stage'] = 'aborted'
+        state['reason'] = f'{stopped.reason} {stopped.detail}'
+        au.save_state(paths, state)
+        return stopped.exit_code
+    # back at R: the second look at ID 1 spot 2 and the third R
+    if not au.at_pose(ctx.joints(), cand['q_deg']):
+        ctx.event('the arm is not at R: the R comparison will say "not checked"')
+    s2b = ctx.measure(ID1_TAG, au.FRAMES_ID1)
+    r3 = ctx.measure(ctx.mount.tag_id, au.FRAMES_R)
+    if not ctx.seen(s2b, ID1_TAG) or not ctx.seen(r3):
+        state.update(stage='aborted', reason='ID 1 or R was not seen at the end')
+        au.save_state(paths, state)
+        ctx.event('the last look at ID 1 / R failed: stop')
+        return EXIT_NOT_SEEN
+    first = state['r_obs'][0]
+    r3_cam, r3_q = ctx.camera_of(r3), [float(v) for v in r3.q_mean]
+    drifts = [('R2', 'R1', jo.r_drift(ctx.chain, ctx.mount.offset, first['camera'], first['q'],
+                                      state['r_obs'][1]['camera'], state['r_obs'][1]['q'],
+                                      rotation)),
+              ('R3', 'R1', jo.r_drift(ctx.chain, ctx.mount.offset, first['camera'], first['q'],
+                                      r3_cam, r3_q, rotation))]
+    z2 = au.height_of(rotation, translation, state['spots'][1]['camera'])
+    z2b = au.height_of(rotation, translation, ctx.camera_of(s2b))
+    reasons, lines = au.verdict_lines(drifts, jo.height_drift(z2, z2b))
+    for line in lines:
+        ctx.event(line)
+    ctx.write('id1', ID1_TAG, 'S2b', s2b, au.FRAMES_ID1)
+    ctx.write('id0', ctx.mount.tag_id, 'R3', r3, au.FRAMES_R)
+    state['r_obs'].append({'label': 'R3', 'q': r3_q, 'camera': r3_cam})
+    state['stage'] = 'auto'
+    if reasons:
+        state['invalid'] = reasons
+    au.save_state(paths, state)
+    if reasons:
+        return EXIT_STOP
+    if len(picked) < au.PICK_MIN_N or len(picked) + len(state['coarse']) < au.TOTAL_MIN_N:
+        ctx.event(f'not enough points ({len(picked)} picked, {len(state["coarse"])} coarse): '
+                  'the fit is not made')
+        return EXIT_NOT_SEEN
+    print(f'done: {len(picked)} points picked. Next: tools/camera_offsets_fit_run.py --csv '
+          f'{paths["id0"]} --id1-csv {paths["id1"]}')
+    return EXIT_OK
+
+
+# ------------------------------------------------------------------------------ main
+
+def parse_args(argv):
+    config = os.path.join(get_package_share_directory('so_arm101_camera'), 'config')
+    urdf = os.path.join(get_package_share_directory('so_arm101_description'), 'urdf',
+                        'so101_new_calib.urdf')
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument('--session', required=True, metavar='DIR',
+                        help='このセッションのファイルを書くディレクトリ')
+    common.add_argument('--tag-mount', default=os.path.join(config, 'tag_mount.yaml'))
+    common.add_argument('--apriltag-yaml', default=os.path.join(config, 'apriltag.yaml'))
+    common.add_argument('--realsense-yaml', default=os.path.join(config, 'realsense.yaml'))
+    common.add_argument('--urdf', default=urdf)
+    common.add_argument('--calibration-yaml', default=os.path.join(
+        get_package_share_directory('so_arm101_hardware'), 'config', 'follower_calibration.yaml'))
+    ap = argparse.ArgumentParser(description='C4 の自動撮影（腕を動かす）')
+    sub = ap.add_subparsers(dest='command', required=True)
+    sub.add_parser('coarse', parents=[common], help='粗い点（T から回り、T へ戻る）')
+    p1 = sub.add_parser('id1', parents=[common], help='ID 1 の撮影（R にいるとき）')
+    p1.add_argument('--spot', type=int, choices=(1, 2), required=True)
+    p1.add_argument('--r-check-only', action='store_true',
+                    help='R で ID 0 が見えるかだけを確かめる（--spot 1 のみ）')
+    sub.add_parser('auto', parents=[common], help='自動撮影（R から R へ）')
+    args = ap.parse_args(argv)
+    if args.command == 'id1' and args.r_check_only and args.spot != 1:
+        ap.error('--r-check-only is only for --spot 1')
+    return args
+
+
+COMMANDS = {'coarse': cmd_coarse, 'id1': cmd_id1, 'auto': cmd_auto}
+
+
+def main(argv):
+    args = parse_args(argv)
+    rclpy.init()
+    cam = CamNode()
+    csv_file = None
+    code = EXIT_STOP
+    try:
+        ctx = Context(args, cam)
+        ctx.paths['dir'].mkdir(parents=True, exist_ok=True)
+        csv_file, writer = open_moves_csv(ctx.paths)
+        mnode = ik_move_run.RunNode(writer, csv_file)
+        try:
+            code = COMMANDS[args.command](ctx, mnode)
+        finally:
+            mnode.destroy_node()
+    except (tm.TagMountError, rec.SessionError, OSError, ValueError) as error:
+        print(f'refused: {error}', file=sys.stderr)
+        code = EXIT_STOP
+    except KeyboardInterrupt:
+        print('interrupted: nothing more is sent. A goal that was already sent is not cancelled '
+              'and goes on to its end.')
+        code = EXIT_INTERRUPTED
+    finally:
+        cam.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()
+        if csv_file is not None:
+            csv_file.close()
+    return code
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

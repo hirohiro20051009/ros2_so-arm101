@@ -1,0 +1,502 @@
+# Copyright 2026 hiro
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included in all
+# copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+# SOFTWARE.
+
+"""
+The pure part of the C4 automatic session (S3; docs/camera_c4_relative_plan.md 5.2).
+
+No ROS and no clock. tools/camera_auto_run.py (coarse / id1 / auto) calls these functions; the arm
+is moved only by so_arm101_ik.ik_move.MoveLoop, whose checks are not touched. What is here:
+the approved list of moves and the gate that lets only the moves of that list through, the
+route (via waypoints), the floor check, the choice of R, the choice of the poses, the ID 1
+placement advice (directions in the frame of the base: front +x, back -x, left +y, right -y),
+the session files (state.json, events.log, SHA256SUMS.txt).
+"""
+
+import dataclasses
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+
+import numpy as np
+
+from . import joint_offsets as jo
+from . import pose_selection as ps
+from . import tag_mount as tm
+
+DEG = 180.0 / math.pi
+
+T_Q_DEG = ps.T_POSE_DEG
+AT_POSE_TOL_RAD = 0.02  # "at T" / "at R": every joint this close (the same as jo.R_Q_MAX_RAD)
+FLOOR_TCP_Z_M = ps.TCP_Z_MIN  # 0.058 m (decision 3); the checks of ik_move are not changed
+COARSE_NORMAL_N = 4  # decision H: four normal points, four spare ones
+COARSE_NEED = 3  # fewer detected than this: the spare points are used; fewer after them: stop
+R_ROUND_DEG = 0.1  # the angles of R are rounded to this, so that the two commands agree
+R_TRY_MAX = 4  # candidates of R that are tried before the tool gives up
+PICK_MAIN_N = 14  # the poses that are taken in any case (the target of detections)
+PICK_TOTAL_N = 20  # the approved list holds this many (the rest is used only for failures)
+PICK_MIN_N = 7  # fewer picked points than this: the fit is not made (plan 3, the count rule)
+TOTAL_MIN_N = 11  # fewer ID 0 points than this (coarse + picked): the fit is not made
+FRAMES_R = 40  # the ID 0 at R (R1, R2, R3 and the stillness measurement): the same count
+FRAMES_ID1 = 40
+FRAMES_R_CHECK = 15  # only the check "R is seen" before ID 1 is put down
+FRAMES_POINT = 15  # an ordinary point (coarse, picks): the default of record.py
+
+SPOT_X_RANGE_M = (0.14, 0.35)  # where the centre of an ID 1 sheet can be put (user, 2026-11-24)
+SPOT_Y_RANGE_M = (-0.15, 0.15)
+ADVICE_STEP_M = 0.01
+ADVICE_REACH_M = 0.40
+STAGES = ('coarse', 'spot1', 'spot2', 'auto')
+SCHEMA = 1
+
+
+class SessionFileError(RuntimeError):
+    """A session file is missing, changed or in the wrong stage (nothing is done)."""
+
+
+# ------------------------------------------------------------------------------ legs and gate
+
+@dataclasses.dataclass(frozen=True)
+class Leg:
+    """One move of the approved list: joint angles [deg] (pan, lift, elbow, wrist_flex, roll)."""
+
+    q_deg: tuple
+    label: str
+    kind: str  # coarse, spare, pick, extra, via, home
+    optional: bool = False  # used only when needed ("足りないときだけ使う")
+
+    @property
+    def q_rad(self):
+        return np.radians(np.asarray(self.q_deg, dtype=float))
+
+
+class RouteError(ValueError):
+    """A pose cannot be reached by one ik_move from the home pose."""
+
+
+def _q(q_deg):
+    return tuple(float(v) for v in q_deg)
+
+
+def make_route(chain, home_deg, targets):
+    """
+    Return the Leg list: every target, then the way back to home.
+
+    targets: [(q_deg, label, kind, optional)]. A move from one target to the next that ik_move
+    cannot do in one step goes through home (a 'via' leg, optional if the target is). Every target
+    must be reachable from home (RouteError otherwise). The last leg is home ('home').
+    """
+    home = np.radians(np.asarray(home_deg, dtype=float))
+    legs, previous = [], home
+    at_home = True
+    for q_deg, label, kind, optional in targets:
+        q = np.radians(np.asarray(q_deg, dtype=float))
+        if not ps.within_ik_move(chain, home, q):
+            raise RouteError(f'{label}: one ik_move cannot reach it from the home pose')
+        if not at_home and not ps.within_ik_move(chain, previous, q):
+            legs.append(Leg(_q(home_deg), f'via_{label}', 'via', optional))
+        legs.append(Leg(_q(q_deg), label, kind, optional))
+        previous, at_home = q, False
+    if not at_home and not ps.within_ik_move(chain, previous, home):
+        raise RouteError('the way back to the home pose is too long for one ik_move')
+    legs.append(Leg(_q(home_deg), 'home', 'home', False))
+    return legs
+
+
+def tcp_heights(chain, legs):
+    """Return [(label, tcp z [m])] of the legs."""
+    return [(leg.label, float(tm.fk_tcp(chain, leg.q_rad)[2])) for leg in legs]
+
+
+def floor_violations(chain, legs, floor=FLOOR_TCP_Z_M):
+    """Return [(label, z)] of the legs whose TCP is lower than the floor of the candidates."""
+    return [(label, z) for label, z in tcp_heights(chain, legs) if z < floor - 1e-9]
+
+
+def at_pose(q, q_deg, tol=AT_POSE_TOL_RAD):
+    """Return True if every joint of q [rad] is within tol of q_deg [deg]."""
+    if q is None:
+        return False
+    diff = np.abs(np.asarray(q, dtype=float) - np.radians(np.asarray(q_deg, dtype=float)))
+    return bool(np.max(diff) <= tol)
+
+
+def list_lines(chain, legs):
+    """Return the lines of the approved list (the user approves the whole list once)."""
+    lines = ['No.  label        kind    pan   lift  elbow  wflex  roll   TCP z [mm]']
+    for n, ((label, z), leg) in enumerate(zip(tcp_heights(chain, legs), legs), 1):
+        angles = ' '.join(f'{v:6.1f}' for v in leg.q_deg)
+        note = '  (足りないときだけ使う)' if leg.optional else ''
+        lines.append(f'{n:3d}  {label:<12s} {leg.kind:<6s} {angles}  {z * 1000:7.1f}{note}')
+    return lines
+
+
+class ConfirmGate:
+    """
+    The `io` of MoveLoop: every call goes through to the real io except confirm().
+
+    confirm() answers 'yes' only for the move that begin() accepted, and only twice (the two
+    questions of MoveLoop). begin(q_deg) accepts the NEXT leg of the approved list in its order
+    (the legs in between may be skipped only if they are optional). A move that is not that leg,
+    one that repeats or goes back, or a third question, is answered 'no' (MoveLoop then stops
+    with NOT_CONFIRMED and nothing is sent). The checks of MoveLoop are not in this class.
+    """
+
+    QUESTIONS = 2
+
+    def __init__(self, io, legs, tol_deg=1e-6):
+        self.io = io
+        self.legs = list(legs)
+        self.next = 0
+        self.armed = 0
+        self.tol_deg = tol_deg
+        self.accepted = []  # indices of the legs that were accepted
+        self.rejected = []  # q_deg of the moves that were refused
+
+    def begin(self, q_deg):
+        """Return the index of the accepted leg, or None (then every confirm() is 'no')."""
+        self.armed = 0
+        i = self.next
+        while i < len(self.legs):
+            if np.allclose(self.legs[i].q_deg, q_deg, rtol=0.0, atol=self.tol_deg):
+                self.next = i + 1
+                self.armed = self.QUESTIONS
+                self.accepted.append(i)
+                return i
+            if not self.legs[i].optional:
+                break
+            i += 1
+        self.rejected.append(tuple(q_deg))
+        return None
+
+    def confirm(self, text, timeout):
+        if self.armed > 0:
+            self.armed -= 1
+            return 'yes'
+        return 'no'
+
+    def __getattr__(self, name):  # now, wait, read_inputs, other_active_goals, say, log_row
+        if name == 'io':
+            raise AttributeError(name)
+        return getattr(self.io, name)
+
+
+# ------------------------------------------------------------------------------ choices
+
+def rough_from_points(chain, tag_offset, rows):
+    """
+    Return (rotation, translation) of the optical frame from the coarse points.
+
+    rows: [(q [rad], camera (3))]. The zero offsets are fixed (the angles are the corrected ones).
+    """
+    camera = [c for _, c in rows]
+    fk = [tm.fk_tag(chain, q, tag_offset) for q, _ in rows]
+    return ps.rough_extrinsics(camera, fk)
+
+
+def r_options(chain, tag_offset, t, r, q_from_deg=T_Q_DEG):
+    """
+    Return the candidates of R, the largest view margin first, each a dict.
+
+    The angles are rounded to R_ROUND_DEG; the tip and the tag are those of the rounded angles.
+    A candidate that one ik_move cannot reach from q_from_deg is left out.
+    """
+    cands = ps.build_candidates(chain, tag_offset)
+    margin, incidence = ps.view_margins(cands.tag, cands.normal, t, r)
+    start = np.radians(np.asarray(q_from_deg, dtype=float))
+    out = []
+    for i in ps.r_candidates(cands, margin, incidence):
+        q_deg = np.round(np.degrees(cands.q[i]) / R_ROUND_DEG) * R_ROUND_DEG
+        q = np.radians(q_deg)
+        if not ps.within_ik_move(chain, start, q):
+            continue
+        out.append({'q_deg': [float(v) for v in q_deg], 'margin_deg': float(margin[i]),
+                    'incidence_deg': float(incidence[i]),
+                    'tip': [float(v) for v in tm.fk_tcp(chain, q)],
+                    'tag': [float(v) for v in tm.fk_tag(chain, q, tag_offset)]})
+    return out
+
+
+def select_picks(chain, tag_offset, t, r, q_r_deg, used_q, spots, spot2_xy,
+                 n_total=PICK_TOTAL_N):
+    """
+    Return the poses [q_deg] of the automatic shooting: n_total chosen assuming every pose is seen.
+
+    The valid candidates (floor, view margin, away from ID 1 spot 2, one ik_move from R) are
+    taken by the greedy rule of pose_selection with the coarse points and R already counted. The
+    first PICK_MAIN_N are put in the order of a short way from R; the rest stay in the order of
+    the choice (they replace the poses that are not detected).
+    """
+    cands = ps.build_candidates(chain, tag_offset)
+    margin, _ = ps.view_margins(cands.tag, cands.normal, t, r)
+    q_r = np.radians(np.asarray(q_r_deg, dtype=float))
+    valid = ps.valid_mask(cands, margin, spots=[spot2_xy])
+    for i in np.where(valid)[0]:
+        if not ps.within_ik_move(chain, q_r, cands.q[i]):
+            valid[i] = False
+    index = np.where(valid)[0]
+    if len(index) == 0:
+        return []
+    sub = ps.Candidates(cands.q[index], cands.pitch_deg[index], cands.tip[index],
+                        cands.tag[index], cands.normal[index])
+    blocks = ps.info_blocks(sub, chain, tag_offset, t)
+    taken = np.array(list(used_q) + [q_r], dtype=float)
+    base = ps.info_blocks(ps.candidates_from_q(chain, tag_offset, taken), chain, tag_offset,
+                          t).sum(axis=0)
+    chosen = ps.greedy_select(sub, blocks, base, np.ones(len(sub), dtype=bool), lambda i: True,
+                              used_q=taken, n_max=n_total, max_tries=n_total,
+                              height=ps.height_info(spots, t)).chosen
+    main, extra = chosen[:PICK_MAIN_N], chosen[PICK_MAIN_N:]
+    ordered, here = [], q_r[:4]
+    left = list(main)
+    while left:
+        nearest = min(left, key=lambda i: float(np.linalg.norm(sub.q[i][:4] - here)))
+        ordered.append(nearest)
+        here = sub.q[nearest][:4]
+        left = [i for i in left if i != nearest]
+    return [[float(v) for v in np.degrees(sub.q[i])] for i in ordered + list(extra)]
+
+
+# ------------------------------------------------------------------------------ ID 1 advice
+
+PAIR_NAMES = ('SPOTS_CLOSE', 'DEPTH_DIFF_SMALL')
+DIRECTIONS = {
+    'front': ((1.0, 0.0), '前(+x。腕の先端の向き)'),
+    'back': ((-1.0, 0.0), '後ろ(−x。台座寄り)'),
+    'left': ((0.0, 1.0), '左(+y)'),
+    'right': ((0.0, -1.0), '右(−y)'),
+}
+REASONS = {
+    'NEAR_R': 'R の先端(腕の先)に近すぎます。',
+    'IN_SHADOW': 'カメラから見て腕の陰になります。',
+    'SPOTS_CLOSE': '2 か所が近すぎます。',
+    'DEPTH_DIFF_SMALL': '2 か所の奥行き(x)の差が小さすぎます。',
+    'TOO_NEAR_BASE': '台座に近すぎます。',
+}
+FRAME_SENTENCE = '台座から腕の前を向いて'
+
+
+@dataclasses.dataclass
+class Advice:
+    """One warning with the move that removes it (direction key and metres), or None."""
+
+    name: str
+    detail: str
+    move: object  # (direction key, metres) or None
+    text: str
+
+
+def _in_range(p):
+    return (SPOT_X_RANGE_M[0] <= p[0] <= SPOT_X_RANGE_M[1]
+            and SPOT_Y_RANGE_M[0] <= p[1] <= SPOT_Y_RANGE_M[1])
+
+
+def _relevant(spots, k, r_tip, r_tag, shadow_fn):
+    """Return [(name, detail)] of the warnings that the spot k can remove by moving."""
+    shadowed = [bool(shadow_fn(s)) for s in spots]
+    found = ps.id1_warnings(spots, r_tip, r_tag, shadowed)
+    return [(n, d) for n, d in found if n in PAIR_NAMES or d.startswith(f'spot {k + 1} ')]
+
+
+def _solve(spots, k, names, r_tip, r_tag, shadow_fn):
+    """
+    Return (direction key, metres) of the smallest move that removes the warnings ``names``.
+
+    The directions are front, back, left, right. After the move the spot is inside the range and
+    none of ``names`` is left; it must also be fine one more step on (a margin of ADVICE_STEP_M).
+    Returns None if there is no such move.
+    """
+    best = None
+    for key, ((dx, dy), _) in DIRECTIONS.items():
+        n = 0
+        while n * ADVICE_STEP_M <= ADVICE_REACH_M:
+            ok = True
+            for extra in (0, 1):
+                d = (n + extra) * ADVICE_STEP_M
+                p = (spots[k][0] + dx * d, spots[k][1] + dy * d)
+                if not _in_range(p):
+                    ok = False
+                    break
+                moved = list(spots)
+                moved[k] = p
+                left = {m for m, _ in _relevant(moved, k, r_tip, r_tag, shadow_fn)}
+                if left & set(names):
+                    ok = False
+                    break
+            if ok:
+                candidate = (key, round((n + 1) * ADVICE_STEP_M, 4))
+                if best is None or candidate[1] < best[1]:
+                    best = candidate
+                break
+            n += 1
+    return best
+
+
+def _move_text(move):
+    key, metres = move
+    return f'{FRAME_SENTENCE}{DIRECTIONS[key][1]}へ {metres * 100:.0f} cm 動かしてください。'
+
+
+def placement_advice(k, spots, r_tip, r_tag, shadow_fn):
+    """
+    Return (advices, summary): the warnings about the spot k (0 or 1) and a closing sentence.
+
+    spots: [(x, y)] of the sheets that are down (1 or 2), k the one that was put down just now
+    (the one that can be moved). Every warning says in which direction and how far to move; a
+    warning that no move inside the range can remove says to put the sheets again. With several
+    warnings the directions are searched for all of them together (the summary); the summary is
+    the direction to follow if the single directions differ. (advices empty: nothing to do.)
+    """
+    found = _relevant(spots, k, r_tip, r_tag, shadow_fn)
+    again = ('この置き方では条件を満たせません。台紙をどけて、1 か所目から置き直してください。'
+             if k == 1 else 'この場所からは動かせません。台紙をどけて、別の場所に置き直してください。')
+    # the safe move leaves NONE of the warnings, also those that the move itself could cause
+    safe = _solve(spots, k, list(REASONS), r_tip, r_tag, shadow_fn) if found else None
+    advices = []
+    for name, detail in found:
+        alone = _solve(spots, k, [name], r_tip, r_tag, shadow_fn)
+        if safe is not None:
+            body = _move_text(safe)
+            if alone is not None and alone != safe:
+                body += (f'(この警告だけなら{DIRECTIONS[alone[0]][1]}へ {alone[1] * 100:.0f} cm '
+                         'ですが、ほかの警告が出るので、向きを変えました)')
+        elif alone is not None:
+            body = (f'この警告だけなら{DIRECTIONS[alone[0]][1]}へ {alone[1] * 100:.0f} cm ですが、'
+                    f'ほかの警告が残ります。どの向きにも範囲内では動かせません。{again}')
+        else:
+            body = f'どの向きにも範囲内では動かせません。{again}'
+        advices.append(Advice(name, detail, safe, f'{name}: {REASONS[name]}{body}'))
+    summary = None
+    if len(found) > 1:
+        if safe is None:
+            summary = f'まとめ: どの向きに動かしても警告が残ります。{again}'
+        else:
+            summary = 'まとめ: ' + _move_text(safe).replace(
+                '動かしてください。', '動かすと、すべての警告が消えます。')
+    return advices, summary
+
+
+# ------------------------------------------------------------------------------ the session
+
+def session_paths(directory):
+    d = Path(directory)
+    return {'dir': d, 'state': d / 'state.json', 'events': d / 'events.log',
+            'id0': d / 'id0.csv', 'id1': d / 'id1.csv', 'moves': d / 'moves.csv',
+            'sums': d / 'SHA256SUMS.txt'}
+
+
+def sha256_of(path):
+    return tm.sha256_file(path)
+
+
+def _plain(value):
+    if isinstance(value, dict):
+        return {str(k): _plain(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple, np.ndarray)):
+        return [_plain(v) for v in value]
+    if isinstance(value, np.generic):
+        return value.item()
+    return value
+
+
+def new_state(created):
+    return {'schema': SCHEMA, 'created': created, 'stage': 'new', 'invalid': [], 'files': {}}
+
+
+def save_state(paths, state, files=('id0', 'id1', 'moves')):
+    """Write state.json (a temporary file, then a replace) with the sha256 of the data files."""
+    state = _plain(state)
+    state['files'] = {name: sha256_of(paths[name]) for name in files if paths[name].exists()}
+    tmp = paths['state'].with_suffix('.json.tmp')
+    tmp.write_text(json.dumps(state, indent=1, sort_keys=True), encoding='utf-8')
+    os.replace(tmp, paths['state'])
+    lines = [f'{sha256_of(p)}  {p.name}' for p in sorted(
+        q for q in paths['dir'].iterdir()
+        if q.is_file() and q.name not in ('SHA256SUMS.txt', 'state.json.tmp'))]
+    paths['sums'].write_text('\n'.join(lines) + '\n', encoding='utf-8')
+
+
+def load_state(paths, need_stage=None):
+    """
+    Read state.json and check that the data files are those it was written with.
+
+    need_stage: the last stage that must have been finished (exactly this one: the commands run in
+    the order of STAGES, once each); SessionFileError otherwise, or if a file changed since, or
+    the session was made invalid.
+    """
+    try:
+        state = json.loads(paths['state'].read_text(encoding='utf-8'))
+    except (OSError, ValueError) as exc:
+        raise SessionFileError(f'cannot read {paths["state"]}: {exc}') from exc
+    if state.get('schema') != SCHEMA:
+        raise SessionFileError('state.json has another schema')
+    for name, digest in state.get('files', {}).items():
+        if not paths[name].exists() or sha256_of(paths[name]) != digest:
+            raise SessionFileError(f'{paths[name]} changed after state.json was written')
+    if state.get('invalid'):
+        raise SessionFileError('the session is INVALID: ' + ', '.join(state['invalid']))
+    if need_stage is not None and state.get('stage') != need_stage:
+        raise SessionFileError(f'the stage "{need_stage}" has not been finished '
+                               f'(now: {state.get("stage")})')
+    return state
+
+
+def log_event(paths, text, stamp):
+    """Append one line to events.log."""
+    with open(paths['events'], 'a', encoding='utf-8') as f:
+        f.write(f'{stamp} {text}\n')
+
+
+def drift_lines(label, first_label, result):
+    """Return the line of one R comparison; an unchecked one says why (decision of S3, item 7)."""
+    if not result.comparable:
+        return f'r_drift {label} / {first_label}: 未検査(R に着いていない、q の差 {result.note})'
+    return (f'r_drift {label} / {first_label}: {result.drift_m * 1000:.2f} mm '
+            f'({"ok" if result.ok else "OVER"})')
+
+
+def r_command(q_deg, dry_run):
+    """Return the ik_move_run command line that moves the arm to q_deg."""
+    angles = ' '.join(f'{v:.1f}' for v in q_deg)
+    return (f'python3 tools/ik_move_run.py --joints-deg {angles}'
+            + (' --dry-run' if dry_run else ''))
+
+
+def digest_text(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def height_of(rotation, translation, camera):
+    """Return z in base_link of a point given in the optical frame."""
+    return float((np.asarray(rotation) @ np.asarray(camera) + np.asarray(translation))[2])
+
+
+def verdict_lines(r_results, height_result):
+    """Return (reasons, lines) of the session check: the R comparisons and the height of ID 1."""
+    reasons = jo.session_verdict([r for _, _, r in r_results], height_result[1])
+    lines = [drift_lines(label, first, r) for label, first, r in r_results]
+    lines.append(f'ID 1 height drift: {height_result[0] * 1000:.2f} mm '
+                 f'({"ok" if height_result[1] else "OVER"})')
+    if reasons:
+        names = {'CAMERA_MOVED': 'カメラが動いた(R の ID 0 がずれた)',
+                 'ID1_MOVED': 'ID 1 が動いた(2 か所目の高さが変わった)'}
+        lines.append('session INVALID: ' + ', '.join(f'{r} = {names[r]}' for r in reasons))
+    return reasons, lines

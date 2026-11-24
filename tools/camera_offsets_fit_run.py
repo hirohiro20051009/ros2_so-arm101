@@ -226,10 +226,11 @@ def main(argv=None):
         for label, q, camera in r_rows[1:]:
             d = jo.r_drift(chain, offset, first[2], first[1], camera, q, result.rotation)
             drifts.append(d)
-            note = f'; {d.note}' if d.note else ''
-            print(f'R check {label} against {first[0]}: drift '
-                  f'{"n/a" if not d.comparable else f"{d.drift_m * 1000:.2f} mm"}'
-                  f' ({"ok" if d.ok else "NOT COMPARED" if not d.comparable else "OVER"}){note}')
+            if not d.comparable:  # S3: say it plainly; it does not invalidate the session
+                print(f'r_drift {label} / {first[0]}: 未検査(R に着いていない、q の差 {d.note})')
+                continue
+            print(f'R check {label} against {first[0]}: drift {d.drift_m * 1000:.2f} mm '
+                  f'({"ok" if d.ok else "OVER"})')
     else:
         failures.append('no second observation of R: the camera cannot be checked')
     height_ok = True

@@ -1,0 +1,486 @@
+# Copyright 2026 hiro
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included in all
+# copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+# SOFTWARE.
+
+"""Tests of auto_session.py (no ROS, no arm): gate, route, advice and session files."""
+
+import numpy as np
+import pytest
+from so_arm101_camera import auto_session as au
+from so_arm101_camera import joint_offsets as jo
+from so_arm101_camera import pose_selection as ps
+from so_arm101_camera import record as rec
+from so_arm101_ik import ik_move
+from so_arm101_ik import step_runner as sr
+from test_joint_offsets import camera_at, CHAIN, OFFSET
+from test_record import FakeIo, MOUNT, Q_T, _chain
+
+T_DEG = au.T_Q_DEG
+
+
+def coarse_targets():
+    q = ps.coarse_poses()
+    return [(np.degrees(row), f'C{n + 1}', 'coarse' if n < au.COARSE_NORMAL_N else 'spare',
+             n >= au.COARSE_NORMAL_N) for n, row in enumerate(q)]
+
+
+# ------------------------------------------------------------------------------ route and floor
+
+def test_the_coarse_route_has_four_normal_four_spare_points_and_ends_at_t():
+    legs = au.make_route(CHAIN, T_DEG, coarse_targets())
+    points = [leg for leg in legs if leg.kind in ('coarse', 'spare')]
+    assert [leg.kind for leg in points] == ['coarse'] * 4 + ['spare'] * 4
+    assert [leg.optional for leg in points] == [False] * 4 + [True] * 4
+    assert legs[-1].kind == 'home' and not legs[-1].optional
+    assert np.allclose(legs[-1].q_deg, T_DEG)
+
+
+def test_every_move_of_the_route_is_one_ik_move():
+    legs = au.make_route(CHAIN, T_DEG, coarse_targets())
+    here = np.radians(T_DEG)
+    for leg in legs:
+        assert ps.within_ik_move(CHAIN, here, leg.q_rad), leg.label
+        here = leg.q_rad
+
+
+def test_a_via_leg_before_an_optional_target_is_optional_and_goes_through_home():
+    legs = au.make_route(CHAIN, T_DEG, coarse_targets())
+    for n, leg in enumerate(legs):
+        if leg.kind == 'via':
+            assert np.allclose(leg.q_deg, T_DEG)
+            assert leg.optional == legs[n + 1].optional
+
+
+def test_a_target_that_one_ik_move_cannot_reach_from_home_is_refused():
+    far = [(np.array(T_DEG) + [0.0, 80.0, 0.0, 0.0, 0.0], 'X1', 'coarse', False)]
+    with pytest.raises(au.RouteError):
+        au.make_route(CHAIN, T_DEG, far)
+
+
+def test_the_floor_check_passes_the_whole_coarse_list_and_shows_the_heights(capsys):
+    legs = au.make_route(CHAIN, T_DEG, coarse_targets())
+    heights = au.tcp_heights(CHAIN, legs)
+    with capsys.disabled():
+        print('\nTCP z of the coarse list [mm] (T and the points):')
+        seen = set()
+        for label, z in heights:
+            if label not in seen:
+                print(f'  {label:<8s} {z * 1000:7.2f}')
+                seen.add(label)
+    assert au.floor_violations(CHAIN, legs) == []
+    assert min(z for _, z in heights) >= au.FLOOR_TCP_Z_M
+
+
+def test_a_leg_below_the_floor_limit_is_found():
+    low = au.Leg((0.0, -22.0, 60.0, 83.0, 0.0), 'LOW', 'pick')
+    z = dict(au.tcp_heights(CHAIN, [low]))['LOW']
+    assert au.floor_violations(CHAIN, [low], floor=z + 0.001) == [('LOW', pytest.approx(z))]
+    assert au.floor_violations(CHAIN, [low], floor=z - 0.001) == []
+
+
+def test_at_pose_uses_a_tolerance_in_radians():
+    q = np.radians(T_DEG)
+    assert au.at_pose(q, T_DEG) and au.at_pose(q + 0.019, T_DEG)
+    assert not au.at_pose(q + 0.021, T_DEG) and not au.at_pose(None, T_DEG)
+
+
+def test_the_list_lines_mark_the_optional_legs():
+    legs = au.make_route(CHAIN, T_DEG, coarse_targets())
+    lines = au.list_lines(CHAIN, legs)
+    assert len(lines) == len(legs) + 1
+    assert sum('足りないときだけ' in line for line in lines) == sum(leg.optional for leg in legs)
+
+
+# ------------------------------------------------------------------------------ the gate
+
+class Io:
+    def __init__(self):
+        self.said = []
+
+    def say(self, text):
+        self.said.append(text)
+
+
+def legs3():
+    return [au.Leg((0.0, 0.0, 0.0, 0.0, 0.0), 'A', 'pick'),
+            au.Leg((1.0, 0.0, 0.0, 0.0, 0.0), 'B', 'extra', True),
+            au.Leg((2.0, 0.0, 0.0, 0.0, 0.0), 'C', 'pick'),
+            au.Leg((0.0, 0.0, 0.0, 0.0, 0.0), 'home', 'home')]
+
+
+def test_the_gate_answers_yes_twice_for_the_next_leg_and_then_no():
+    gate = au.ConfirmGate(Io(), legs3())
+    assert gate.begin((0.0, 0.0, 0.0, 0.0, 0.0)) == 0
+    assert [gate.confirm('q', 1.0) for _ in range(3)] == ['yes', 'yes', 'no']
+
+
+def test_the_gate_says_no_before_any_begin_and_for_a_move_that_is_not_in_the_list():
+    gate = au.ConfirmGate(Io(), legs3())
+    assert gate.confirm('q', 1.0) == 'no'
+    assert gate.begin((5.0, 0.0, 0.0, 0.0, 0.0)) is None
+    assert gate.confirm('q', 1.0) == 'no'
+    assert gate.rejected == [(5.0, 0.0, 0.0, 0.0, 0.0)]
+
+
+def test_an_optional_leg_may_be_skipped():
+    gate = au.ConfirmGate(Io(), legs3())
+    assert gate.begin((0.0, 0.0, 0.0, 0.0, 0.0)) == 0
+    assert gate.begin((2.0, 0.0, 0.0, 0.0, 0.0)) == 2
+    assert gate.accepted == [0, 2]
+
+
+def test_a_required_leg_may_not_be_skipped_and_a_jump_is_refused():
+    gate = au.ConfirmGate(Io(), legs3())
+    assert gate.begin((0.0, 0.0, 0.0, 0.0, 0.0)) == 0
+    assert gate.begin((2.0, 0.0, 0.0, 0.0, 0.0)) == 2  # B is optional: fine
+    assert gate.begin((0.0, 0.0, 0.0, 0.0, 0.0)) == 3  # home
+    other = au.ConfirmGate(Io(), legs3())
+    assert other.begin((0.0, 0.0, 0.0, 0.0, 0.0)) == 0
+    assert other.begin((0.0, 0.0, 0.0, 0.0, 0.0)) is None  # A again: C is required first
+
+
+def test_a_move_that_goes_back_or_repeats_is_refused():
+    gate = au.ConfirmGate(Io(), legs3())
+    assert gate.begin((0.0, 0.0, 0.0, 0.0, 0.0)) == 0
+    assert gate.begin((2.0, 0.0, 0.0, 0.0, 0.0)) == 2
+    assert gate.begin((2.0, 0.0, 0.0, 0.0, 0.0)) is None
+    assert gate.begin((1.0, 0.0, 0.0, 0.0, 0.0)) is None  # B is behind
+    assert gate.confirm('q', 1.0) == 'no'
+
+
+def test_the_same_value_in_the_list_twice_is_matched_by_the_order_not_by_the_value():
+    gate = au.ConfirmGate(Io(), legs3())
+    # "home" has the same angles as "A": at the start the first one (index 0) is the one
+    assert gate.begin((0.0, 0.0, 0.0, 0.0, 0.0)) == 0
+    assert gate.begin((2.0, 0.0, 0.0, 0.0, 0.0)) == 2
+    assert gate.begin((0.0, 0.0, 0.0, 0.0, 0.0)) == 3
+    assert gate.begin((0.0, 0.0, 0.0, 0.0, 0.0)) is None  # a third time is not in the list
+
+
+def test_the_gate_passes_the_other_calls_through():
+    io = Io()
+    gate = au.ConfirmGate(io, legs3())
+    gate.say('x')
+    assert io.said == ['x']
+    with pytest.raises(AttributeError):
+        gate.not_there  # pylint: disable=pointless-statement
+
+
+# ----------------------------------------------------------------------- the gate with MoveLoop
+
+class MoveIo:
+    """The io of MoveLoop: fresh inputs at T, a clock that moves when the code waits."""
+
+    def __init__(self, q):
+        self.t = 100.0
+        self.q = np.asarray(q, dtype=float)
+        self.said, self.rows = [], []
+
+    def now(self):
+        return self.t
+
+    def wait(self, seconds):
+        self.t += seconds
+
+    def read_inputs(self):
+        return sr.Inputs(self.q, self.t, self.q, self.t)
+
+    def other_active_goals(self):
+        return []
+
+    def say(self, text):
+        self.said.append(text)
+
+    def log_row(self, row):
+        self.rows.append(row)
+
+    def confirm(self, text, timeout):
+        raise AssertionError('the gate must answer, not the io')
+
+
+class Sender:
+    def __init__(self):
+        self.planned = 0
+
+    def plan(self, q_goal, tolerance):
+        self.planned += 1
+        return ik_move.PlanResult(False, 'stub: no plan')
+
+    def execute(self, planned, seconds):
+        raise AssertionError('nothing may be executed in this test')
+
+
+def test_moveloop_stops_with_not_confirmed_when_the_move_is_not_in_the_list():
+    legs = au.make_route(CHAIN, T_DEG, coarse_targets())
+    io, sender = MoveIo(Q_T), Sender()
+    gate = au.ConfirmGate(io, legs)
+    goal = list(legs[0].q_deg)
+    result = ik_move.MoveLoop(gate, sender, joints_deg=goal).run()  # begin() was not called
+    assert result.reason == 'NOT_CONFIRMED' and result.sent == 0 and sender.planned == 0
+
+
+def test_moveloop_goes_on_to_the_plan_for_the_move_that_begin_accepted():
+    legs = au.make_route(CHAIN, T_DEG, coarse_targets())
+    io, sender = MoveIo(Q_T), Sender()
+    gate = au.ConfirmGate(io, legs)
+    goal = list(legs[0].q_deg)
+    assert gate.begin(goal) == 0
+    result = ik_move.MoveLoop(gate, sender, joints_deg=goal).run()
+    assert result.reason == 'PLAN_FAILED' and sender.planned == 1  # asked once, then the plan
+    assert gate.armed == 1  # the second question (before sending) was not reached
+
+
+def test_moveloop_still_refuses_a_goal_that_fails_its_own_checks_even_if_the_list_has_it():
+    low = [au.Leg((0.0, 0.0, 120.0, 0.0, 0.0), 'BAD', 'pick')]  # far from T: the tip move limit
+    io, sender = MoveIo(Q_T), Sender()
+    gate = au.ConfirmGate(io, low)
+    assert gate.begin(low[0].q_deg) == 0
+    result = ik_move.MoveLoop(gate, sender, joints_deg=list(low[0].q_deg)).run()
+    assert result.exit_code == sr.EXIT_START_REFUSED and sender.planned == 0
+
+
+# ------------------------------------------------------------------------------ R and the picks
+
+def venue():
+    return camera_at(0.8, 0.0, 0.6)
+
+
+def test_r_options_are_ordered_by_margin_rounded_and_within_one_ik_move_of_t():
+    t, r = venue()
+    options = au.r_options(CHAIN, OFFSET, t, r)
+    assert options, 'the venue camera should give candidates of R'
+    margins = [o['margin_deg'] for o in options]
+    assert margins == sorted(margins, reverse=True) and margins[-1] >= ps.MARGIN_MIN_DEG
+    for o in options[:au.R_TRY_MAX]:
+        q = np.array(o['q_deg'])
+        assert np.allclose(q, np.round(q / au.R_ROUND_DEG) * au.R_ROUND_DEG)
+        assert ps.within_ik_move(CHAIN, np.radians(T_DEG), np.radians(q))
+        assert o['tip'][2] >= ps.R_TCP_Z_MIN - 1e-6 and o['incidence_deg'] <= ps.R_INC_MAX_DEG
+
+
+def test_the_picks_are_valid_far_from_spot_2_and_one_ik_move_from_r(capsys):
+    t, r = venue()
+    option = au.r_options(CHAIN, OFFSET, t, r)[0]
+    spots = [(0.2, -0.1), (0.3, 0.1)]
+    used = [np.radians(c) for c in ps.COARSE_Q_DEG[:4]]
+    picks = au.select_picks(CHAIN, OFFSET, t, r, option['q_deg'], used, spots, spots[1])
+    with capsys.disabled():
+        print(f'\nstatic check: {len(picks)} picks chosen for R {option["q_deg"]}')
+    assert len(picks) >= au.PICK_MIN_N
+    q_r = np.radians(option['q_deg'])
+    for pick in picks:
+        q = np.radians(pick)
+        tip = np.asarray(CHAIN.fk(q)[0])
+        assert tip[2] >= au.FLOOR_TCP_Z_M - 1e-9
+        assert np.hypot(tip[0] - spots[1][0], tip[1] - spots[1][1]) >= ps.EXCLUDE_RADIUS_M
+        assert ps.within_ik_move(CHAIN, q_r, q)
+    assert len(picks) <= au.PICK_TOTAL_N
+
+
+# ------------------------------------------------------------------------------ the advice
+
+R_TIP = np.array([0.25, 0.0, 0.1])
+R_TAG = np.array([0.25, -0.6, 0.1])  # far: only the TCP matters in these tests
+
+
+def no_shadow(_xy):
+    return False
+
+
+def test_no_warning_gives_no_advice():
+    advices, summary = au.placement_advice(0, [(0.25, 0.12)], R_TIP, R_TAG, no_shadow)
+    assert advices == [] and summary is None
+
+
+def test_too_near_base_is_moved_forward_with_the_amount_and_one_more_centimetre():
+    advices, summary = au.placement_advice(0, [(0.095, 0.0)], R_TIP, R_TAG, no_shadow)
+    assert [a.name for a in advices] == ['TOO_NEAR_BASE'] and summary is None
+    assert advices[0].move == ('front', 0.06)
+    assert advices[0].text.startswith('TOO_NEAR_BASE: ')
+    assert '台座から腕の前を向いて前(+x。腕の先端の向き)へ 6 cm 動かしてください。' in advices[0].text
+
+
+def test_near_r_picks_the_nearest_exit_inside_the_range_with_one_direction():
+    advices, _ = au.placement_advice(0, [(0.25, 0.035)], R_TIP, R_TAG, no_shadow)
+    assert [a.name for a in advices] == ['NEAR_R']
+    assert advices[0].move == ('left', 0.07)
+    assert '左(+y)へ 7 cm' in advices[0].text and 'または' not in advices[0].text
+
+
+def test_a_shadow_is_left_by_the_direction_of_the_least_move_in_x_y():
+    def shadow(xy):
+        return xy[0] > 0.2  # the whole far side is in the shadow
+    advices, _ = au.placement_advice(0, [(0.24, 0.12)], R_TIP, R_TAG, shadow)
+    assert [a.name for a in advices] == ['IN_SHADOW']
+    assert advices[0].move[0] == 'back' and '後ろ(−x。台座寄り)' in advices[0].text
+
+
+def test_clashing_directions_follow_the_move_that_removes_all_warnings():
+    def shadow(xy):
+        # the left, the far front and the near back are in the shadow: only the right is free
+        return xy[1] > 0.06 or xy[0] > 0.30 or xy[0] < 0.20
+
+    advices, summary = au.placement_advice(0, [(0.25, 0.035)], R_TIP, R_TAG, shadow)
+    assert [a.name for a in advices] == ['NEAR_R']
+    assert advices[0].move == ('right', 0.14)  # the left (7 cm) would end in the shadow
+    assert '右(−y)へ 14 cm' in advices[0].text
+    assert '左(+y)へ 7 cm' in advices[0].text and 'ほかの警告が出る' in advices[0].text
+    assert summary is None  # one warning: no summary
+
+
+def test_several_warnings_get_one_summary_with_the_common_direction():
+    # TOO_NEAR_BASE and NEAR_R at once (the TCP is at the front edge of the base range)
+    tip = np.array([0.12, 0.0, 0.1])
+    advices, summary = au.placement_advice(0, [(0.11, 0.0)], tip, R_TAG, no_shadow)
+    assert {a.name for a in advices} == {'NEAR_R', 'TOO_NEAR_BASE'}
+    assert summary.startswith('まとめ: ') and 'すべての警告が消えます' in summary
+    directions = {a.move[0] for a in advices}
+    assert len(directions) == 1
+
+
+def test_no_direction_inside_the_range_says_to_put_the_sheet_again():
+    advices, summary = au.placement_advice(0, [(0.25, 0.13)], R_TIP, R_TAG, lambda xy: True)
+    assert [a.name for a in advices] == ['IN_SHADOW'] and advices[0].move is None
+    assert 'どの向きにも範囲内では動かせません' in advices[0].text
+    assert '台紙をどけて、別の場所に置き直してください' in advices[0].text
+
+
+def test_the_second_spot_too_close_to_the_first_is_moved_away_in_depth():
+    advices, summary = au.placement_advice(1, [(0.15, 0.0), (0.165, 0.0)], tip_far(), R_TAG,
+                                           no_shadow)
+    assert {a.name for a in advices} == {'SPOTS_CLOSE', 'DEPTH_DIFF_SMALL'}
+    assert [a.move for a in advices] == [('front', 0.15)] * 2
+    assert summary.startswith('まとめ: ') and '前(+x。腕の先端の向き)へ 15 cm' in summary
+
+
+def tip_far():
+    return np.array([0.25, -0.5, 0.1])
+
+
+def test_the_second_spot_that_cannot_be_fixed_says_to_start_from_the_first_spot():
+    # the first spot is in the middle of the range: no place for the second one near its depth
+    advices, summary = au.placement_advice(1, [(0.14, -0.15), (0.14, -0.14)], tip_far(), R_TAG,
+                                           lambda xy: True)
+    assert any(a.move is None for a in advices)
+    assert '1 か所目から置き直してください' in summary
+
+
+def test_every_advice_names_a_direction_of_the_base_frame_and_never_the_camera():
+    advices, _ = au.placement_advice(0, [(0.095, 0.0)], R_TIP, R_TAG, no_shadow)
+    for word in ('カメラから見て', '右または', '左または', '前または', '後ろまたは'):
+        assert word not in advices[0].text
+    assert au.FRAME_SENTENCE in advices[0].text
+
+
+# ------------------------------------------------------------------------------ session files
+
+def make_files(tmp_path):
+    paths = au.session_paths(tmp_path / 'session')
+    paths['dir'].mkdir()
+    paths['id0'].write_text('a,b\n1,2\n', encoding='utf-8')
+    return paths
+
+
+def test_the_state_round_trips_with_the_sha256_of_the_files(tmp_path):
+    paths = make_files(tmp_path)
+    state = au.new_state('now')
+    state.update(stage='coarse', rough={'rotation': np.eye(3), 'translation': np.zeros(3)})
+    au.save_state(paths, state)
+    loaded = au.load_state(paths, 'coarse')
+    assert loaded['rough']['rotation'][0] == [1.0, 0.0, 0.0]
+    assert loaded['files']['id0'] == au.sha256_of(paths['id0'])
+    sums = paths['sums'].read_text(encoding='utf-8')
+    assert 'id0.csv' in sums and 'state.json' in sums and 'SHA256SUMS' not in sums
+
+
+def test_a_changed_data_file_is_refused(tmp_path):
+    paths = make_files(tmp_path)
+    au.save_state(paths, dict(au.new_state('now'), stage='coarse'))
+    paths['id0'].write_text('a,b\n1,3\n', encoding='utf-8')
+    with pytest.raises(au.SessionFileError, match='changed'):
+        au.load_state(paths, 'coarse')
+
+
+def test_the_wrong_stage_and_an_invalid_session_are_refused(tmp_path):
+    paths = make_files(tmp_path)
+    au.save_state(paths, dict(au.new_state('now'), stage='coarse'))
+    with pytest.raises(au.SessionFileError, match='not been finished'):
+        au.load_state(paths, 'spot1')
+    au.save_state(paths, dict(au.new_state('now'), stage='spot2', invalid=['CAMERA_MOVED']))
+    with pytest.raises(au.SessionFileError, match='INVALID'):
+        au.load_state(paths, 'spot2')
+
+
+def test_a_missing_state_is_refused(tmp_path):
+    with pytest.raises(au.SessionFileError):
+        au.load_state(au.session_paths(tmp_path / 'none'))
+
+
+def test_events_are_appended_with_a_stamp(tmp_path):
+    paths = make_files(tmp_path)
+    au.log_event(paths, 'one', 'T1')
+    au.log_event(paths, 'two', 'T2')
+    assert paths['events'].read_text(encoding='utf-8').splitlines() == ['T1 one', 'T2 two']
+
+
+# ------------------------------------------------------------------------------ the session check
+
+def drift(comparable=True, ok=True, mm=0.5, note=''):
+    return jo.DriftResult(comparable, mm / 1000.0 if comparable else float('nan'), ok, note)
+
+
+def test_an_unchecked_r_drift_is_said_plainly():
+    line = au.drift_lines('R3', 'R1', drift(False, False, note='a joint differs by 0.0300 rad'))
+    assert line.startswith('r_drift R3 / R1: 未検査(R に着いていない、q の差 a joint differs')
+
+
+def test_the_verdict_names_which_one_made_the_session_invalid():
+    reasons, lines = au.verdict_lines([('R2', 'R1', drift(True, False, 3.0))], (0.001, True))
+    assert reasons == ['CAMERA_MOVED'] and 'CAMERA_MOVED = カメラが動いた' in lines[-1]
+    reasons, lines = au.verdict_lines([('R2', 'R1', drift())], (0.004, False))
+    assert reasons == ['ID1_MOVED'] and 'ID1_MOVED = ID 1 が動いた' in lines[-1]
+    both, _ = au.verdict_lines([('R2', 'R1', drift(True, False, 3.0))], (0.004, False))
+    assert both == ['CAMERA_MOVED', 'ID1_MOVED']
+
+
+def test_an_unchecked_r_does_not_invalidate_the_session():
+    reasons, lines = au.verdict_lines([('R3', 'R1', drift(False, False, note='x'))], (0.001, True))
+    assert reasons == [] and any('未検査' in line for line in lines)
+
+
+def test_the_r_command_is_the_ik_move_run_line_with_and_without_dry_run():
+    q = [1.0, -22.0, 30.0, 83.0, 0.0]
+    assert au.r_command(q, True) == (
+        'python3 tools/ik_move_run.py --joints-deg 1.0 -22.0 30.0 83.0 0.0 --dry-run')
+    assert not au.r_command(q, False).endswith('--dry-run')
+
+
+# ------------------------------------------------------------------------------ record.py frames
+
+def test_record_frames_default_is_unchanged_and_forty_can_be_asked_for(tmp_path):
+    def many(index):
+        from test_record import _frames
+        return _frames(1, start=index)
+    assert rec.RecordLoop(FakeIo(many), _chain(), MOUNT, None, {}).frames == rec.FRAMES_WANTED
+    default = rec.RecordLoop(FakeIo(many), _chain(), MOUNT, None, {}).measure()
+    forty = rec.RecordLoop(FakeIo(many), _chain(), MOUNT, None, {}, frames=40).measure()
+    assert len(default.match.matched) == rec.FRAMES_WANTED
+    assert len(forty.match.matched) == 40
+    also = rec.RecordLoop(FakeIo(many), _chain(), MOUNT, None, {}).measure(frames=40)
+    assert len(also.match.matched) == 40

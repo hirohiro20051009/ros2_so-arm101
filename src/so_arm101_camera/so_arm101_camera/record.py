@@ -506,13 +506,14 @@ class RecordLoop:
     with new data only, say(text), confirm(text) -> bool, wall_time() -> float, date_text() -> str.
     """
 
-    def __init__(self, io, chain, mount, csv_path, identity, extra=None):
+    def __init__(self, io, chain, mount, csv_path, identity, extra=None, frames=None):
         self.io = io
         self.chain = chain
         self.mount = mount
         self.csv_path = Path(csv_path) if csv_path else None  # None: only investigating
         self.identity = identity
         self.extra = extra or {}
+        self.frames = FRAMES_WANTED if frames is None else int(frames)
 
     def _joint_sample(self):
         q, received = self.io.read_joints()
@@ -533,8 +534,9 @@ class RecordLoop:
             if self.io.now() - started > sr.SETTLE_TIMEOUT:
                 return False
 
-    def collect(self):
-        """Collect frames until FRAMES_WANTED matched or the timeout. Return (match, samples)."""
+    def collect(self, frames=None):
+        """Collect frames until `frames` (default self.frames) matched or the timeout."""
+        wanted = self.frames if frames is None else int(frames)
         self.io.flush()
         detections, transforms, samples = {}, {}, []
         started = self.io.now()
@@ -546,14 +548,14 @@ class RecordLoop:
             if sample is not None:
                 samples.append(sample)
             match = match_frames(detections, transforms)
-            if (len(match.matched) >= FRAMES_WANTED
+            if (len(match.matched) >= wanted
                     or self.io.now() - started > COLLECT_TIMEOUT):
                 return match, samples
 
-    def measure(self):
+    def measure(self, frames=None):
         """Return a Measurement, or None if no fresh joint angle was read."""
         still = self.settle()
-        match, samples = self.collect()
+        match, samples = self.collect(frames)
         if not samples:
             return None
         stack = np.array(samples)
