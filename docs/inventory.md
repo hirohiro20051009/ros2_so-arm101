@@ -3820,3 +3820,32 @@ F5 の結果の 5 の「未解決」（床当ては (b)(c) を支持し、R1 の
 - **安全上の注意**: 段 1 は、保護の ERR を FAULT にしないだけで、**掴む力は制限しない**。掴んだままだとサーボが保護の限界まで押し続ける。サーボ自身の保護（Protection_Current・Overload_Torque）が最後の砦のまま。保護でサーボがトルクを切るかは未確認（切れば monitor の Torque_Enable の確認で別の FAULT になる）。
 - **残課題（未着手）**: 段 1.5（gripper の Torque_Limit の引数化）、段 2（Present_Load・Present_Current・温度の読み取り。アドレスの確認、effort の state interface、xacro の変更）、段 3（接触での目標の戻し）。
 - 戻し方: コードの戻しは、実装のコミット 52fab96 の直前のコミット 6806627 から取り出せる。この節と手順書の追加は、この節のコミットの直前のコミット 52fab96 から取り出せる（docs だけ）。
+
+### 段 1 の実機の結果（2026-11-24。ユーザーが手順書に沿って実施。すべて合格。材料を読んで記録）
+
+- 材料（`$HOME/so_arm101_check/gripper_stage1_20261124/`。git 管理外。読むだけ。sha256 は `sha256sum` の全桁）:
+  - `g1_launch.log` `b3002112f79c76df23f625833e18fd961ccb6fd993c5c9c684f41ac784224bc1`、`g1_notes.txt` `2a30ddbef505f4339c0c2d74a02586ad99bad474f0abe11b8a333fed6e45f872`
+  - `g1_close_2.txt` `4e9a99057839e8989a30409b24fc4928912f051117a99a98934d966242e143e7`、`g1_close_3.txt` `c0014c7c249ca9668c81f65810e4b4a82cc910b6e0e244f9a9b9c5e95c662013`
+  - `g1_open_2.txt` `1f874b86b878caee42da04c83cbd8c7f80cfe678ac8deb3294fe7a8453f6f397`、`g1_open_3.txt` `cf15f999a766909ce29e39c1f41ea85b959b0abec5ec5ddf34ea36a1faf73384`
+  - `g1_start_pose.txt` `42eb28e003ae9453c489d83b85b33d76eecb8e400f37ac4a757c51a68e85334d`、`g1_T_pose.txt` `bb8ef6044c4fd9d440336b7c88340bb18c313a1801d0efa91f011eee3d13ea43`、`g1_stopcheck_before_T.txt` `162963444261b251ef56f85d3914d79f5e39a9156f9d4b05febd02b6a91837dc`
+  - `g1_state_1_before.txt` `70d202e2247a35f67c1db45ab5a4396fbd9de7e8d0b7bb50708e73851c1f260a`、`g1_state_1_during.txt` `45be278c24c19ee9d91f114bcb4ba0799051b1b71c061f2a6a5684f7ffeb9cb2`、`g1_state_1_after.txt` `f98cf96df5cc44049e8070ffe5e64c8de3e60ba901610005f6ac4b1800f38128`
+  - `g1_state_2_before.txt` `f98cf96df5cc44049e8070ffe5e64c8de3e60ba901610005f6ac4b1800f38128`（回 1 の after と同じ内容）、`g1_state_2_during.txt` `c66d01005f0f01601e1114bef4c83b6adb01cf10f9d25645ad45b0ad15ccdaf9`、`g1_state_2_after.txt` `75ce2780c94e1bc6f8e77b9f561202a67349bbbe0382f44038cf723fa86034b3`
+  - `g1_state_3_during_a.txt` `e458ea9cfd77d5b39afc895e4caf21af8d87c6bd119726b4c5f16d19a2394b7e`、`g1_state_3_during_b.txt` `b2150d825aa37b1a67f1f390537b68f6f86a32f255f95c965d56218e6b9feda2`、`g1_state_3_after.txt` `236e433db8ed8794de5dfea26017afda3e35f7de1e32a91cc5e0e10d8605cc4b`
+- **起動**: `tolerating servo ERR bits 0x28 (current+overload) on joint 'gripper' id=6 (kind LinearPercent)` が 1 行（ログの 42 行目）。
+- **T への移動**: 出発点の先端 z = 0.0405 m で、`ik_move` の 1 段目の dry-run が `START_FLOOR_MEASURED` で拒否 → `docs/p6_real_check.md` の対処どおり RViz で T へ。T の読みと目標の差は、elbow_flex が最大 +0.0208 rad、ほかは 0.0125 rad 以内（`g1_T_pose.txt` から確かめた: elbow 0.5444 rad に対し T の 30° = 0.5236 rad）。
+- **回 1（スポンジ）**: 保護の ERR 0x20（overload）が**約 85 秒、4325 回**（WARN の 1 回目 1795509024.7、4325 回目の行は 1795509109.9）。**閉じる目標 0.05 が、接触の位置 0.111（`g1_state_1_during.txt`）よりずっと奥なので、柔らかいものでも保護に入った。** 閉じてから開くまでが、手順の想定（数秒）より長くなった（ユーザーの操作の間）。FAULT なし、read failed なし。後で、サーボは温い程度（ほかのサーボと同程度）。
+- **回 2（木片。約 4〜5 秒。閉じる → 読む → 開く を 1 回のコマンド列）**: 閉じるのゴールは `ABORTED`（`stalled: true`、`reached_goal: false`、位置 0.1652）。overload は**5 回（約 0.1 秒）**だけ（WARN の「4326 回」と「4330 回」の間）。開くは `SUCCEEDED`。
+- **回 3（木片。約 10 秒）**: 閉じるのゴールは、開くを送る前に `ABORTED`（`stalled: true`、位置 0.1616）。**打ち切りの後も位置は 0.1616 のまま**（約 1.5 秒後の読み `during_a` と約 8 秒後の読み `during_b` が同じ値）。overload は**291 回（約 5.7 秒）**で、開く前に自然に止まった（WARN の 4331 → 4621 回）。開くは `SUCCEEDED`（位置 0.9910）。
+- **すべての回で**: `FAULT:` なし、`read failed` なし、Torque_Enable の FAULT なし、TF の NaN なし（ログに `TF_DENORMALIZED_QUATERNION` なし）、掴んでいる間も 6 関節の `/joint_states` に値が出た。WARN は 5 秒に 1 回（255〜256 回ごと = 50 Hz の 5 秒分）で、設計どおり。gripper の目標の段差で `step limit` の WARN（想定内。7 行）。
+- **停止**: `torque OFF and Lock=1 confirmed (read back) on all joints`。`deactivated. reads=172941 retried=0 failed_cycles=0 goal_writes=172941 monitors=3419 rate_limited=105 …` と `bus: … timeouts=0 bad_checksum=0 tolerated_err=4621`（バスのカウンタはすべて 0）。`rate_limited=105` は gripper の目標の段差。終了時、rviz2 が exit −9 で終了（これまでの記録は −11。move_group と rviz2 の終了の既知の件。今回の確認の対象外）。
+- **段 1 の前提（ERR を立てた応答にも位置のデータが付く）は、実機で成り立った**（回 1〜3 で `read failed` が出ず、ERR の応答の位置で `/joint_states` が更新され続けた）。
+- 記録の取り方の注意: ログの `step limit` の件数や時刻の付き合わせは、上の材料の `g1_launch.log` で行った。回 1 の WARN は 18 行（ほぼ 5 秒ごと）、回 2 は 2 行、回 3 は 3 行。
+
+#### 未確認・残課題（推測は推測と書く）
+
+- **回 2 と回 3 で、打ち切りの後に過負荷が続いた長さが大きく違う**（約 0.1 秒と約 5.7 秒）。理由は不明。木片の当たり方、サーボの保護の時間の決まり（保護が解けるまでの時間）などが考えられる（推測）。
+- **スポンジは、止まりの判定（stall）にかからず、押し続けた見込み**（推測。閉じるのゴールの結果を保存していない）。柔らかい物でも、目標が奥なら 85 秒の間サーボが保護の限界で押し続けた。これが、段 2（負荷の監視）と段 3（接触で目標を寄せる）の動機。
+- 打ち切り（`ABORTED`）の後も、目標は 0.05 のまま残り、サーボは押し続けうる（回 3 で位置が変わらなかったことと、ERR が 5.7 秒続いたことから）。
+- ERR が続いている間のサーボの温度・電流の値は読んでいない（段 2）。
+- **段 1.5（gripper の Torque_Limit）、段 2（Present_Load・Present_Current・温度）、段 3（接触での目標の戻し）は未着手。**
+- 手順書 `docs/gripper_stage1_real_check.md` を、今回の結果で直した（脱力するのは gripper で、腕の 5 関節は保持する／回 1 の WARN を許す／閉じる → 開くを 1 回のコマンド列にする／START_FLOOR_MEASURED の対処とコマンド A／回の間の待ちと熱の確認／ログの `tail -n +` の形）。
