@@ -98,7 +98,7 @@ python3 -u tools/camera_auto_run.py --help
 
 | 終わったことの確かめ方 | 止める条件 |
 |---|---|
-| 使い方が出て、`coarse`・`id1`・`auto` の 3 つのサブコマンドが見える（**この道具は、まだ一度も実行していない**。ここが最初の実行） | `Traceback`・`ImportError` |
+| 使い方が出て、`coarse`・`id1`・`rstill`・`auto` の **4 つ**のサブコマンドが見える（**この道具は、まだ一度も実行していない**。ここが最初の実行） | `Traceback`・`ImportError` |
 
 ```bash
 ls $D/s1_coarse_n.log
@@ -109,7 +109,7 @@ python3 -u tools/camera_auto_run.py coarse --session $D 2>&1 | tee -i $D/s1_coar
 
 | 終わったことの確かめ方（出力のどこを見るか） | 意味 | 止める条件 |
 |---|---|---|
-| 一覧の表（`No.  label  kind  pan  lift  elbow  wflex  roll  TCP z [mm]`）が出る。**最初の行と最後の行が T、`TCP z` がすべて 58 以上**（T は 58.8） | T にいること（関節角が T から 0.02 rad 以内）と、全点の床の検査（0.058 m）を通った | `REFUSED: the arm is not at T`（T にいない。**RViz で T へ**）、`no fresh joint angles`（`/joint_states` が読めない。A を見る）、`refused: below the floor limit` |
+| 一覧の表（`No.  label  kind  pan  lift  elbow  wflex  roll  TCP z [mm]`）が出る。**最初の行と最後の行が T、`TCP z` がすべて 58 以上**（T は 58.8） | T にいること（関節角が T から **0.06 rad 以内**。腕は動いた後、0.03〜0.05 rad ずれて止まる。決定 L'）と、全点の床の検査（0.058 m）を通った | `REFUSED: the arm is not at T`（T にいない。**RViz で T へ**）、`no fresh joint angles`（`/joint_states` が読めない。A を見る）、`refused: below the floor limit` |
 | `Approve this whole list?` の質問が出る | 道具の 2 つのノード（カメラと `ik_move_run.RunNode`）が**同じプロセスで起動できた**（質問は後者が出す）。ここまで来たなら、**カメラの `camera_info` と `camera_link` の TF も読めた**（読めなければ質問の前に止まる） | `no camera_info or no camera_link TF: nothing was done`（終了コード 5。B を見る） |
 | `n` の後、`approval: no` の行と `exit=2` | **何も動いていない** | 腕が動いた |
 
@@ -169,8 +169,8 @@ python3 -u tools/camera_auto_run.py id1 --spot 1 --r-check-only --session $D 2>&
 
 | 終わったことの確かめ方 | 止める条件・次の動き |
 |---|---|
-| `R: the ID 0 is seen` と `R is fine. Put ID 1 and run the same command without --r-check-only.`、`exit=0`。**これが ID 0 の検出（`/detections`）が読めた最初の確認** | `REFUSED: the arm is not at R`（R に着いていない。3a をやり直す） |
-| `R candidate N does not show the ID 0` と、次の候補の `dry-run:`・`run:` の 3 行、`exit=3` | **次の候補へ**（3a を、新しい値でやり直す。R への移動は、次の候補が T から 1 回で行ける範囲にあるものだけ。腕が R にいるので、いったん T へ戻す必要はなく、**dry-run の `START_FLOOR_MEASURED` などで拒否されたら報告**） |
+| `R: the ID 0 is seen` と `R is fine. Put ID 1 and run the same command without --r-check-only.`、`exit=0`。**これが ID 0 の検出（`/detections`）が読めた最初の確認** | `REFUSED: the arm is not at R`（関節角が R から 0.06 rad を超えて違う。3a をやり直す。**0.03〜0.05 rad のずれは、正常（elbow が行きで +0.03〜0.047）で、拒否されない**） |
+| `R candidate N does not show the ID 0` と、次の候補の `dry-run:`・`run:` の 3 行、`exit=3` | **いったん T へ戻してから、次の候補へ**（R1 も必ず T から近づく。近づく向きで、止まるずれ方が決まるため）。T へ戻す: `python3 -u tools/ik_move_run.py --joints-deg 0 -22 30 83 0 --dry-run`、dry-run を見てから、別に `--dry-run` を外して実行（`--csv $D/s3_back_t.csv`、ログは `s3_back_t*.log`。書く前に `ls`）。T に着いたら（`REACHED`）、3a を新しい値でやり直す。**`START_FLOOR_MEASURED` などで拒否されたら報告** |
 | `no candidate of R shows the ID 0: stop, report and wait`（終了コード 3） | **報告して指示を待つ**（カメラを置き直して、新しい `--session` で段 2 から） |
 
 ### 段 4. R の静止のばらつきの測定 `rstill`（約 3〜4 分。腕は動かさない）
@@ -186,8 +186,8 @@ python3 -u tools/camera_auto_run.py rstill --session $D 2>&1 | tee -i $D/s4_rsti
 
 | 終わったことの確かめ方 | 止める条件 |
 |---|---|
-| `take n/10: recorded Sn (joint difference from R 0.00xx rad)` の行が 10 回。**関節角の差がどれも 0.02 rad 以下** | `REFUSED: the arm is not at R`（R にいない。終了コード 2。段 3 をやり直す）、`the ID 0 is not seen (skipped)` が多い（`only N takes were seen`、終了コード 3。報告） |
-| 最後に表示 `rstill: N takes at R`、`standard deviation [mm]: x … y … z …`、`largest deviation from the mean [mm]: …`、`largest 3D deviation [mm]: …  (the threshold of r_drift now: 2.0 mm; it is not changed)`、`largest joint difference from R over the takes: …`、`exit=0` | 3 次元の最大のずれが 2 mm に近い（0.5 mm を超える）、または関節角の差が 0.02 rad を超える（静止していない。**報告**。閾値は変えない） |
+| `take n/10: recorded Sn (joint difference from R 0.00xx rad)` の行が 10 回（括弧の中は**名目の R との差**で、参考。0.03〜0.05 rad は正常。**0.06 rad 以下**） | `REFUSED: the arm is not at R`（0.06 rad を超えて違う。終了コード 2。段 3 をやり直す）、`the ID 0 is not seen (skipped)` が多い（`only N takes were seen`、終了コード 3。報告） |
+| 最後に表示 `rstill: N takes at R`、`standard deviation [mm]: x … y … z …`、`largest deviation from the mean [mm]: …`、`largest 3D deviation [mm]: …  (the threshold of r_drift now: 2.0 mm; it is not changed)`、`joint spread between the takes (largest max - min of a joint): …`、`for reference, largest joint difference from the nominal R: …`、`exit=0`。**関節角は「撮った回どうしの差」が主**: **0.0031 rad 以内**（2 段。1 段 = 2π/4096 = 0.00153 rad）が目安。名目の R との差は参考 | 3 次元の最大のずれが 2 mm に近い（0.5 mm を超える）、または撮った回どうしの差が 0.0031 rad を超える（静止していない。**報告**。道具は止まらない。閾値は変えない） |
 | `ls $D` に `rstill.csv`・`rstill.csv.meta.yaml`。**`id0.csv` の行数は変わらない**（`rstill.csv` は推定に使われない） | |
 
 - **閾値は変えない。** 表示の値を、下の記録欄に書き写して報告する（閾値を `max(2 mm、ばらつきの 4 倍)` に直すかは、報告の後の別の判断）。
@@ -196,9 +196,9 @@ python3 -u tools/camera_auto_run.py rstill --session $D 2>&1 | tee -i $D/s4_rsti
 
 **記録欄（段 4。手で書く）**:
 
-| 標準偏差 x [mm] | y | z | 3 次元の最大のずれ [mm] | 関節角の差の最大 [rad] | 見えた回数 / 撮った回数 |
-|---|---|---|---|---|---|
-| | | | | | / |
+| 標準偏差 x [mm] | y | z | 3 次元の最大のずれ [mm] | 撮った回どうしの関節角の差 [rad]（主） | 名目の R との差の最大 [rad]（参考） | 見えた回数 / 撮った回数 |
+|---|---|---|---|---|---|---|
+| | | | | | | / |
 
 ### 段 5. ID 1 の 1 か所目と 2 か所目（約 10 分。人手の作業は置き直しだけ）
 
@@ -227,7 +227,7 @@ python3 -u tools/camera_auto_run.py id1 --spot 2 --session $D 2>&1 | tee -i $D/s
 
 | 終わったことの確かめ方 | 止める条件・次の動き |
 |---|---|
-| `r_drift R2 / R1: … mm (ok)`（2 mm 以下）の行。**`未検査` ではない**。`recorded S2 and R2. Next: auto…`、`exit=0` | `r_drift … (OVER)` と `session INVALID: CAMERA_MOVED`（カメラが動いた。**新しい `--session` で段 2 から**）。`未検査(R に着いていない…)`（腕が R から動いた。報告して、段 5a から撮り直すか指示を待つ） |
+| `r_drift R2 / R1: … mm (ok)`（2 mm 以下）の行。**`未検査` ではない**。`recorded S2 and R2. Next: auto…`、`exit=0` | `r_drift … (OVER)` と `session INVALID: CAMERA_MOVED`（カメラが動いた。**新しい `--session` で段 2 から**）。`未検査(R に着いていない…)`（R1 と R2 の関節角が **0.0075 rad（約 5 段）を超えて違う**。腕が R から動いた。報告して、段 5a から撮り直すか指示を待つ。**R1 と R2 の間は腕が動かないので、ふつうは検査される**） |
 | | 警告（上の 5 つ）: 5a と同じ（何も書かれない。置き直して、同じコマンドをもう一度） |
 
 **記録欄（置き直しの回数と出た警告。手で書く）**:
@@ -246,12 +246,12 @@ ls $D/s6_auto.log
 python3 -u tools/camera_auto_run.py auto --session $D 2>&1 | tee -i $D/s6_auto.log; echo "exit=${PIPESTATUS[0]}"
 ```
 
-承認の画面で、**一覧**（その場で選ぶ点 14 点 + 足りないときだけ使う 6 点。最後に R へ戻る。TCP z がすべて 58 以上）を見てから Enter（1 回）。
+承認の画面で、**一覧**（その場で選ぶ点 14 点 + 足りないときだけ使う 6 点。**最後は R → T → R**（R3 も R1 と同じく T から近づき、近づく向きをそろえる。一覧の最後の 3 行が R、T、R。脚の数は、選んだ点で 32 脚ほど。最大 43）。TCP z がすべて 58 以上）を見てから Enter（1 回）。
 
 | 終わったことの確かめ方 | 止める条件 |
 |---|---|
 | `move to P1 (pick)` … `P1: recorded` の行が点ごとに出る。検出できなかった点は `the tag is not seen (skipped)` で飛ばす（予備の点が使われる） | `STOP at …`（**その場で止まる。次へ飛ばさない**。`ik_move` の検査が拒否した）、`ARM_MOVED`、`NOT_IN_LIST` |
-| 最後に R へ戻り、`r_drift R3 / R1: … mm (ok)`、`ID 1 height drift: … mm (ok)`。**`未検査` ではない** | `session INVALID: CAMERA_MOVED`（R がずれた）または `ID1_MOVED`（2 か所目の ID 1 の高さが 2 mm 超変わった）。**どちらかが出たら推定しない。報告して、新しい `--session` で段 2 から** |
+| 最後に R → T → R と動き、`r_drift R3 / R1: … mm (ok)`（**R1 と R3 の関節角が 0.0075 rad を超えて違うと `未検査`**。そのときは無効とは数えない。報告）、`ID 1 height drift: … mm (ok)`。**`未検査` ではない** | `session INVALID: CAMERA_MOVED`（R がずれた）または `ID1_MOVED`（2 か所目の ID 1 の高さが 2 mm 超変わった）。**どちらかが出たら推定しない。報告して、新しい `--session` で段 2 から** |
 | `done: N points picked. Next: tools/camera_offsets_fit_run.py --csv … --id1-csv …`、`exit=0`。**N が 7 以上、粗い点を含めて ID 0 が 11 点以上** | `only N poses can be chosen`・`not enough points`（終了コード 3。点が足りない。推定しない。報告） |
 
 - **動いている最中に止めたいとき**: 道具の Ctrl-C は**止めない**（実行中のゴールは最後まで進む）。**S5**（端末 A で Ctrl-C を 1 回。**腕を支える**）か **S6**（12 V を切る）。止めた後に出発点へ戻す段は入れない。
