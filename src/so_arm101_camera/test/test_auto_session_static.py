@@ -131,7 +131,7 @@ def test_rstill_does_not_move_the_arm():
     assert {'measure', 'write', 'require_at'} <= names
     main = _function(_tree(TOOL), 'main')
     text = ast.get_source_segment(TOOL.read_text(encoding='utf-8'), main)
-    assert "None if args.command in ('rstill', 'plan', 'rechoose')" in text.replace(
+    assert "None if args.command in ('rstill', 'plan', 'rechoose', 'rlast')" in text.replace(
         '\n                 ', ' ')
 
 
@@ -161,3 +161,20 @@ def test_rechoose_does_not_move_the_arm_and_writes_only_the_state_and_the_old_su
     assert not (names & moving), names & moving
     assert not (names & FORBIDDEN_TOOL), names & FORBIDDEN_TOOL
     assert {'save_state', 'copyfile', 'r_options'} <= names
+
+
+def test_rlast_does_not_move_the_arm_and_never_calls_the_gate():
+    func = _function(_tree(TOOL), 'cmd_rlast')
+    names = _names(func)
+    moving = {'MoveLoop', 'move_legs', 'approve', 'MoveItSender', 'ConfirmGate', 'RunNode',
+              'mnode', 'gate', 'sender', 'begin', 'run', 'send', 'confirm', 'ik_move',
+              'ik_move_run', 'legs', 'make_route'}
+    assert not (names & moving), names & moving
+    assert not (names & FORBIDDEN_TOOL), names & FORBIDDEN_TOOL
+    assert {'measure', 'write', 'save_state', 'r_drift', 'verdict_lines', 'require_at'} <= names
+
+
+def test_the_sheet_line_is_said_at_the_start_and_before_the_way_back_through_t():
+    text = TOOL.read_text(encoding='utf-8')
+    assert text.count('ctx.event(au.SHEET_LINE)') == 2
+    assert "if leg.label == 'home':" in text and 'last_look_failed_lines(' in text

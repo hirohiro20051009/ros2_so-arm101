@@ -45,6 +45,8 @@ if(BUILD_TESTING)
                         ENV PYTEST_DISABLE_PLUGIN_AUTOLOAD=1)
   ament_add_pytest_test(test_id1_placement test/test_id1_placement.py
                         ENV PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 TIMEOUT 120)
+  ament_add_pytest_test(test_last_look test/test_last_look.py
+                        ENV PYTEST_DISABLE_PLUGIN_AUTOLOAD=1)
   ament_add_pytest_test(test_route_checks test/test_route_checks.py
                         ENV PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 TIMEOUT 1500)
   ament_add_pytest_test(test_r_candidates_cameras test/test_r_candidates_cameras.py

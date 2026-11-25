@@ -74,6 +74,10 @@ SPOT_Y_RANGE_M = (-0.15, 0.15)
 ADVICE_STEP_M = 0.01
 ADVICE_REACH_M = 0.40
 STAGES = ('coarse', 'spot1', 'spot2', 'auto')
+LAST_LOOK_REASON = 'ID 1 or R was not seen at the end'  # state.json reason of a failed last look
+SHEET_LINE = ('Do not touch the ID 1 sheet until the last look (S2b) is done. It is compared with '
+              'the first look at spot 2.')
+HEIGHT_NOT_CHECKED = 'ID 1 の高さ: 未検査（最後の確認の前に台紙を外した）'
 SCHEMA = 1
 
 
@@ -322,6 +326,48 @@ def auto_start_kind(state):
             and state.get('r_candidates') and 'rough' in state):
         return 'resume'
     raise SessionFileError(f'the stage "spot2" has not been finished (now: {stage})')
+
+
+def last_look_state_check(state):
+    """
+    Raise SessionFileError unless the session stopped at the last look of auto (decision S).
+
+    The last look is the second look at ID 1 spot 2 and the third R. The stage must be 'aborted'
+    with the reason LAST_LOOK_REASON, both places of ID 1 and R1, R2 recorded, no R3, and the
+    session not invalid.
+    """
+    labels = [o.get('label') for o in state.get('r_obs', [])]
+    if state.get('stage') != 'aborted' or state.get('reason') != LAST_LOOK_REASON:
+        raise SessionFileError(
+            f'the last look of auto did not fail (stage "{state.get("stage")}", reason '
+            f'"{state.get("reason")}")')
+    if (state.get('invalid') or len(state.get('spots', [])) != 2 or labels[:2] != ['R1', 'R2']
+            or 'R3' in labels or not state.get('r_candidates') or 'rough' not in state):
+        raise SessionFileError('R3 cannot be looked at alone: the session is invalid, ID 1 or R1, '
+                               'R2 are not recorded, R3 is recorded already, or R is not chosen')
+
+
+def last_look_failed_lines(id1, id0, needed):
+    """
+    Return the lines for a failed last look: what was not seen, what was written, what is next.
+
+    id1, id0: (seen, matched frames, wanted frames) of the second look at ID 1 and of R3.
+    needed: the matched frames that make a tag seen (record.MATCH_MIN).
+    """
+    def one(name, found):
+        seen, matched, wanted = found
+        return (f'last look: {name}: {"seen" if seen else "not seen"} (matched {matched} of '
+                f'{wanted} frames; {needed} are needed)')
+
+    lines = [one('ID 1 (S2b)', id1), one('ID 0 at R (R3)', id0),
+             'written: nothing (id0.csv and id1.csv are as they were; state.json: stage aborted, '
+             f'reason "{LAST_LOOK_REASON}")',
+             'next: the arm stays at R. Do not move it; report this and wait.']
+    if id0[0] and not id1[0]:
+        lines.append('(only ID 1 was not seen. If the sheet was taken away on purpose, '
+                     '`camera_auto_run.py rlast` looks at R3 with ID 0 only; it moves nothing and '
+                     'the height of ID 1 stays "not checked".)')
+    return lines
 
 
 def resume_targets(targets, recorded, measured, tol=AT_POSE_TOL_RAD):
@@ -766,11 +812,20 @@ def height_of(rotation, translation, camera):
 
 
 def verdict_lines(r_results, height_result):
-    """Return (reasons, lines) of the session check: the R comparisons and the height of ID 1."""
-    reasons = jo.session_verdict([r for _, _, r in r_results], height_result[1])
+    """
+    Return (reasons, lines) of the session check: the R comparisons and the height of ID 1.
+
+    height_result is (drift, ok), or None if the height was not checked (the sheet was taken away
+    before the last look): then it is not counted as a reason, and the line says so.
+    """
+    reasons = jo.session_verdict([r for _, _, r in r_results],
+                                 True if height_result is None else height_result[1])
     lines = [drift_lines(label, first, r) for label, first, r in r_results]
-    lines.append(f'ID 1 height drift: {height_result[0] * 1000:.2f} mm '
-                 f'({"ok" if height_result[1] else "OVER"})')
+    if height_result is None:
+        lines.append(HEIGHT_NOT_CHECKED)
+    else:
+        lines.append(f'ID 1 height drift: {height_result[0] * 1000:.2f} mm '
+                     f'({"ok" if height_result[1] else "OVER"})')
     if reasons:
         names = {'CAMERA_MOVED': 'カメラが動いた(R の ID 0 がずれた)',
                  'ID1_MOVED': 'ID 1 が動いた(2 か所目の高さが変わった)'}

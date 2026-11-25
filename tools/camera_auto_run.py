@@ -7,6 +7,7 @@
   python3 tools/camera_auto_run.py id1 --spot 1 --session DIR     # R にいる。ID 1 の 1 か所目（案内の行）
   python3 tools/camera_auto_run.py id1 --spot 2 --session DIR     # 2 か所目
   python3 tools/camera_auto_run.py rechoose --session DIR         # R の候補を選び直す（腕は動かさない）
+  python3 tools/camera_auto_run.py rlast --session DIR            # 最後の確認が失敗した後、R3 を ID 0 だけで見る
   python3 tools/camera_auto_run.py auto --session DIR             # 自動撮影（R から R へ）
 
 id1 --spot 1 --r-check-only は、R で ID 0 が見えるかだけを確かめる（ID 1 を置く前に使う）。
@@ -691,10 +692,13 @@ def cmd_auto(ctx, mnode):
             'The last moves are R -> T -> R (R is approached from T, as the first time).')
     if not approve(ctx, mnode, legs, [note]):
         return EXIT_STOP
+    ctx.event(au.SHEET_LINE)
     picked = list(recorded)  # the points of the stopped run count as seen
     skipped = []
 
     def handler(leg):
+        if leg.label == 'home':  # the points are done: R -> T -> R and the last look follow
+            ctx.event(au.SHEET_LINE)
         if leg.kind not in ('pick', 'extra'):
             return
         found = ctx.measure(ctx.mount.tag_id, au.FRAMES_POINT)
@@ -724,9 +728,13 @@ def cmd_auto(ctx, mnode):
     s2b = ctx.measure(ID1_TAG, au.FRAMES_ID1)
     r3 = ctx.measure(ctx.mount.tag_id, au.FRAMES_R)
     if not ctx.seen(s2b, ID1_TAG) or not ctx.seen(r3):
-        state.update(stage='aborted', reason='ID 1 or R was not seen at the end')
+        state.update(stage='aborted', reason=au.LAST_LOOK_REASON)
         au.save_state(paths, state)
         ctx.event('the last look at ID 1 / R failed: stop')
+        for line in au.last_look_failed_lines(
+                (ctx.seen(s2b, ID1_TAG), matched_of(s2b), au.FRAMES_ID1),
+                (ctx.seen(r3), matched_of(r3), au.FRAMES_R), rec.MATCH_MIN):
+            ctx.event(line)
         return EXIT_NOT_SEEN
     first = state['r_obs'][0]
     r3_cam, r3_q = ctx.camera_of(r3), [float(v) for v in r3.q_mean]
@@ -759,6 +767,68 @@ def cmd_auto(ctx, mnode):
 
 
 # ------------------------------------------------------------------------------ rstill
+
+def matched_of(found):
+    """Return the number of frames of a measurement that matched (0 if there is none)."""
+    return 0 if found is None else len(found.match.matched)
+
+
+def cmd_rlast(ctx, mnode):
+    """Look at R3 with ID 0 only, after the last look of auto failed (decision S). No arm."""
+    paths = ctx.paths
+    try:
+        state = au.load_state(paths)
+        au.last_look_state_check(state)
+    except au.SessionFileError as exc:
+        print(f'refused: {exc}')
+        return EXIT_STOP
+    rotation, _translation = rough_of(state)
+    cand = r_of(state)
+    code = require_at(ctx, cand['q_deg'], 'R')
+    if code is not None:
+        return code
+    ctx.extra = ctx.cam.fetch_camera_extra(EXTRA_TIMEOUT)
+    if ctx.extra is None:
+        print('no camera_info or no camera_link TF: nothing was done')
+        return EXIT_NO_INPUT
+    r3 = ctx.measure(ctx.mount.tag_id, au.FRAMES_R)
+    if not ctx.seen(r3):
+        print(f'R3 is not seen (ID 0 only: matched {matched_of(r3)} of {au.FRAMES_R} frames; '
+              f'{rec.MATCH_MIN} are needed). Nothing was written.')
+        return EXIT_NOT_SEEN
+    first = state['r_obs'][0]
+    r3_cam, r3_q = ctx.camera_of(r3), [float(v) for v in r3.q_mean]
+    drifts = [('R2', 'R1', jo.r_drift(ctx.chain, ctx.mount.offset, first['camera'], first['q'],
+                                      state['r_obs'][1]['camera'], state['r_obs'][1]['q'],
+                                      rotation)),
+              ('R3', 'R1', jo.r_drift(ctx.chain, ctx.mount.offset, first['camera'], first['q'],
+                                      r3_cam, r3_q, rotation))]
+    reasons, lines = au.verdict_lines(drifts, None)  # the height of ID 1: not checked
+    # the sums of the files as they are now are kept; save_state writes the new ones
+    before = paths['dir'] / 'SHA256SUMS_before_rlast.txt'
+    if paths['sums'].exists() and not before.exists():
+        shutil.copyfile(paths['sums'], before)
+    for line in lines:
+        ctx.event(line)
+    ctx.write('id0', ctx.mount.tag_id, 'R3', r3, au.FRAMES_R)
+    state['r_obs'].append({'label': 'R3', 'q': r3_q, 'camera': r3_cam})
+    state['stage'] = 'auto'
+    state['id1_height'] = 'not_checked: the sheet was taken away before the last look'
+    if reasons:
+        state['invalid'] = reasons
+    au.save_state(paths, state)
+    if reasons:
+        return EXIT_STOP
+    picked = state.get('picks', [])
+    if len(picked) < au.PICK_MIN_N or len(picked) + len(state['coarse']) < au.TOTAL_MIN_N:
+        ctx.event(f'not enough points ({len(picked)} picked, {len(state["coarse"])} coarse): '
+                  'the fit is not made')
+        return EXIT_NOT_SEEN
+    print(f'done: R3 recorded, {len(picked)} points picked. Next: tools/camera_offsets_fit_run.py '
+          f'--csv {paths["id0"]} --id1-csv {paths["id1"]} (it says FAILED: there is no second '
+          'look at ID 1; the reference lines are still shown)')
+    return EXIT_OK
+
 
 def cmd_rechoose(ctx, mnode):
     """Choose the candidates of R again from the rough camera pose (decision Q). No arm."""
@@ -885,6 +955,8 @@ def parse_args(argv):
     pp.add_argument('--spots', type=int, default=2, help='か所の数（既定 2）')
     sub.add_parser('rechoose', parents=[common],
                    help='R の候補を選び直す（腕は動かさない。coarse の後、ID 1 の前だけ）')
+    sub.add_parser('rlast', parents=[common],
+                   help='最後の確認が失敗したあと、R3 を ID 0 だけで見る（腕は動かさない）')
     sub.add_parser('auto', parents=[common], help='自動撮影（R から R へ）')
     args = ap.parse_args(argv)
     if args.command == 'id1' and args.r_check_only and args.spot != 1:
@@ -897,7 +969,7 @@ def parse_args(argv):
 
 
 COMMANDS = {'coarse': cmd_coarse, 'id1': cmd_id1, 'rstill': cmd_rstill, 'plan': cmd_plan,
-            'rechoose': cmd_rechoose, 'auto': cmd_auto}
+            'rechoose': cmd_rechoose, 'rlast': cmd_rlast, 'auto': cmd_auto}
 
 
 def main(argv):
@@ -910,8 +982,8 @@ def main(argv):
         ctx = Context(args, cam)
         ctx.paths['dir'].mkdir(parents=True, exist_ok=True)
         csv_file, writer = open_moves_csv(ctx.paths)
-        # rstill, plan and rechoose never move the arm: no node that talks to MoveIt
-        mnode = (None if args.command in ('rstill', 'plan', 'rechoose')
+        # rstill, plan, rechoose and rlast never move the arm: no node that talks to MoveIt
+        mnode = (None if args.command in ('rstill', 'plan', 'rechoose', 'rlast')
                  else ik_move_run.RunNode(writer, csv_file))
         try:
             code = COMMANDS[args.command](ctx, mnode)
