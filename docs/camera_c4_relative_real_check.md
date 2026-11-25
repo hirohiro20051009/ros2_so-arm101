@@ -1,6 +1,6 @@
 # C4 の新しい計画の実機の確認（会場・家。S4 の手順書）
 
-状態: **手順書（2026-11-25、L' と依頼 H を反映。実機では未確認）**。計画は `docs/camera_c4_relative_plan.md`（決定 H・I・J は 8.1 節）。**実行するのはユーザーだけ。** 腕・カメラ・launch は Claude Code では一つも実行していない。書いた内容は、ファイルを読んで確かめた（確かめた場所は `ファイル:行` で書く）。確かめられなかったことは「見込み」「推測」と書く。
+状態: **手順書（2026-11-25、L'・依頼 H・決定 M を反映。実機では未確認）**。計画は `docs/camera_c4_relative_plan.md`（決定 H・I・J・M は 8.1 節）。**実行するのはユーザーだけ。** 腕・カメラ・launch は Claude Code では一つも実行していない。書いた内容は、ファイルを読んで確かめた（確かめた場所は `ファイル:行` で書く）。確かめられなかったことは「見込み」「推測」と書く。
 
 **R の静止のばらつき**（段 4。`rstill`）は、閾値 2 mm の根拠を実測で固めるための測定。**閾値は、この手順では変えない**（結果を控えて、報告する）。**R から離れて戻る往復のばらつきは測らない。auto の R1 と R3 の比較（`r_drift`）が、往復 1 回分のデータになる。**
 
@@ -131,6 +131,7 @@ python3 -u tools/camera_auto_run.py coarse --session $D 2>&1 | tee -i $D/s2_coar
 |---|---|
 | `move to C1 (coarse)` … `C1: recorded (1 seen)` の行が点ごとに出る。**`recorded (3 seen)` 以上**（予備を使ったら `skip … (not needed)` の行が減る） | `STOP at …`（検査の拒否。**その場で止まる。次へ飛ばさない**）、`only N coarse points were seen`（3 点未満。終了コード 3） |
 | 最後に `move to home`（T へ戻る）。`rough camera position (base_link): [x, y, z]` の行 | 位置が、実際のカメラの置き場所と 20 cm 以上違う |
+| **`C1: SHORT 11.2 mm accepted (every joint within 0.06 rad of the goal, largest 0.0322 rad)`** のような行（点ごと。**正常**） | 決定 M: 到着の先端の誤差が 10 mm を超えて `SHORT` でも、**到着した各関節が目標から 0.06 rad 以内**なら「着いた」として撮影に進む（腕の制御の誤差は取り除けない。推定は測った関節角を使うので、到着の位置の誤差は入らない）。**0.06 rad を超えたときだけ** `STOP at …: SHORT`（その場で止まる）。`ARM_MOVED`・`NOT_CONFIRMED`・`PLAN_REFUSED` などは、これまでどおり止まる |
 | **警告の行**（`WARNING CAMERA_TOO_CLOSE`（0.63 m 未満）/ `CAMERA_TOO_FAR`（0.82 m 超）/ `CAMERA_TOO_LOW`）が**無い**。あれば `The camera warnings above do not stop this tool…`（カメラを引いて置き直すことを勧める）。**続けるか置き直すかを、ユーザーが決めて記録する** | `no candidate for R … The camera is probably too near: move the camera farther away, put it again…`（終了コード 3）。**カメラを引いて、新しい `--session` で最初から** |
 | `R candidate 1/N: [..] deg, margin …` と、その下の `dry-run:` `run:` `then:` の 3 行（N は 1〜4）。`ls $D` に `state.json`・`id0.csv`・`id0.csv.meta.yaml` | |
 
@@ -158,7 +159,7 @@ python3 -u tools/ik_move_run.py --joints-deg <同じ 5 つの値> --csv $D/s3_r_
 
 | 終わったことの確かめ方 | 止める条件 |
 |---|---|
-| `REACHED`、`exit=0` | `ARM_MOVED`・`NOT_CONFIRMED`・`PLAN_REFUSED`・`OTHER_GOAL`。**再試行しない。理由を報告する** |
+| `REACHED`、`exit=0`。**`ARRIVAL SHORT`（`exit=4`）でも、表示の `q_meas - q_goal [rad]` の 5 つの値がすべて ±0.06 以内なら正常**（11-25 の例: 0.005 0.029 0.037 0.013 0.007 で、先端の誤差 16.6 mm。elbow・lift が負荷で 0.03〜0.04 rad 手前で止まる）。この場合は 3b へ進んでよい（3b が R から 0.06 rad 以内かを確かめる）。値を報告に貼る | `ARM_MOVED`・`NOT_CONFIRMED`・`PLAN_REFUSED`・`OTHER_GOAL`、または **`SHORT` で 0.06 rad を超える関節がある**。**再試行しない。理由を報告する** |
 
 **3b. R で ID 0 が見えるか**（ID 1 を**置く前**。腕に触れない）:
 
@@ -250,11 +251,17 @@ python3 -u tools/camera_auto_run.py auto --session $D 2>&1 | tee -i $D/s6_auto.l
 
 | 終わったことの確かめ方 | 止める条件 |
 |---|---|
-| `move to P1 (pick)` … `P1: recorded` の行が点ごとに出る。検出できなかった点は `the tag is not seen (skipped)` で飛ばす（予備の点が使われる） | `STOP at …`（**その場で止まる。次へ飛ばさない**。`ik_move` の検査が拒否した）、`ARM_MOVED`、`NOT_IN_LIST` |
+| `move to P1 (pick)` … `P1: recorded` の行が点ごとに出る。検出できなかった点は `the tag is not seen (skipped)` で飛ばす（予備の点が使われる）。**`P1: SHORT 11.2 mm accepted (every joint within 0.06 rad of the goal, …)` の行は正常**（決定 M。`SHORT` でも各関節が目標から 0.06 rad 以内なら撮影に進む。何回出てもよい。数を控える） | `STOP at …`（**その場で止まる。次へ飛ばさない**。`ik_move` の検査が拒否した。**`SHORT` は、0.06 rad を超える関節があるときだけ**）、`ARM_MOVED`、`NOT_IN_LIST` |
 | 最後に R → T → R と動き、`r_drift R3 / R1: … mm (ok)`（**R1 と R3 の関節角が 0.0075 rad を超えて違うと `未検査`**。そのときは無効とは数えない。報告）、`ID 1 height drift: … mm (ok)`。**`未検査` ではない** | `session INVALID: CAMERA_MOVED`（R がずれた）または `ID1_MOVED`（2 か所目の ID 1 の高さが 2 mm 超変わった）。**どちらかが出たら推定しない。報告して、新しい `--session` で段 2 から** |
 | `done: N points picked. Next: tools/camera_offsets_fit_run.py --csv … --id1-csv …`、`exit=0`。**N が 7 以上、粗い点を含めて ID 0 が 11 点以上** | `only N poses can be chosen`・`not enough points`（終了コード 3。点が足りない。推定しない。報告） |
 
 - **`the arm is not at R (over 0.06 rad from the nominal R)` の行が出たら**、腕が名目の R から 0.06 rad を超えてずれている。**報告**（表示だけ。道具は止まらない。未検査かどうかは、R1 との比較 0.0075 rad だけで決まる）。
+- **`STOP at …` の後に、同じ `--session` で auto をやり直す**（決定 M。条件: `session INVALID` が出ていない。ID 1 の 2 か所と R1・R2 が記録済み）:
+  1. **腕を支える。** 腕は止まった点にいる。**R から離れているので、T へ戻す**: `python3 -u tools/ik_move_run.py --joints-deg 0 -22 30 83 0 --dry-run`（`--dry-run` を見てから、別に外して実行。`--csv $D/s6_back_t.csv`。拒否されたら RViz で T へ。書く前に `ls`）。
+  2. **T から R へ**（段 3a と同じ。R のコマンドは `state.json` の選んだ R、または段 2 の出力から）。`REACHED` か、各関節 0.06 rad 以内の `SHORT`。
+  3. **台紙に触れない。** 同じコマンドをもう一度（ログは `s6_auto_2.log` のように別名。書く前に `ls`）: `python3 -u tools/camera_auto_run.py auto --session $D 2>&1 | tee -i $D/s6_auto_2.log; echo "exit=${PIPESTATUS[0]}"`。最初に `auto goes on after a stop (…); already recorded: [...]` の行が出る。
+  4. **一覧は最初から全部を回る**（腕は同じ点へ動く）。**前の回で `recorded` になった点は、`already recorded before the stop (kept, not measured again)` と出て、撮り直さず、`id0.csv` にも書き足さない**（同じラベルを 2 回書かない）。検出できず飛ばした点は、もう一度撮る。R1 は最初のものを使い、R3 と比べる。
+  5. **まだ着いていない・撮っていない点だけが増える。** 時間は前の回の分だけ余計にかかる（見込み）。
 - **動いている最中に止めたいとき**: 道具の Ctrl-C は**止めない**（実行中のゴールは最後まで進む）。**S5**（端末 A で Ctrl-C を 1 回。**腕を支える**）か **S6**（12 V を切る）。止めた後に出発点へ戻す段は入れない。
 
 ### 段 7. 推定と表示（反映はしない。約 2 分）
@@ -308,7 +315,7 @@ ls $D/SHA256SUMS_all.txt
 | 出たもの | 動き |
 |---|---|
 | `COMMUNICATION LOST`・`FAULT:`・`read failed`・`clamp: '`（A のログ） | **12 V を切り、USB をつなぎ直して、起動し直す**。報告 |
-| 道具の `STOP at …`（`START_REFUSED`・`PLAN_REFUSED`・`ARM_MOVED`・`NOT_CONFIRMED`・`NOT_IN_LIST` など） | その場で止まる。**次の姿勢へ飛ばさない。再試行しない。報告** |
+| 道具の `STOP at …`（`START_REFUSED`・`PLAN_REFUSED`・`ARM_MOVED`・`NOT_CONFIRMED`・`NOT_IN_LIST`、または **0.06 rad を超える関節がある `SHORT`** など） | その場で止まる。**次の姿勢へ飛ばさない。再試行しない。報告**（`SHORT` で各関節が 0.06 rad 以内のときは止まらない: 決定 M）。auto の `STOP` の後の再開は、段 6 の「同じ `--session` で auto をやり直す」 |
 | ID 1 の警告（`NEAR_R`・`IN_SHADOW`・`SPOTS_CLOSE`・`DEPTH_DIFF_SMALL`・`TOO_NEAR_BASE`） | 何も書かれていない。**示された向きと量で置き直して、同じコマンドをもう一度。回数と警告を記録** |
 | `CAMERA_TOO_CLOSE`（0.63 m 未満）・`CAMERA_TOO_FAR`（0.82 m 超。確かめた範囲より遠い）・`CAMERA_TOO_LOW`（`coarse`） | 止まらない。近いときは**カメラを引いて置き直すことを勧める**。遠いときは、R の候補や精度が確かめていない範囲。続けるか置き直すかを決めて記録 |
 | 検出できない（`the tag is not seen`・`ID 1 is not seen`・終了コード 3） | 点なら飛ばす。R や ID 1 なら、段のとおり。**点が足りないときは推定しない** |

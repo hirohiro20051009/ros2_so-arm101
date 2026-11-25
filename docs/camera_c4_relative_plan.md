@@ -294,6 +294,15 @@
     5. auto の最後の `at_pose` は既定の 0.06 rad（入口と同じ。**表示だけ**）。未検査の判定は `joint_offsets.r_drift` の、測った R1 との比較（0.0075 rad）だけで決まる。（誤りの経緯: 最初は `tol=jo.R_Q_MAX_RAD` を明示したが、`at_pose` は名目の R と比べるので、腕が名目から 0.03 rad ずれて止まるとほぼ毎回予告が出て、`r_drift … (ok)` と矛盾した。依頼 H で直した。）
     6. **`ik_move`（`so_arm101_ik`）の検査・許容は一切変えない。**
   - **見込み**: R1 と R2 の間は腕が動かないので、ふつうは検査される。R1 と R3 は、近づく向きをそろえても 0.0075 rad 以内に入らず「未検査」になることがある（無効とは数えない）。そのとき R3 の比較は、実機のデータで見直す。
+- **M. auto・coarse で `SHORT` を「着いた」と扱う（2026-11-25。S4 の 2 つの例。依頼 J）**
+  - **背景（S4、家、11-25）**: ① 段 3a（T → R、`ik_move_run`）: `ARRIVAL SHORT error=16.62 mm`（exit 4）。`q_meas − q_goal` = 0.005 0.029 0.037 0.013 0.007 rad、`FK(q_meas) − target` = −5.1 −3.5 −15.4 mm。② 段 6（auto の P1。−51.6 −25.7 41.5 14.2 0 度、名目の TCP z 112 mm）: `ARRIVAL SHORT error=11.21 mm`、`STOP at P1: SHORT`（exit 4）。`q_meas − q_goal` = 0.002 0.032 0.004 0.016 0.007 rad、`FK(q_meas) − target` = −0.9 −2.2 −11.0 mm。**どちらも、関節は目標から 0.04 rad 以内で、先端は 10 mm 余り低く止まった**（負荷での定常のずれ。L' の 28 回の到着と同じ）。過去の coarse の 6 回の到着も、FK の z は目標より 0.1〜8.9 mm 低い。
+  - **方針（ユーザー）**: 腕の制御の誤差は本質的な限界。必要なら許容を緩める。**推定には測った関節角（`q_mean`）を使うので、到着の位置の誤差は推定に入らない**。
+  - **M（決定）**:
+    1. `move_legs`（auto と coarse の両方が通る）で、`ik_move` の結果が `SHORT` のとき、**到着した各関節が目標から `AT_POSE_TOL_RAD`（0.06 rad。L' の入口と同じ値）以内なら「着いた」と扱う**。1 行 event（`P1: SHORT 11.2 mm accepted (every joint within 0.06 rad of the goal, largest 0.0322 rad)`）を書いて、`handler` を呼ぶ。**0.06 rad を超える関節があれば、これまでどおり `STOP`**。`REACHED` 以外のほかの結果（`ARM_MOVED`・`NOT_CONFIRMED`・`PLAN_REFUSED`・`OTHER_GOAL` など）の扱いは変えない。
+    2. **関節角の出どころ**: `ik_move.MoveLoop.run()` の結果（`RunResult.outcome` = `Arrival`）の `joint_error`（= 止まった後に測った `q_meas` − `q_goal`。`ik_move.py` の `judge_arrival`）。**`SHORT` を判定したのと同じ測定**で、`read_joints` で読み直さない。判定は `auto_session.accepted_short`（純粋な関数。試験あり）。
+    3. **床の余裕（確かめた。机には近づかない）**: 実機に近いずれ（lift +0.03、elbow +0.04、wrist_flex +0.016 rad。同じ向きと、各符号の 8 通りの最悪の組）を足した FK で、TCP より下で最も低い部品（固定あご・可動あご・モーターのメッシュを FK で動かした最下点。可動あごは gripper 0 の見込み）の z は、**最も低い点 P19 で 35.6 mm（机の面 −2.4 mm からの余裕 38.0 mm）**。余裕が 10 mm 以内の点は、auto の一覧（27 脚）・R の候補 4 つ・coarse 8 点・T のどれにも無い。**床の閾値（`TCP_Z_MIN` 0.058 m、`ik_move` の 0.048・0.045 m）は変えない**。（名目の TCP z が 58〜66 mm の点 P2・P5・P6・P7・P16・P19・P20 は、ずれを足すと TCP z が 43〜52 mm になる。TCP は 0.045 m の測定の床に近いが、部品の最下点は机から 38 mm 以上上にある。）
+    4. **auto を同じ `--session` でやり直せる**（STOP の後）: 以前は `state.json` の段が `aborted` になり、`load_state(paths, 'spot2')` が拒否した。**`auto_session.auto_start_kind`**: 段が `spot2` なら新規、`aborted` で、`invalid` が空・ID 1 の 2 か所と R1・R2 が記録済み（R3 は無い）・R の候補がある、ならば再開。ほかは拒否（coarse の途中の `aborted` など）。再開では、前の回で `id0.csv` に書いた点（`state.json` の `picks`）は、一覧どおりに腕が着いても**撮り直さず、書き足さない**（`record.write_point` はラベルの重複を拒否する）。検出できず飛ばした点は撮り直す。R1 は最初のもの。**再開の前に、腕を R へ戻す**（T 経由。手順書の段 6）。
+  - **やらないこと**: `so_arm101_ik`（`ik_move`）は触らない。`ik_move_run.py` を直接使う段 3a・R への移動の `SHORT`（exit 4）は、道具の終了コードのまま（手順書で「各関節が 0.06 rad 以内なら正常」と読む。次の段 3b が R から 0.06 rad 以内かを確かめる）。
 
 ## 9. 後で計画する項目（今は対策を書かない）
 
