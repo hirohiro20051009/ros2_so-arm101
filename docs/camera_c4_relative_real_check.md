@@ -98,7 +98,7 @@ python3 -u tools/camera_auto_run.py --help
 
 | 終わったことの確かめ方 | 止める条件 |
 |---|---|
-| 使い方が出て、`coarse`・`id1`・`rstill`・`auto` の **4 つ**のサブコマンドが見える（**この道具は、まだ一度も実行していない**。ここが最初の実行） | `Traceback`・`ImportError` |
+| 使い方が出て、`coarse`・`id1`・`rstill`・`plan`・`auto` の **5 つ**のサブコマンドが見える（**この道具は、まだ一度も実行していない**。ここが最初の実行） | `Traceback`・`ImportError` |
 
 ```bash
 ls $D/s1_coarse_n.log
