@@ -359,7 +359,7 @@ def test_r_drift_is_zero_for_the_same_pose_and_flags_a_shift_of_the_camera():
 
 def test_r_drift_subtracts_what_the_arm_motion_explains():
     q1 = np.array(ps.coarse_poses()[4])
-    q2 = q1 + np.array([0.0, 0.01, -0.012, 0.008, 0.0])  # the arm came back a little differently
+    q2 = q1 + np.array([0.0, 0.007, -0.0075, 0.005, 0.0])  # within R_Q_MAX_RAD (decision L')
     t, r = camera_at(0.8, 0.0, 0.6)
     cam1 = np.array(camera_of(q1, t, r, delta={}))
     cam2 = np.array(camera_of(q2, t, r, delta={}))  # the camera did not move
@@ -375,8 +375,9 @@ def test_r_drift_does_not_compare_when_the_arm_is_not_at_r():
     q1 = np.array(ps.coarse_poses()[4])
     t, r = camera_at(0.8, 0.0, 0.6)
     cam = np.array(camera_of(q1, t, r))
-    near = jo.r_drift(CHAIN, OFFSET, cam, q1, cam, q1 + [0.0, 0.0199, 0.0, 0.0, 0.0], r)
-    far = jo.r_drift(CHAIN, OFFSET, cam, q1, cam, q1 + [0.0, 0.0201, 0.0, 0.0, 0.0], r)
+    assert jo.R_Q_MAX_RAD == 0.0075  # decision L'
+    near = jo.r_drift(CHAIN, OFFSET, cam, q1, cam, q1 + [0.0, 0.0074, 0.0, 0.0, 0.0], r)
+    far = jo.r_drift(CHAIN, OFFSET, cam, q1, cam, q1 + [0.0, 0.0076, 0.0, 0.0, 0.0], r)
     assert near.comparable and not far.comparable and not far.ok and math.isnan(far.drift_m)
 
 

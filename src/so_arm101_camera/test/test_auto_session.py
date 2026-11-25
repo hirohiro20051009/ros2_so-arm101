@@ -96,8 +96,11 @@ def test_a_leg_below_the_floor_limit_is_found():
 
 def test_at_pose_uses_a_tolerance_in_radians():
     q = np.radians(T_DEG)
-    assert au.at_pose(q, T_DEG) and au.at_pose(q + 0.019, T_DEG)
-    assert not au.at_pose(q + 0.021, T_DEG) and not au.at_pose(None, T_DEG)
+    assert au.AT_POSE_TOL_RAD == 0.06  # decision L'
+    assert au.AT_POSE_TOL_RAD != jo.R_Q_MAX_RAD  # two separate constants
+    assert au.at_pose(q, T_DEG) and au.at_pose(q + 0.047, T_DEG)  # elbow +0.047: seen on the arm
+    assert not au.at_pose(q + 0.07, T_DEG) and not au.at_pose(None, T_DEG)
+    assert au.at_pose(q + 0.03, T_DEG, tol=0.02) is False  # the tolerance can be given
 
 
 def test_the_list_lines_mark_the_optional_legs():
@@ -291,6 +294,34 @@ def test_the_picks_are_valid_far_from_spot_2_and_one_ik_move_from_r(capsys):
         assert np.hypot(tip[0] - spots[1][0], tip[1] - spots[1][1]) >= ps.EXCLUDE_RADIUS_M
         assert ps.within_ik_move(CHAIN, q_r, q)
     assert len(picks) <= au.PICK_TOTAL_N
+    # the list of auto, as the tool makes it: the end is R -> T -> R (decision L')
+    targets = [(q, f'P{n + 1}', 'pick' if n < au.PICK_MAIN_N else 'extra', n >= au.PICK_MAIN_N)
+               for n, q in enumerate(picks)]
+    before = au.make_route(CHAIN, option['q_deg'], targets)
+    legs = au.make_route(CHAIN, option['q_deg'], targets, return_via_deg=au.T_Q_DEG)
+    with capsys.disabled():
+        print(f'auto list: {len(before)} legs before, {len(legs)} legs with R -> T -> R '
+              f'({len(picks)} picks; at most {2 * au.PICK_TOTAL_N + 3} legs by construction)')
+    assert len(legs) == len(before) + 2 <= 2 * au.PICK_TOTAL_N + 3
+    assert [leg.kind for leg in legs[-3:]] == ['home', 'via', 'home']
+    assert np.allclose(legs[-2].q_deg, au.T_Q_DEG) and not legs[-2].optional
+    assert np.allclose(legs[-1].q_deg, option['q_deg']) and not legs[-1].optional
+    assert not au.floor_violations(CHAIN, legs)
+
+
+def test_the_route_back_through_t_is_refused_when_one_ik_move_cannot_do_it():
+    targets = [(ps.COARSE_Q_DEG[0], 'X1', 'pick', False)]
+    legs = au.make_route(CHAIN, T_DEG, targets, return_via_deg=ps.COARSE_Q_DEG[1])
+    assert [leg.label for leg in legs[-3:]] == ['home', 'via_end', 'home_end']
+    far_via = np.array(T_DEG) + [0.0, 80.0, 0.0, 0.0, 0.0]
+    with pytest.raises(au.RouteError, match='via'):
+        au.make_route(CHAIN, T_DEG, targets, return_via_deg=far_via)
+
+
+def test_auto_goes_back_through_t_and_checks_r_with_the_tolerance_of_r_drift():
+    text = (ROOT / 'tools' / 'camera_auto_run.py').read_text(encoding='utf-8')
+    assert 'return_via_deg=au.T_Q_DEG' in text
+    assert "au.at_pose(ctx.joints(), cand['q_deg'], tol=jo.R_Q_MAX_RAD)" in text
 
 
 # ------------------------------------------------------------------------------ the advice
@@ -526,16 +557,28 @@ def test_joint_difference_from_r_is_the_largest_one():
     q[2] += 0.013
     q[4] -= 0.004
     assert au.joint_diff_max(q, r_deg) == pytest.approx(0.013)
-    assert au.at_pose(q, r_deg) and not au.at_pose(q + 0.03, r_deg)  # the 0.02 rad of "at R"
+    assert au.at_pose(q, r_deg) and not au.at_pose(q + 0.07, r_deg)  # the entrance: 0.06 rad
+
+
+def test_joint_spread_is_the_largest_max_minus_min_of_a_joint():
+    takes = np.array([[0.0, 0.1, 0.2, 0.3, 0.0],
+                      [0.001, 0.1, 0.2031, 0.3, 0.0],
+                      [0.0, 0.0985, 0.2, 0.3, 0.002]])
+    assert au.joint_spread(takes) == pytest.approx(0.0031)
+    assert au.joint_spread(np.tile([0.0, 0.1, 0.2, 0.3, 0.4], (5, 1))) == 0.0
 
 
 def test_still_lines_show_the_values_and_the_unchanged_threshold():
     stats = au.still_stats(np.array([[0.0, 0.0, 0.0], [0.0004, 0.0, 0.0], [0.0, 0.0002, 0.0]]))
-    text = '\n'.join(au.still_lines(stats, 0.003))
+    text = '\n'.join(au.still_lines(stats, 0.0031, 0.031))
     assert 'standard deviation [mm]' in text and 'largest deviation from the mean' in text
     assert 'largest 3D deviation [mm]: 0.2' in text or 'largest 3D deviation [mm]: 0.3' in text
     assert 'the threshold of r_drift now: 2.0 mm; it is not changed' in text
-    assert 'largest joint difference from R over the takes: 0.0030 rad' in text
+    # the main joint line is the spread between the takes; the nominal R is only for reference
+    lines = au.still_lines(stats, 0.0031, 0.031)
+    assert 'joint spread between the takes' in lines[-2] and '0.0031 rad' in lines[-2]
+    assert 'aim: 0.0031 rad or less' in lines[-2] and 'nothing is stopped' in lines[-2]
+    assert 'for reference' in lines[-1] and 'nominal R: 0.0310 rad' in lines[-1]
     assert au.RSTILL_COUNT == 10 and au.RSTILL_INTERVAL_S == 5.0  # the defaults
 
 

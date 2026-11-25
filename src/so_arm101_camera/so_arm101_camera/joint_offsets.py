@@ -71,7 +71,10 @@ HEIGHT_RESIDUAL_MAX_M = 0.003
 DELTA_WARN_DEG = 5.0
 R_DRIFT_MAX_M = 0.002
 HEIGHT_DRIFT_MAX_M = 0.002
-R_Q_MAX_RAD = 0.02  # "at R" only if every joint is this close to the first reading
+# "at R" only if every joint is this close to the first reading (decision L': about 5 encoder
+# steps of 2 pi / 4096 rad). With this the apparent drift of a camera that did not move is
+# 0.9 mm at most (test_r_drift_joint_tolerance.py), under half of R_DRIFT_MAX_M.
+R_Q_MAX_RAD = 0.0075
 
 
 class FitError(ValueError):

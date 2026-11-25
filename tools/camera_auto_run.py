@@ -524,7 +524,8 @@ def cmd_auto(ctx, mnode):
     targets = [(q, f'P{n + 1}', 'pick' if n < au.PICK_MAIN_N else 'extra', n >= au.PICK_MAIN_N)
                for n, q in enumerate(picks)]
     try:
-        legs = au.make_route(ctx.chain, cand['q_deg'], targets)
+        # the end is R -> T -> R, so that R3 is approached from T like R1 (decision L')
+        legs = au.make_route(ctx.chain, cand['q_deg'], targets, return_via_deg=au.T_Q_DEG)
     except au.RouteError as exc:
         print(f'refused: {exc}')
         return EXIT_STOP
@@ -538,7 +539,7 @@ def cmd_auto(ctx, mnode):
         print('no camera_info or no camera_link TF: nothing was done')
         return EXIT_NO_INPUT
     note = (f'The marked poses are used only if fewer than {au.PICK_MAIN_N} are seen. '
-            'The last move goes back to R.')
+            'The last moves are R -> T -> R (R is approached from T, as the first time).')
     if not approve(ctx, mnode, legs, [note]):
         return EXIT_STOP
     picked = []
@@ -567,7 +568,7 @@ def cmd_auto(ctx, mnode):
         au.save_state(paths, state)
         return stopped.exit_code
     # back at R: the second look at ID 1 spot 2 and the third R
-    if not au.at_pose(ctx.joints(), cand['q_deg']):
+    if not au.at_pose(ctx.joints(), cand['q_deg'], tol=jo.R_Q_MAX_RAD):
         ctx.event('the arm is not at R: the R comparison will say "not checked"')
     s2b = ctx.measure(ID1_TAG, au.FRAMES_ID1)
     r3 = ctx.measure(ctx.mount.tag_id, au.FRAMES_R)
@@ -628,19 +629,20 @@ def cmd_rstill(ctx, mnode):
     if ctx.extra is None:
         print('no camera_info or no camera_link TF: nothing was done')
         return EXIT_NO_INPUT
-    positions, joint_diffs = [], []
+    positions, joint_diffs, joint_takes = [], [], []
     for n in range(1, count + 1):
         q = ctx.joints()
         if q is None:
             ctx.event(f'take {n}: no fresh joint angles (skipped)')
         else:
             joint_diffs.append(au.joint_diff_max(q, cand['q_deg']))
+            joint_takes.append(q)
             found = ctx.measure(ctx.mount.tag_id, au.FRAMES_R)
             if ctx.seen(found):
                 ctx.write('rstill', ctx.mount.tag_id, f'S{n}', found, au.FRAMES_R)
                 positions.append(ctx.camera_of(found))
-                ctx.event(f'take {n}/{count}: recorded S{n} (joint difference from R '
-                          f'{joint_diffs[-1]:.4f} rad)')
+                ctx.event(f'take {n}/{count}: recorded S{n} (joint difference from the '
+                          f'nominal R {joint_diffs[-1]:.4f} rad)')
             else:
                 ctx.event(f'take {n}/{count}: the ID 0 is not seen (skipped)')
         if n < count:
@@ -648,7 +650,8 @@ def cmd_rstill(ctx, mnode):
     if len(positions) < au.RSTILL_MIN_SEEN:
         ctx.event(f'only {len(positions)} takes were seen: no statistics')
         return EXIT_NOT_SEEN
-    for line in au.still_lines(au.still_stats(positions), max(joint_diffs)):
+    for line in au.still_lines(au.still_stats(positions), au.joint_spread(joint_takes),
+                               max(joint_diffs)):
         ctx.event(line)
     state['rstill'] = {'count': count, 'interval_s': interval, 'seen': len(positions)}
     au.save_state(paths, state)

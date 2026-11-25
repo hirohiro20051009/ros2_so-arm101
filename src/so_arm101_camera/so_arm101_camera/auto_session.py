@@ -45,7 +45,10 @@ from . import tag_mount as tm
 DEG = 180.0 / math.pi
 
 T_Q_DEG = ps.T_POSE_DEG
-AT_POSE_TOL_RAD = 0.02  # "at T" / "at R": every joint this close (the same as jo.R_Q_MAX_RAD)
+# "at T" / "at R" at the entrance of a command: every joint this close. 0.06 rad because the arm
+# stops 0.03-0.05 rad off after a move (28 arrivals; decision L'). Not jo.R_Q_MAX_RAD, which is the
+# tolerance of the r_drift comparison and does not refer to this value.
+AT_POSE_TOL_RAD = 0.06
 FLOOR_TCP_Z_M = ps.TCP_Z_MIN  # 0.058 m (decision 3); the checks of ik_move are not changed
 NO_R_MESSAGE = ('no candidate for R (view margin, floor, ik_move limits). The camera is probably '
                 'too near: move the camera farther away, put it again and start with a new '
@@ -102,9 +105,12 @@ def _q(q_deg):
     return tuple(float(v) for v in q_deg)
 
 
-def make_route(chain, home_deg, targets):
+def make_route(chain, home_deg, targets, return_via_deg=None):
     """
     Return the Leg list: every target, then the way back to home.
+
+    return_via_deg: if given (decision L'), the route ends with home -> via -> home, so that the
+    last arrival at home comes from the same direction as the first one (both from T).
 
     targets: [(q_deg, label, kind, optional)]. A move from one target to the next that ik_move
     cannot do in one step goes through home (a 'via' leg, optional if the target is). Every target
@@ -124,6 +130,12 @@ def make_route(chain, home_deg, targets):
     if not at_home and not ps.within_ik_move(chain, previous, home):
         raise RouteError('the way back to the home pose is too long for one ik_move')
     legs.append(Leg(_q(home_deg), 'home', 'home', False))
+    if return_via_deg is not None:
+        via = np.radians(np.asarray(return_via_deg, dtype=float))
+        if not (ps.within_ik_move(chain, home, via) and ps.within_ik_move(chain, via, home)):
+            raise RouteError('home -> via -> home is too long for one ik_move per leg')
+        legs.append(Leg(_q(return_via_deg), 'via_end', 'via', False))
+        legs.append(Leg(_q(home_deg), 'home_end', 'home', False))
     return legs
 
 
@@ -513,8 +525,17 @@ def still_stats(positions):
             'max_3d': float(np.max(np.linalg.norm(d, axis=1)))}
 
 
-def still_lines(stats, joint_max, limit=jo.R_DRIFT_MAX_M):
-    """Return the lines that rstill prints; the limit is only shown beside the values."""
+RSTILL_SPREAD_AIM_RAD = 0.0031  # two encoder steps; shown only, nothing is stopped by it
+
+
+def joint_spread(qs):
+    """Return the largest over the joints of (max - min) [rad] of the takes qs (n x 5, rad)."""
+    q = np.asarray(qs, dtype=float)
+    return float(np.max(q.max(axis=0) - q.min(axis=0)))
+
+
+def still_lines(stats, spread, joint_max, limit=jo.R_DRIFT_MAX_M):
+    """Return the lines that rstill prints; the limits are only shown beside the values."""
     mm = 1000.0
     s, m = stats['std'], stats['max_axis']
     return [
@@ -524,8 +545,10 @@ def still_lines(stats, joint_max, limit=jo.R_DRIFT_MAX_M):
         f'z {m[2] * mm:.3f}',
         f'  largest 3D deviation [mm]: {stats["max_3d"] * mm:.3f}  '
         f'(the threshold of r_drift now: {limit * mm:.1f} mm; it is not changed)',
-        f'  largest joint difference from R over the takes: {joint_max:.4f} rad '
-        f'(at R: {jo.R_Q_MAX_RAD} rad or less)']
+        f'  joint spread between the takes (largest max - min of a joint): {spread:.4f} rad '
+        f'(aim: {RSTILL_SPREAD_AIM_RAD} rad or less, two encoder steps; nothing is stopped by it)',
+        f'  for reference, largest joint difference from the nominal R: {joint_max:.4f} rad '
+        f'(the arm stops 0.03-0.05 rad off after a move)']
 
 
 def digest_text(data):
