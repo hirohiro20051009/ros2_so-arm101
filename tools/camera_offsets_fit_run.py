@@ -201,14 +201,16 @@ def reference_lines(chain, offset, observations, spots, result):
         part = jo.fit(chain, offset, low, spots)
         lines.append('  low points only, increments [deg] (sd): ' + ', '.join(
             f'{n} {part.delta_deg[n]:+.2f} ({part.delta_sd_deg[n]:.2f})' for n in jo.FIT_JOINTS)
-            + f'; rms {part.rms_m * 1000:.2f} mm, sigma factor {part.sigma_factor:.2f}')
+            + f'; 3D rms of its own residual {part.rms_m * 1000:.2f} mm (ID 0 points only), '
+            f'sigma factor {part.sigma_factor:.2f}')
     except (jo.FitError, ValueError, np.linalg.LinAlgError) as exc:
         lines.append(f'  low points only: not computed ({exc})')
     residual = np.asarray(result.residual_m, dtype=float)
     below = [r for r, z in zip(residual, heights) if z <= LOW_TAG_Z_M]
     above = [r for r, z in zip(residual, heights) if z > LOW_TAG_Z_M]
-    lines.append('  residual rms of the main fit [mm]: low ' + f'{ex.rms(np.array(below)) * 1000:.2f}'
-                 f' ({len(below)} points), high '
+    lines.append('  3D rms of the residual of the main fit (all ID 0 points fitted together; '
+                 'length of the x y z vector; ID 1 not included) [mm]: low '
+                 + f'{ex.rms(np.array(below)) * 1000:.2f} ({len(below)} points), high '
                  + (f'{ex.rms(np.array(above)) * 1000:.2f} ({len(above)} points)' if above
                     else 'none'))
     return lines

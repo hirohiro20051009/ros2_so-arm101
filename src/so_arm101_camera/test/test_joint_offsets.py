@@ -550,7 +550,9 @@ def test_the_reference_lines_come_after_the_result_and_give_the_low_fit(tmp_path
     assert ref[1].startswith('  low points only, increments [deg] (sd): shoulder_lift +2.00 (')
     assert 'elbow_flex -2.00' in ref[1] and 'wrist_flex +3.00' in ref[1]
     assert 'sigma factor' in ref[1]
-    assert ref[2].startswith('  residual rms of the main fit [mm]: low ')
+    assert ref[2].startswith('  3D rms of the residual of the main fit (')
+    assert 'ID 1 not included) [mm]: low ' in ref[2]
+    assert '3D rms of its own residual' in ref[1] and 'ID 0 points only' in ref[1]
     assert '(8 points), high ' in ref[2] and '(7 points)' in ref[2] and len(ref) == 3
 
 
