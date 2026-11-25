@@ -634,3 +634,165 @@ def test_rstill_is_parsed_with_the_defaults_and_the_stage_is_kept():
     body = text.split('def cmd_rstill', 1)[1].split('# ----', 1)[0]
     assert "state['stage']" not in body  # id1 --spot 1 still needs the stage "coarse"
     assert "load_state(paths, 'coarse')" in body and 'require_at(ctx, cand' in body
+
+
+# ------------------------------------------------------------------------------ decision M
+
+def _arrival(joint_error, error_mm=11.2):
+    return ik_move.Arrival('SHORT', ik_move.EXIT_SHORT, np.asarray(joint_error, dtype=float),
+                           np.array([0.0, 0.0, -error_mm / 1000.0]), error_mm, float('nan'),
+                           None, False)
+
+
+def _short(joint_error, error_mm=11.2):
+    return sr.RunResult(ik_move.EXIT_SHORT, 'SHORT', _arrival(joint_error, error_mm), 1)
+
+
+# the two arrivals of S4 (11-25, at home): T -> R and T -> P1
+S4_R = [0.005, 0.029, 0.037, 0.013, 0.007]
+S4_P1 = [0.00240, 0.03222, 0.00428, 0.01580, 0.00690]
+
+
+def test_the_exit_code_of_short_is_the_one_of_ik_move():
+    assert au.EXIT_SHORT == ik_move.EXIT_SHORT
+
+
+def test_short_with_every_joint_within_the_tolerance_is_accepted_and_shows_the_largest():
+    assert au.accepted_short(_short(S4_P1)) == pytest.approx(0.03222)
+    assert au.accepted_short(_short(S4_R)) == pytest.approx(0.037)
+    assert au.accepted_short(_short([0.0, -0.06, 0.0, 0.0, 0.0])) == pytest.approx(0.06)
+
+
+def test_short_with_one_joint_over_the_tolerance_is_not_accepted():
+    assert au.accepted_short(_short([0.0, 0.0, 0.0601, 0.0, 0.0])) is None
+    assert au.accepted_short(_short([0.0, 0.0, 0.0, -0.07, 0.0])) is None
+    assert au.accepted_short(_short([0.0, float('nan'), 0.0, 0.0, 0.0])) is None
+
+
+@pytest.mark.parametrize('reason', ['ARM_MOVED', 'NOT_CONFIRMED', 'PLAN_REFUSED', 'OTHER_GOAL',
+                                    'START_REFUSED', 'NOT_IN_LIST', 'SEND_FAILED'])
+def test_every_other_result_is_not_accepted_even_with_small_joint_errors(reason):
+    for code in (sr.EXIT_STOPPED, ik_move.EXIT_SHORT, sr.EXIT_START_REFUSED):
+        result = sr.RunResult(code, reason, _arrival([0.0] * 5), 0)
+        assert au.accepted_short(result) is None
+    assert au.accepted_short(sr.RunResult(sr.EXIT_STOPPED, 'PLAN_REFUSED', None, 0)) is None
+    assert au.accepted_short(sr.RunResult(sr.EXIT_INTERRUPTED, 'INTERRUPTED', None, 0)) is None
+
+
+def _tool():
+    import importlib
+    import sys
+    pytest.importorskip('rclpy')
+    sys.path.insert(0, str(ROOT / 'tools'))
+    try:
+        return importlib.import_module('camera_auto_run')
+    finally:
+        sys.path.remove(str(ROOT / 'tools'))
+
+
+class _Ctx:
+    def __init__(self):
+        self.events = []
+
+    def event(self, text):
+        self.events.append(text)
+
+
+class _Gate:
+    def __init__(self, io, legs):
+        pass
+
+    def begin(self, q_deg):
+        return True
+
+
+def _run_move_legs(monkeypatch, results):
+    tool = _tool()
+    results = list(results)
+
+    class Loop:
+        def __init__(self, io, sender, joints_deg=None):
+            pass
+
+        def run(self):
+            return results.pop(0)
+
+    monkeypatch.setattr(tool.ik_move, 'MoveLoop', Loop)
+    monkeypatch.setattr(tool.au, 'ConfirmGate', _Gate)
+    monkeypatch.setattr(tool.ik_move_run, 'MoveItSender', lambda node: None)
+    legs = [au.Leg(tuple(T_DEG), 'P1', 'pick', False), au.Leg(tuple(T_DEG), 'P2', 'pick', False)]
+    ctx, called = _Ctx(), []
+    stopped = tool.move_legs(ctx, None, legs, lambda leg: called.append(leg.label),
+                             lambda leg: False)
+    return stopped, called, ctx.events
+
+
+def test_move_legs_calls_the_handler_after_a_short_within_the_tolerance(monkeypatch):
+    ok = sr.RunResult(sr.EXIT_OK, 'REACHED', None, 1)
+    stopped, called, events = _run_move_legs(monkeypatch, [_short(S4_P1), ok])
+    assert stopped is None and called == ['P1', 'P2']
+    assert events[0] == 'move to P1 (pick)'
+    assert events[1].startswith('P1: SHORT 11.2 mm accepted (every joint within 0.06 rad')
+    assert 'largest 0.0322 rad' in events[1]
+
+
+def test_move_legs_stops_at_a_short_over_the_tolerance_and_does_not_call_the_handler(monkeypatch):
+    stopped, called, events = _run_move_legs(
+        monkeypatch, [_short([0.0, 0.0, 0.0, 0.0, 0.061]), sr.RunResult(sr.EXIT_OK, 'R', None, 1)])
+    assert stopped.reason == 'SHORT' and called == []
+    assert events[-1].startswith('STOP at P1: SHORT')
+
+
+@pytest.mark.parametrize('reason', ['ARM_MOVED', 'NOT_CONFIRMED', 'PLAN_REFUSED', 'OTHER_GOAL'])
+def test_move_legs_stops_at_any_other_result(monkeypatch, reason):
+    bad = sr.RunResult(sr.EXIT_STOPPED, reason, _arrival([0.0] * 5), 0, 'detail')
+    stopped, called, events = _run_move_legs(monkeypatch, [bad])
+    assert stopped.reason == reason and called == []
+    assert events[-1] == f'STOP at P1: {reason} detail'
+
+
+# --- auto goes on in the same session after a stop (decision M, item 4)
+
+def _stopped_state(**changes):
+    state = {'schema': au.SCHEMA, 'stage': 'aborted', 'reason': 'SHORT ', 'invalid': [],
+             'spots': [{'label': 'S1'}, {'label': 'S2'}],
+             'r_obs': [{'label': 'R1'}, {'label': 'R2'}], 'r_candidates': [{'q_deg': T_DEG}],
+             'rough': {'rotation': [], 'translation': []}, 'picks': ['P1'], 'skipped': []}
+    state.update(changes)
+    return state
+
+
+def test_an_auto_that_was_stopped_can_be_started_again_and_a_new_one_is_new():
+    assert au.auto_start_kind(_stopped_state()) == 'resume'
+    assert au.auto_start_kind(_stopped_state(stage='spot2')) == 'new'
+
+
+@pytest.mark.parametrize('changes', [
+    {'invalid': ['CAMERA_MOVED']}, {'spots': [{'label': 'S1'}]},
+    {'r_obs': [{'label': 'R1'}]}, {'r_obs': [{'label': 'R1'}, {'label': 'R2'}, {'label': 'R3'}]},
+    {'stage': 'auto'}, {'stage': 'coarse'}, {'r_candidates': []}])
+def test_a_session_that_is_not_ready_for_auto_is_refused(changes):
+    with pytest.raises(au.SessionFileError, match='has not been finished'):
+        au.auto_start_kind(_stopped_state(**changes))
+
+
+def test_an_aborted_coarse_without_id_1_cannot_resume_auto():
+    state = {'schema': au.SCHEMA, 'stage': 'aborted', 'invalid': [],
+             'reason': 'no candidate for R'}
+    with pytest.raises(au.SessionFileError):
+        au.auto_start_kind(state)
+
+
+def test_the_stopped_state_is_read_by_load_state_without_a_stage(tmp_path):
+    paths = au.session_paths(tmp_path)
+    au.save_state(paths, _stopped_state())
+    assert au.auto_start_kind(au.load_state(paths)) == 'resume'
+    with pytest.raises(au.SessionFileError):
+        au.load_state(paths, 'spot2')  # the old way: refused after a stop
+
+
+def test_auto_does_not_write_a_label_of_the_stopped_run_again():
+    text = (ROOT / 'tools' / 'camera_auto_run.py').read_text(encoding='utf-8')
+    assert "au.load_state(paths)\n" in text and "au.auto_start_kind(state) == 'resume'" in text
+    assert "done = set(state.get('picks', [])) if resumed else set()" in text
+    assert 'if leg.label in done:' in text

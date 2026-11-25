@@ -157,6 +157,53 @@ def at_pose(q, q_deg, tol=AT_POSE_TOL_RAD):
     return bool(np.max(diff) <= tol)
 
 
+EXIT_SHORT = 4  # so_arm101_ik.ik_move.EXIT_SHORT (a test keeps the two equal)
+
+
+def accepted_short(result, tol=AT_POSE_TOL_RAD):
+    """
+    Return the largest joint error [rad] of a SHORT arrival that is within tol, else None.
+
+    Decision M: result is the RunResult of ik_move.MoveLoop; the error is |q_meas - q_goal| of the
+    arrival after the arm stopped, and every joint must be within tol of the goal.
+
+    SHORT only says that FK(q_meas) is more than 10 mm from the target. The control of the arm has
+    an error that cannot be removed (28 arrivals of S4: only 6 within 0.02 rad), and the estimate
+    uses the measured joint angles (q_mean of the take), so the error of the arrival does not
+    enter it. Any other result (ARM_MOVED, NOT_CONFIRMED, PLAN_REFUSED, ...) is None.
+    """
+    arrival = getattr(result, 'outcome', None)
+    if getattr(result, 'reason', None) != 'SHORT' or result.exit_code != EXIT_SHORT:
+        return None
+    error = getattr(arrival, 'joint_error', None)
+    if error is None:
+        return None
+    error = np.asarray(error, dtype=float)
+    if error.shape != (5,) or not np.all(np.isfinite(error)):
+        return None
+    largest = float(np.max(np.abs(error)))
+    return largest if largest <= tol else None
+
+
+def auto_start_kind(state):
+    """
+    Return 'new' (the stage spot2 is finished) or 'resume' (auto was stopped and can go on).
+
+    A stopped auto has the stage 'aborted'. It can be started again in the same session if the
+    session is not invalid (load_state refused it already), both places of ID 1 and R1, R2 are
+    recorded, and the candidate of R is there. SessionFileError otherwise.
+    """
+    stage = state.get('stage')
+    if stage == 'spot2':
+        return 'new'
+    labels = [o.get('label') for o in state.get('r_obs', [])]
+    if (stage == 'aborted' and not state.get('invalid') and len(state.get('spots', [])) == 2
+            and labels[:2] == ['R1', 'R2'] and 'R3' not in labels
+            and state.get('r_candidates') and 'rough' in state):
+        return 'resume'
+    raise SessionFileError(f'the stage "spot2" has not been finished (now: {stage})')
+
+
 def list_lines(chain, legs):
     """Return the lines of the approved list (the user approves the whole list once)."""
     lines = ['No.  label        kind    pan   lift  elbow  wflex  roll   TCP z [mm]']

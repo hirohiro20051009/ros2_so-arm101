@@ -265,8 +265,15 @@ def move_legs(ctx, mnode, legs, handler, skip):
         ctx.event(f'move to {leg.label} ({leg.kind})')
         result = ik_move.MoveLoop(gate, sender, joints_deg=list(leg.q_deg)).run()
         if result.exit_code != sr.EXIT_OK:
-            ctx.event(f'STOP at {leg.label}: {result.reason} {result.detail}')
-            return result
+            # decision M: SHORT with every joint near the goal is an arrival (the angles are
+            # those of the arrival that ik_move measured after the arm stopped)
+            largest = au.accepted_short(result)
+            if largest is None:
+                ctx.event(f'STOP at {leg.label}: {result.reason} {result.detail}')
+                return result
+            ctx.event(f'{leg.label}: SHORT {result.outcome.error_mm:.1f} mm accepted (every '
+                      f'joint within {au.AT_POSE_TOL_RAD} rad of the goal, largest '
+                      f'{largest:.4f} rad)')
         handler(leg)
     return None
 
@@ -511,10 +518,16 @@ def cmd_id1(ctx, mnode):
 def cmd_auto(ctx, mnode):
     paths = ctx.paths
     try:
-        state = au.load_state(paths, 'spot2')
+        state = au.load_state(paths)
+        resumed = au.auto_start_kind(state) == 'resume'
     except au.SessionFileError as exc:
         print(f'refused: {exc}')
         return EXIT_STOP
+    # the points of the stopped run stay as they are (the same label is never written twice)
+    done = set(state.get('picks', [])) if resumed else set()
+    if resumed:
+        ctx.event(f'auto goes on after a stop ({state.get("reason")}); already recorded: '
+                  f'{sorted(done)}')
     rotation, translation = rough_of(state)
     cand = r_of(state)
     code = require_at(ctx, cand['q_deg'], 'R')
@@ -553,6 +566,10 @@ def cmd_auto(ctx, mnode):
 
     def handler(leg):
         if leg.kind not in ('pick', 'extra'):
+            return
+        if leg.label in done:
+            picked.append(leg.label)
+            ctx.event(f'{leg.label}: already recorded before the stop (kept, not measured again)')
             return
         found = ctx.measure(ctx.mount.tag_id, au.FRAMES_POINT)
         if not ctx.seen(found):
