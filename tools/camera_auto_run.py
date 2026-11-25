@@ -35,6 +35,7 @@ from rclpy.qos import qos_profile_sensor_data
 from rclpy.time import Time
 from sensor_msgs.msg import CameraInfo, JointState
 from so_arm101_camera import auto_session as au
+from so_arm101_camera import extrinsics as ex
 from so_arm101_camera import joint_offsets as jo
 from so_arm101_camera import pose_selection as ps
 from so_arm101_camera import record as rec
@@ -255,11 +256,12 @@ def move_legs(ctx, mnode, legs, handler, skip):
     """
     gate = au.ConfirmGate(mnode, legs)
     sender = ik_move_run.MoveItSender(mnode)
-    for leg in legs:
+    for index, leg in enumerate(legs):
         if leg.optional and skip(leg):
             ctx.event(f'skip {leg.label} (not needed)')
             continue
-        if gate.begin(leg.q_deg) is None:
+        # decision N: the gate gets the place of this leg in the list, it does not look for angles
+        if gate.begin(index, leg.q_deg) is None:
             ctx.event(f'REFUSED {leg.label}: not the next move of the approved list')
             return sr.RunResult(sr.EXIT_STOPPED, 'NOT_IN_LIST', None, 0)
         ctx.event(f'move to {leg.label} ({leg.kind})')
@@ -524,10 +526,10 @@ def cmd_auto(ctx, mnode):
         print(f'refused: {exc}')
         return EXIT_STOP
     # the points of the stopped run stay as they are (the same label is never written twice)
-    done = set(state.get('picks', [])) if resumed else set()
+    recorded = list(state.get('picks', [])) if resumed else []
     if resumed:
         ctx.event(f'auto goes on after a stop ({state.get("reason")}); already recorded: '
-                  f'{sorted(done)}')
+                  f'{recorded}')
     rotation, translation = rough_of(state)
     cand = r_of(state)
     code = require_at(ctx, cand['q_deg'], 'R')
@@ -542,6 +544,15 @@ def cmd_auto(ctx, mnode):
         return EXIT_NOT_SEEN
     targets = [(q, f'P{n + 1}', 'pick' if n < au.PICK_MAIN_N else 'extra', n >= au.PICK_MAIN_N)
                for n, q in enumerate(picks)]
+    if resumed:
+        # decision N: the recorded points are not visited again (the arm does not move to them)
+        try:
+            rows = {r['label']: [float(r['q_' + n]) for n in sr.JOINT_NAMES]
+                    for r in ex.read_csv_rows(paths['id0'])}
+            targets = au.resume_targets(targets, recorded, rows)
+        except (au.SessionFileError, ex.InputError, ValueError) as exc:
+            print(f'refused: {exc}')
+            return EXIT_STOP
     try:
         # the end is R -> T -> R, so that R3 is approached from T like R1 (decision L')
         legs = au.make_route(ctx.chain, cand['q_deg'], targets, return_via_deg=au.T_Q_DEG)
@@ -561,15 +572,11 @@ def cmd_auto(ctx, mnode):
             'The last moves are R -> T -> R (R is approached from T, as the first time).')
     if not approve(ctx, mnode, legs, [note]):
         return EXIT_STOP
-    picked = []
+    picked = list(recorded)  # the points of the stopped run count as seen
     skipped = []
 
     def handler(leg):
         if leg.kind not in ('pick', 'extra'):
-            return
-        if leg.label in done:
-            picked.append(leg.label)
-            ctx.event(f'{leg.label}: already recorded before the stop (kept, not measured again)')
             return
         found = ctx.measure(ctx.mount.tag_id, au.FRAMES_POINT)
         if not ctx.seen(found):

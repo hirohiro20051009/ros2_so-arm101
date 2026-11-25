@@ -102,7 +102,7 @@ def test_the_tool_never_writes_a_yaml_or_changes_an_offset():
 def test_every_move_of_the_session_is_asked_through_the_gate():
     text = TOOL.read_text(encoding='utf-8')
     assert text.count('ik_move.MoveLoop(') == 1
-    assert 'gate.begin(leg.q_deg)' in text and 'MoveLoop(gate, sender' in text
+    assert 'gate.begin(index, leg.q_deg)' in text and 'MoveLoop(gate, sender' in text
 
 
 def _function(tree, name):

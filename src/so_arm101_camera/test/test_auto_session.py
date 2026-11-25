@@ -129,51 +129,61 @@ def legs3():
 
 def test_the_gate_answers_yes_twice_for_the_next_leg_and_then_no():
     gate = au.ConfirmGate(Io(), legs3())
-    assert gate.begin((0.0, 0.0, 0.0, 0.0, 0.0)) == 0
+    assert gate.begin(0, (0.0, 0.0, 0.0, 0.0, 0.0)) == 0
     assert [gate.confirm('q', 1.0) for _ in range(3)] == ['yes', 'yes', 'no']
 
 
 def test_the_gate_says_no_before_any_begin_and_for_a_move_that_is_not_in_the_list():
     gate = au.ConfirmGate(Io(), legs3())
     assert gate.confirm('q', 1.0) == 'no'
-    assert gate.begin((5.0, 0.0, 0.0, 0.0, 0.0)) is None
+    assert gate.begin(0, (5.0, 0.0, 0.0, 0.0, 0.0)) is None  # the leg 0 has other angles
     assert gate.confirm('q', 1.0) == 'no'
     assert gate.rejected == [(5.0, 0.0, 0.0, 0.0, 0.0)]
 
 
 def test_an_optional_leg_may_be_skipped():
     gate = au.ConfirmGate(Io(), legs3())
-    assert gate.begin((0.0, 0.0, 0.0, 0.0, 0.0)) == 0
-    assert gate.begin((2.0, 0.0, 0.0, 0.0, 0.0)) == 2
+    assert gate.begin(0, (0.0, 0.0, 0.0, 0.0, 0.0)) == 0
+    assert gate.begin(2, (2.0, 0.0, 0.0, 0.0, 0.0)) == 2
     assert gate.accepted == [0, 2]
 
 
 def test_a_required_leg_may_not_be_skipped_and_a_jump_is_refused():
     gate = au.ConfirmGate(Io(), legs3())
-    assert gate.begin((0.0, 0.0, 0.0, 0.0, 0.0)) == 0
-    assert gate.begin((2.0, 0.0, 0.0, 0.0, 0.0)) == 2  # B is optional: fine
-    assert gate.begin((0.0, 0.0, 0.0, 0.0, 0.0)) == 3  # home
+    assert gate.begin(0, (0.0, 0.0, 0.0, 0.0, 0.0)) == 0
+    assert gate.begin(2, (2.0, 0.0, 0.0, 0.0, 0.0)) == 2  # B is optional: fine
+    assert gate.begin(3, (0.0, 0.0, 0.0, 0.0, 0.0)) == 3  # home
     other = au.ConfirmGate(Io(), legs3())
-    assert other.begin((0.0, 0.0, 0.0, 0.0, 0.0)) == 0
-    assert other.begin((0.0, 0.0, 0.0, 0.0, 0.0)) is None  # A again: C is required first
+    assert other.begin(0, (0.0, 0.0, 0.0, 0.0, 0.0)) == 0
+    assert other.begin(3, (0.0, 0.0, 0.0, 0.0, 0.0)) is None  # home: C is required first
 
 
 def test_a_move_that_goes_back_or_repeats_is_refused():
     gate = au.ConfirmGate(Io(), legs3())
-    assert gate.begin((0.0, 0.0, 0.0, 0.0, 0.0)) == 0
-    assert gate.begin((2.0, 0.0, 0.0, 0.0, 0.0)) == 2
-    assert gate.begin((2.0, 0.0, 0.0, 0.0, 0.0)) is None
-    assert gate.begin((1.0, 0.0, 0.0, 0.0, 0.0)) is None  # B is behind
+    assert gate.begin(0, (0.0, 0.0, 0.0, 0.0, 0.0)) == 0
+    assert gate.begin(2, (2.0, 0.0, 0.0, 0.0, 0.0)) == 2
+    assert gate.begin(2, (2.0, 0.0, 0.0, 0.0, 0.0)) is None
+    assert gate.begin(1, (1.0, 0.0, 0.0, 0.0, 0.0)) is None  # B is behind
     assert gate.confirm('q', 1.0) == 'no'
 
 
-def test_the_same_value_in_the_list_twice_is_matched_by_the_order_not_by_the_value():
+def test_the_same_value_in_the_list_twice_is_matched_by_the_place_not_by_the_value():
     gate = au.ConfirmGate(Io(), legs3())
-    # "home" has the same angles as "A": at the start the first one (index 0) is the one
-    assert gate.begin((0.0, 0.0, 0.0, 0.0, 0.0)) == 0
-    assert gate.begin((2.0, 0.0, 0.0, 0.0, 0.0)) == 2
-    assert gate.begin((0.0, 0.0, 0.0, 0.0, 0.0)) == 3
-    assert gate.begin((0.0, 0.0, 0.0, 0.0, 0.0)) is None  # a third time is not in the list
+    # "home" has the same angles as "A": the place says which one is meant
+    assert gate.begin(0, (0.0, 0.0, 0.0, 0.0, 0.0)) == 0
+    assert gate.begin(2, (2.0, 0.0, 0.0, 0.0, 0.0)) == 2
+    assert gate.begin(3, (0.0, 0.0, 0.0, 0.0, 0.0)) == 3
+    assert gate.begin(3, (0.0, 0.0, 0.0, 0.0, 0.0)) is None  # a third time is not in the list
+    assert gate.begin(0, (0.0, 0.0, 0.0, 0.0, 0.0)) is None  # the first one is behind
+
+
+def test_a_place_with_other_angles_or_out_of_the_list_is_refused():
+    gate = au.ConfirmGate(Io(), legs3())
+    assert gate.begin(2, (0.0, 0.0, 0.0, 0.0, 0.0)) is None  # the place 2 is C, not these angles
+    assert gate.begin(9, (0.0, 0.0, 0.0, 0.0, 0.0)) is None
+    assert gate.begin(-1, (0.0, 0.0, 0.0, 0.0, 0.0)) is None
+    assert gate.begin(None, (0.0, 0.0, 0.0, 0.0, 0.0)) is None
+    assert gate.accepted == [] and gate.next == 0
 
 
 def test_the_gate_passes_the_other_calls_through():
@@ -243,7 +253,7 @@ def test_moveloop_goes_on_to_the_plan_for_the_move_that_begin_accepted():
     io, sender = MoveIo(Q_T), Sender()
     gate = au.ConfirmGate(io, legs)
     goal = list(legs[0].q_deg)
-    assert gate.begin(goal) == 0
+    assert gate.begin(0, goal) == 0
     result = ik_move.MoveLoop(gate, sender, joints_deg=goal).run()
     assert result.reason == 'PLAN_FAILED' and sender.planned == 1  # asked once, then the plan
     assert gate.armed == 1  # the second question (before sending) was not reached
@@ -253,7 +263,7 @@ def test_moveloop_still_refuses_a_goal_that_fails_its_own_checks_even_if_the_lis
     low = [au.Leg((0.0, 0.0, 120.0, 0.0, 0.0), 'BAD', 'pick')]  # far from T: the tip move limit
     io, sender = MoveIo(Q_T), Sender()
     gate = au.ConfirmGate(io, low)
-    assert gate.begin(low[0].q_deg) == 0
+    assert gate.begin(0, low[0].q_deg) == 0
     result = ik_move.MoveLoop(gate, sender, joints_deg=list(low[0].q_deg)).run()
     assert result.exit_code == sr.EXIT_START_REFUSED and sender.planned == 0
 
@@ -702,8 +712,8 @@ class _Gate:
     def __init__(self, io, legs):
         pass
 
-    def begin(self, q_deg):
-        return True
+    def begin(self, index, q_deg):
+        return index
 
 
 def _run_move_legs(monkeypatch, results):
@@ -751,6 +761,172 @@ def test_move_legs_stops_at_any_other_result(monkeypatch, reason):
     assert events[-1] == f'STOP at P1: {reason} detail'
 
 
+# --- decision N: the gate checks the leg that move_legs starts now (its place in the list)
+
+R_S4 = (-22.9, -25.7, 19.4, 56.3, 0.0)  # the R of S4 (11-25): the same angles as 3 optional vias
+_S4_LIST = [  # s6_auto_2.log, the approved list of 27 legs (label, kind, angles, optional)
+    ('P1', 'pick', (-51.6, -25.7, 41.5, 14.2, 0.0), False),
+    ('P2', 'pick', (-51.6, -25.7, 52.6, 13.1, 0.0), False),
+    ('P3', 'pick', (-51.6, -25.7, 52.6, 3.1, 0.0), False),
+    ('P4', 'pick', (-40.1, -25.7, 52.6, 3.1, 0.0), False),
+    ('P5', 'pick', (-40.1, -25.7, 52.6, 13.1, 0.0), False),
+    ('P6', 'pick', (-51.6, -54.3, 58.1, 56.2, 0.0), False),
+    ('P7', 'pick', (-40.1, -77.1, 63.6, 73.5, 0.0), False),
+    ('P8', 'pick', (-40.1, -82.9, 69.2, 53.7, 0.0), False),
+    ('P9', 'pick', (-45.8, -82.9, 74.7, 38.2, 0.0), False),
+    ('via_P10', 'via', R_S4, False),
+    ('P10', 'pick', (-51.6, -2.9, -24.9, 77.8, 0.0), False),
+    ('P11', 'pick', (-51.6, 2.9, -36.0, 83.1, 0.0), False),
+    ('P12', 'pick', (-40.1, 2.9, -36.0, 83.1, 0.0), False),
+    ('P13', 'pick', (-28.6, -2.9, -30.4, 93.3, 0.0), False),
+    ('P14', 'pick', (-22.9, 2.9, -36.0, 73.1, 0.0), False),
+    ('P15', 'extra', (-51.6, -8.6, -13.8, 72.4, 0.0), True),
+    ('via_P16', 'via', R_S4, True),
+    ('P16', 'extra', (-45.8, -37.1, 47.0, 50.1, 0.0), True),
+    ('P17', 'extra', (-34.4, -82.9, 74.7, 38.2, 0.0), True),
+    ('via_P18', 'via', R_S4, True),
+    ('P18', 'extra', (-51.6, -8.6, -13.8, 62.4, 0.0), True),
+    ('via_P19', 'via', R_S4, True),
+    ('P19', 'extra', (-51.6, -25.7, 47.0, 28.7, 0.0), True),
+    ('P20', 'extra', (-28.6, -77.1, 63.6, 73.5, 0.0), True),
+    ('home', 'home', R_S4, False),
+    ('via_end', 'via', (0.0, -22.0, 30.0, 83.0, 0.0), False),
+    ('home_end', 'home', R_S4, False),
+]
+
+
+def s4_legs():
+    return [au.Leg(q, label, kind, optional) for label, kind, q, optional in _S4_LIST]
+
+
+def _run_with_the_real_gate(monkeypatch, legs, skip):
+    """move_legs with the real ConfirmGate; the loop asks the two questions like MoveLoop."""
+    tool = _tool()
+    started = []
+
+    class Loop:
+        def __init__(self, io, sender, joints_deg=None):
+            self.io, self.goal = io, joints_deg
+
+        def run(self):
+            if [self.io.confirm('q1', 1.0), self.io.confirm('q2', 1.0)] != ['yes', 'yes']:
+                return sr.RunResult(sr.EXIT_STOPPED, 'NOT_CONFIRMED', None, 0)
+            started.append(tuple(self.goal))
+            return sr.RunResult(sr.EXIT_OK, 'REACHED', None, 1)
+
+    monkeypatch.setattr(tool.ik_move, 'MoveLoop', Loop)
+    monkeypatch.setattr(tool.ik_move_run, 'MoveItSender', lambda node: None)
+    ctx, called = _Ctx(), []
+    stopped = tool.move_legs(ctx, Io(), legs, lambda leg: called.append(leg.label), skip)
+    return stopped, called, ctx.events, started
+
+
+def test_s4_list_with_every_spare_skipped_runs_to_via_end_and_home_end(monkeypatch):
+    """The list of s6_auto_2.log: home was matched with via_P16 and via_end was refused."""
+    legs = s4_legs()
+    assert len(legs) == 27
+    stopped, called, events, started = _run_with_the_real_gate(
+        monkeypatch, legs, lambda leg: leg.optional)
+    assert stopped is None, events[-1]
+    expected = [leg.label for leg in legs if not leg.optional]
+    assert called == expected and called[-3:] == ['home', 'via_end', 'home_end']
+    assert started == [leg.q_deg for leg in legs if not leg.optional]
+    assert not any('REFUSED' in e for e in events)
+
+
+def test_every_leg_of_the_s4_list_passes_the_gate_in_order_with_the_same_angles_as_r():
+    legs = s4_legs()
+    gate = au.ConfirmGate(Io(), legs)
+    for index, leg in enumerate(legs):
+        assert gate.begin(index, leg.q_deg) == index, leg.label
+    assert gate.accepted == list(range(27))
+
+
+def test_the_s4_list_the_spares_skipped_the_required_legs_are_the_ones_that_pass():
+    legs = s4_legs()
+    gate = au.ConfirmGate(Io(), legs)
+    required = [i for i, leg in enumerate(legs) if not leg.optional]
+    for index in required:
+        assert gate.begin(index, legs[index].q_deg) == index
+    assert gate.accepted == required and required[-3:] == [24, 25, 26]
+
+
+def test_a_required_leg_between_is_not_skipped_even_if_the_angles_are_those_of_an_optional_one():
+    legs = s4_legs()
+    gate = au.ConfirmGate(Io(), legs)
+    for index in range(15):  # up to P14
+        assert gate.begin(index, legs[index].q_deg) == index
+    # via_end (25) while home (24) is required and not done: refused, although the angles of
+    # the optional via_P16 (16) are those of home
+    assert gate.begin(25, legs[25].q_deg) is None
+    assert gate.begin(16, legs[16].q_deg) == 16  # an optional leg is accepted by its place
+    assert gate.begin(25, legs[25].q_deg) is None  # home (24) is still required
+    assert gate.begin(24, legs[24].q_deg) == 24
+
+
+def test_the_coarse_list_has_legs_with_the_same_angles_and_runs_with_the_spares_skipped(
+        monkeypatch):
+    legs = au.make_route(CHAIN, T_DEG, coarse_targets())
+    same = [leg.label for leg in legs if np.allclose(leg.q_deg, T_DEG)]
+    assert 'home' in same and any(label.startswith('via_') for label in same)
+    stopped, called, events, started = _run_with_the_real_gate(
+        monkeypatch, legs, lambda leg: leg.optional)
+    assert stopped is None, events[-1]
+    assert called == [leg.label for leg in legs if not leg.optional] and called[-1] == 'home'
+
+
+def test_a_route_without_targets_has_no_home_leg_and_goes_t_and_back():
+    legs = au.make_route(CHAIN, R_S4, [], return_via_deg=T_DEG)
+    assert [leg.label for leg in legs] == ['via_end', 'home_end']
+    assert [leg.optional for leg in legs] == [False, False]
+    assert au.make_route(CHAIN, R_S4, []) == []
+
+
+def test_with_every_point_recorded_the_resume_goes_r_to_t_to_r_only(monkeypatch):
+    targets = [(q, label, kind, optional) for label, kind, q, optional in _S4_LIST
+               if kind in ('pick', 'extra')]
+    recorded = [t[1] for t in targets[:14]]
+    measured = {t[1]: np.radians(t[0]) + 0.03 for t in targets[:14]}  # arrivals: 0.03 rad off
+    remaining = au.resume_targets(targets, recorded, measured)
+    assert remaining == []
+    legs = au.make_route(CHAIN, R_S4, remaining, return_via_deg=T_DEG)
+    assert [leg.label for leg in legs] == ['via_end', 'home_end']
+    stopped, called, events, started = _run_with_the_real_gate(
+        monkeypatch, legs, lambda leg: leg.optional)
+    assert stopped is None and called == ['via_end', 'home_end']
+    assert started == [tuple(T_DEG), R_S4]
+
+
+def test_a_resume_with_some_recorded_points_visits_only_the_others_and_their_vias():
+    targets = [(q, label, kind, optional) for label, kind, q, optional in _S4_LIST
+               if kind in ('pick', 'extra')]
+    recorded = [t[1] for t in targets[:5]]
+    measured = {t[1]: np.radians(t[0]) for t in targets[:5]}
+    remaining = au.resume_targets(targets, recorded, measured)
+    assert [t[1] for t in remaining] == [t[1] for t in targets[5:]]  # the spares stay
+    legs = au.make_route(CHAIN, R_S4, remaining, return_via_deg=T_DEG)
+    labels = [leg.label for leg in legs]
+    assert not set(recorded) & set(labels) and labels[0] == 'P6'
+    assert not {f'via_{label}' for label in recorded} & set(labels)
+
+
+def test_a_resume_is_refused_if_a_recorded_label_has_other_angles_or_no_row_or_is_not_chosen():
+    targets = [(q, label, kind, optional) for label, kind, q, optional in _S4_LIST
+               if kind in ('pick', 'extra')]
+    ok = {t[1]: np.radians(t[0]) for t in targets[:3]}
+    labels = [t[1] for t in targets[:3]]
+    assert au.resume_targets(targets, labels, ok)  # fine
+    off = dict(ok, P2=ok['P2'] + np.array([0.0, 0.0, 0.0, 0.07, 0.0]))  # over 0.06 rad
+    with pytest.raises(au.SessionFileError, match='P2 was recorded at other joint angles'):
+        au.resume_targets(targets, labels, off)
+    near = dict(ok, P2=ok['P2'] + np.array([0.0, 0.0, 0.0, 0.05, 0.0]))
+    assert au.resume_targets(targets, labels, near)
+    with pytest.raises(au.SessionFileError, match='no row'):
+        au.resume_targets(targets, labels, {k: v for k, v in ok.items() if k != 'P3'})
+    with pytest.raises(au.SessionFileError, match='has no P99'):
+        au.resume_targets(targets, labels + ['P99'], ok)
+
+
 # --- auto goes on in the same session after a stop (decision M, item 4)
 
 def _stopped_state(**changes):
@@ -794,5 +970,7 @@ def test_the_stopped_state_is_read_by_load_state_without_a_stage(tmp_path):
 def test_auto_does_not_write_a_label_of_the_stopped_run_again():
     text = (ROOT / 'tools' / 'camera_auto_run.py').read_text(encoding='utf-8')
     assert "au.load_state(paths)\n" in text and "au.auto_start_kind(state) == 'resume'" in text
-    assert "done = set(state.get('picks', [])) if resumed else set()" in text
-    assert 'if leg.label in done:' in text
+    assert "recorded = list(state.get('picks', [])) if resumed else []" in text
+    assert 'targets = au.resume_targets(targets, recorded, rows)' in text
+    assert 'picked = list(recorded)' in text
+    assert 'if leg.label in done:' not in text  # the recorded points are not in the route

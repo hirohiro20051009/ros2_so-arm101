@@ -114,7 +114,9 @@ def make_route(chain, home_deg, targets, return_via_deg=None):
 
     targets: [(q_deg, label, kind, optional)]. A move from one target to the next that ik_move
     cannot do in one step goes through home (a 'via' leg, optional if the target is). Every target
-    must be reachable from home (RouteError otherwise). The last leg is home ('home').
+    must be reachable from home (RouteError otherwise). The last leg is home ('home'). Without
+    targets the arm is at home already, so there is no 'home' leg (decision N: auto goes on
+    after a stop with every point recorded: the list is via_end, home_end).
     """
     home = np.radians(np.asarray(home_deg, dtype=float))
     legs, previous = [], home
@@ -129,7 +131,10 @@ def make_route(chain, home_deg, targets, return_via_deg=None):
         previous, at_home = q, False
     if not at_home and not ps.within_ik_move(chain, previous, home):
         raise RouteError('the way back to the home pose is too long for one ik_move')
-    legs.append(Leg(_q(home_deg), 'home', 'home', False))
+    if not at_home:
+        # no target: the arm already is at home, and a move to the pose it is at would stop
+        # (ik_move: ALREADY_AT_GOAL), so there is no leg 'home' (decision N)
+        legs.append(Leg(_q(home_deg), 'home', 'home', False))
     if return_via_deg is not None:
         via = np.radians(np.asarray(return_via_deg, dtype=float))
         if not (ps.within_ik_move(chain, home, via) and ps.within_ik_move(chain, via, home)):
@@ -204,6 +209,33 @@ def auto_start_kind(state):
     raise SessionFileError(f'the stage "spot2" has not been finished (now: {stage})')
 
 
+def resume_targets(targets, recorded, measured, tol=AT_POSE_TOL_RAD):
+    """
+    Return the targets that auto still has to visit after a stop (decision N).
+
+    targets: [(q_deg, label, kind, optional)] as chosen again now. recorded: the labels of the
+    points already written (state 'picks'). measured: {label: q [rad]} the measured joint angles
+    of those rows of id0.csv. A recorded point is not visited again (and no via leg is made for
+    it); if PICK_MAIN_N points are recorded, no point is visited at all (the spares are not
+    needed). SessionFileError if a recorded label is not in the new choice, has no row, or its
+    measured angles are not within tol of the new choice (the choice changed: the label would
+    mean another pose).
+    """
+    by_label = {t[1]: t for t in targets}
+    for label in recorded:
+        if label not in by_label:
+            raise SessionFileError(
+                f'{label} was recorded, but the choice of the poses has no {label} now')
+        if not at_pose(measured.get(label), by_label[label][0], tol):
+            raise SessionFileError(
+                f'{label} was recorded at other joint angles than the pose that is chosen now '
+                f'(over {tol} rad, or no row in id0.csv): the choice has changed, so auto is not '
+                'started again in this session')
+    if len(recorded) >= PICK_MAIN_N:
+        return []
+    return [t for t in targets if t[1] not in set(recorded)]
+
+
 def list_lines(chain, legs):
     """Return the lines of the approved list (the user approves the whole list once)."""
     lines = ['No.  label        kind    pan   lift  elbow  wflex  roll   TCP z [mm]']
@@ -219,10 +251,13 @@ class ConfirmGate:
     The `io` of MoveLoop: every call goes through to the real io except confirm().
 
     confirm() answers 'yes' only for the move that begin() accepted, and only twice (the two
-    questions of MoveLoop). begin(q_deg) accepts the NEXT leg of the approved list in its order
-    (the legs in between may be skipped only if they are optional). A move that is not that leg,
-    one that repeats or goes back, or a third question, is answered 'no' (MoveLoop then stops
-    with NOT_CONFIRMED and nothing is sent). The checks of MoveLoop are not in this class.
+    questions of MoveLoop). begin(index, q_deg) accepts the leg that the tool starts now: the
+    leg of the list at `index` (decision N). It is accepted only if its angles are q_deg, it is
+    not behind the legs already accepted, and every leg between the last accepted one and it is
+    optional. The angles are never searched for in the list (several legs have the same angles:
+    R is home, home_end and the vias). A move that does not pass, one that repeats or goes back,
+    or a third question, is answered 'no' (MoveLoop then stops with NOT_CONFIRMED and nothing is
+    sent). The checks of MoveLoop are not in this class.
     """
 
     QUESTIONS = 2
@@ -236,21 +271,19 @@ class ConfirmGate:
         self.accepted = []  # indices of the legs that were accepted
         self.rejected = []  # q_deg of the moves that were refused
 
-    def begin(self, q_deg):
+    def begin(self, index, q_deg):
         """Return the index of the accepted leg, or None (then every confirm() is 'no')."""
         self.armed = 0
-        i = self.next
-        while i < len(self.legs):
-            if np.allclose(self.legs[i].q_deg, q_deg, rtol=0.0, atol=self.tol_deg):
-                self.next = i + 1
-                self.armed = self.QUESTIONS
-                self.accepted.append(i)
-                return i
-            if not self.legs[i].optional:
-                break
-            i += 1
-        self.rejected.append(tuple(q_deg))
-        return None
+        ok = (isinstance(index, int) and self.next <= index < len(self.legs)
+              and all(leg.optional for leg in self.legs[self.next:index])
+              and np.allclose(self.legs[index].q_deg, q_deg, rtol=0.0, atol=self.tol_deg))
+        if not ok:
+            self.rejected.append(tuple(q_deg))
+            return None
+        self.next = index + 1
+        self.armed = self.QUESTIONS
+        self.accepted.append(index)
+        return index
 
     def confirm(self, text, timeout):
         if self.armed > 0:
