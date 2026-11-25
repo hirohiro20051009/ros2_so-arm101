@@ -355,6 +355,14 @@
   - **やらないこと**: `ik_move`（`so_arm101_ik`）は触らない。段 6 の止まった点 → T の検査。余裕の上乗せ。
   - **選び直しの機能（`camera_auto_run.py rechoose`）**: 今の S5 のセッションのため。`rough` から R の候補を新しい規則で選び直し、`r_candidates` と `r_index = 0` を書く。条件は、stage が `coarse` で、ID 1・R・R の静止が未記録。`events.log` に 1 行（理由、古い一覧、新しい一覧）。書き換え前の `SHA256SUMS.txt` は `SHA256SUMS_before_rechoose.txt` に残し、`state.json`・`events.log` の行を含め、**セッションの全ファイルの行を作り直す**（`save_state` の動き。変わらないファイルの行は同じ値）。
 
+- **S. auto の最後の確認の失敗と、R3 だけを見る `rlast`（2026-11-25。S5 段 6 の後。依頼）**（決定の記号は、姿勢の R と紛らわしいので R を飛ばした）
+  - **何が起きたか**: S5 の auto は全部の移動を終えた（STOP 0 回、ID 0 は粗い点を含めて 17 点）が、最後の確認（2 か所目の ID 1 を見直す S2b と、R3）で止まった（`the last look at ID 1 / R failed: stop`、exit 3）。ユーザーが R → T → R の前に台紙を外した。道具は、**2 つの測定を両方終えてから**判定し、何も書かず、何が見えなかったかも出さなかった。
+  - **決定（ユーザー）**:
+    1. **新しい副コマンド `rlast`**（`camera_auto_run.py`。腕は動かさず、MoveIt のノードも作らない）。条件は、stage が `aborted` で reason が `ID 1 or R was not seen at the end`、R1・R2 が記録済みで R3 が無い、session が無効でない、腕が R から 0.06 rad 以内。ID 0 だけを 40 フレーム測る。見えなければ何も書かず exit 3。見えたら `id0.csv` に `R3` を書き、R2・R3 と R1 の `r_drift` を出し（`jo.r_drift`・`session_verdict` のまま）、2 mm を超えたら `CAMERA_MOVED` で無効。超えなければ stage を `auto` にする。**ID 1 の高さは「未検査（最後の確認の前に台紙を外した）」**として `state.json`（`id1_height`）と `events.log` に書き、**無効とは数えない**。
+    2. **表示の直し**: (a) 最後の確認が失敗したら、何が見えなかったか（ID 1 / ID 0、合ったフレーム数）、何が書かれたか（何も）、次に何をするかを、端末と `events.log` に出す。(b) auto の開始時と、R → T → R の前に「台紙は最後の確認まで動かさない」を 1 行出す。手順書の段 6 に太字。
+    3. **作らないもの**: `camera_offsets_fit_run.py` の `--id1-height-not-checked`。検査が欠けた結果を `accepted` にする抜け道になる。S5 は反映しない（決定 P）。**段 7 は S2b が無ければ今のまま `FAILED`**（参考の行は FAILED でも出るので、S5 の比較はそれで行う）。台紙を戻して確認を通す案も作らない（比較の意味が無くなる）。
+  - **推測**: 失敗の時刻から、見えなかったのは ID 1（約 12 秒の待ちのあと R3 が約 7 秒）と読めるが、記録が無いので確かではない。今回から、見えたフレーム数が残る。
+
 ## 9. 後で計画する項目（今は対策を書かない）
 
 - **VR のカメラの位置・姿勢で、`vr_follow` に入力が来ないことがある件**（`docs/inventory.md` の残課題 3、`docs/vr_follow_quickstart.md` の 8 章の 13）。ユーザーの判断で、**今の作業の最後に、計画の一つとして挙げる。**

@@ -297,7 +297,11 @@ python3 -u tools/camera_auto_run.py id1 --spot 2 --session $D 2>&1 | tee -i $D/s
 
 ### 段 6. auto（自動撮影。約 15〜25 分）
 
-端末 C。**腕を支え、12 V の近くに片手。この間、台紙には触れない。** R から始まり R で終わる。
+端末 C。**腕を支え、12 V の近くに片手。**
+
+**ID 1 の台紙（2 か所目）は、最後の確認が終わるまで動かさない。R → T → R と動いている間も、`ID 1 height drift:` の行が出るまで、台紙に触れない。最後の確認は、2 か所目の台紙を、最初に見たときと比べる。外すと、確認が通らず、止まる。**（S5 では、R → T → R の前に台紙を外して、止まった。道具は、承認の直後と、点の撮影が終わって R → T → R に入る前に、同じ注意を 1 行出す: `Do not touch the ID 1 sheet until the last look (S2b) is done. …`）
+
+R から始まり R で終わる。
 
 ```bash
 ls $D/s6_auto.log
@@ -322,6 +326,29 @@ python3 -u tools/camera_auto_run.py auto --session $D 2>&1 | tee -i $D/s6_auto.l
   5. 検出できず飛ばした点は、一覧に残り、もう一度撮る。`id0.csv` には記録済みのラベルを書き足さない（同じラベルを 2 回書かない）。R1 は最初のものを使い、R3 と比べる。
   6. 時間は短くなる（記録済みの点の分は動かない）。
 - **動いている最中に止めたいとき**: 道具の Ctrl-C は**止めない**（実行中のゴールは最後まで進む）。**S5**（端末 A で Ctrl-C を 1 回。**腕を支える**）か **S6**（12 V を切る）。止めた後に出発点へ戻す段は入れない。
+
+### 段 6b. 最後の確認が失敗したとき: R3 を ID 0 だけで見る（`rlast`。決定 S）
+
+**腕は動かさない。MoveIt のノードも作らない。** 条件: `state.json` の stage が `aborted` で、reason が `ID 1 or R was not seen at the end`、R1・R2 が記録済みで R3 が無い、session が無効でない、腕が R から 0.06 rad 以内。**それ以外は `refused:` で何も書かない。**
+
+最後の確認が失敗すると、道具は次の行を出す: `last look: ID 1 (S2b): seen / not seen (matched N of 40 frames; 8 are needed)`、`last look: ID 0 at R (R3): …`、`written: nothing (…)`、`next: the arm stays at R. Do not move it; report this and wait.`。**何が見えなかったかは、この行で分かる。** ID 0 の R3 は見えて、ID 1 だけが見えなかったときは、`rlast` の案内の行も出る。
+
+```bash
+D=$HOME/so_arm101_check/c4_s5_20261125     # 端末のいつもの準備のあと
+ls $D/SHA256SUMS_before_rlast.txt $D/s6b_rlast.log   # どちらも「無い」こと
+python3 -u tools/camera_auto_run.py rlast --session $D 2>&1 | tee -i /tmp/s6b_rlast.log; echo "exit=${PIPESTATUS[0]}"
+cp -n /tmp/s6b_rlast.log $D/s6b_rlast.log
+diff $D/SHA256SUMS_before_rlast.txt $D/SHA256SUMS.txt
+```
+
+| 終わったことの確かめ方 | 止める条件 |
+|---|---|
+| `r_drift R2 / R1: … mm (ok)`、`r_drift R3 / R1: … mm (ok)`、**`ID 1 の高さ: 未検査（最後の確認の前に台紙を外した）`**、`done: R3 recorded, 13 points picked. Next: …`、`exit=0` | `R3 is not seen (ID 0 only: …). Nothing was written.`（`exit=3`。何も書かない。報告）、`r_drift R3 / R1: … (OVER)` と `session INVALID: CAMERA_MOVED`（`exit=2`。カメラが動いた。**推定しない。報告**）、`refused: …`（`exit=2`。何も書かない。報告） |
+
+- **書くのは** `id0.csv` に `R3` の 1 行、`state.json`（stage を `auto`、`id1_height` に「not_checked」）、`events.log`、`SHA256SUMS.txt`。**`id1.csv` には書かない**（S2b は無い）。書き換え前の `SHA256SUMS.txt` は `SHA256SUMS_before_rlast.txt` に残る。`SHA256SUMS.txt` は全ファイルの行を作り直す（変わらないファイルの行は同じ値。launch のログは増え続けるので行が変わる）。
+- **ID 1 の高さの比較は「未検査」で、無効とは数えない**（`r_drift` の未検査と同じ扱い）。カメラが動いていないことは、R3 と R1 の `r_drift`（ID 0 だけ）で確かめる。
+- **台紙を戻して確認を通す手順は無い**（戻しても、比較の意味が無くなる）。
+- 次の段 7 は、S2b が無いので `result: FAILED (nothing to paste)`（`exit=2`）のままになる。**参考の行（低い点だけの増分）は FAILED でも出る。S5 は反映しない（決定 P）ので、比較はその行で行う。**
 
 ### 段 7. 推定と表示（反映はしない。約 2 分）
 
