@@ -12,8 +12,11 @@
 | 反映 | しない | **しない。S5 の中では yaml を一切変えない**（反映は、下の基準を満たしたうえで、別の承認） |
 | 止まったとき | 表 | **3 章を、段ごとの「次にすること（やり直す・飛ばす・終える）」の表に直した。新しい止まり方（点が 0、`not seen`、入力が尽きた）を入れた** |
 | auto の点の選び方 | `select_picks` | **同じ（変えない。S4 と比べるため）** |
+| 計画側の検査 | 名目の出発点で、先端 0.15 m・関節 1.0 rad だけ | **`ik_move` の検査の関数を、実測の出発点のずれの箱で回す（決定 Q）。R の候補が変わる。coarse の一覧は 13 脚（`mid_C1`・`mid_via_C2`・`mid_C2` の via が増える。通常の流れは 9 脚）。auto の一覧にも `mid_…` の脚が入ることがある** |
 
 ID 1 は **2 か所・半径 3 cm のまま**（ツールは変えない。決定 P）。
+
+**S4 との比較（決定 Q）**: R が S4 と同じ R2 でも、**auto で選ばれる点は S4 と同じにならない**（ID 1 の場所が決定 O で変わったため。20 点のうち、関節角が同じ点は 9 点）。**決定 P の比較（低い点だけの増分）は、点の組が違っても行う。**
 
 **反映を決める基準（決定 P。計画 8.1 節と同じ）**: S4 と S5 の**低い点だけの fit の増分**（参考の行。タグの高さ 0.19 m 以下）を、関節ごとに比べる。**次の 2 つを両方満たす関節だけ**を、反映の候補にする。
 1. **一致**: S4 の増分と S5 の増分の差の絶対値が、2 つの sd の二乗和の平方根（√(sd₄² + sd₅²)）以内。
@@ -128,7 +131,7 @@ printf 'n\n' | python3 -u tools/camera_auto_run.py coarse --session $D 2>&1 | te
 
 | 終わったことの確かめ方（出力のどこを見るか） | 意味 | 止める条件 |
 |---|---|---|
-| 一覧の表（`No.  label  kind  pan  lift  elbow  wflex  roll  TCP z [mm]`）が出る。**最初の行と最後の行が T、`TCP z` がすべて 58 以上**（T は 58.8） | T にいること（関節角が T から **0.06 rad 以内**。腕は動いた後、0.03〜0.05 rad ずれて止まる。決定 L'）と、全点の床の検査（0.058 m）を通った | `REFUSED: the arm is not at T`（T にいない。**RViz で T へ**）、`no fresh joint angles`（`/joint_states` が読めない。A を見る）、`refused: below the floor limit` |
+| 一覧の表（`No.  label  kind  pan  lift  elbow  wflex  roll  TCP z [mm]`）が出る。**最初の行は `mid_C1`（C1 の手前の via。決定 Q）で、最後の行（`home`）が T。出発点の T は、一覧に行として出ない。`TCP z` がすべて 58 以上**（T は 58.8 で、最後の行） | T にいること（関節角が T から **0.06 rad 以内**。腕は動いた後、0.03〜0.05 rad ずれて止まる。決定 L'）と、全点の床の検査（0.058 m）を通った | `REFUSED: the arm is not at T`（T にいない。**RViz で T へ**）、`no fresh joint angles`（`/joint_states` が読めない。A を見る）、`refused: below the floor limit` |
 | `Approve this whole list?` の質問が出る | 道具の 2 つのノード（カメラと `ik_move_run.RunNode`）が**同じプロセスで起動できた**（質問は後者が出す）。ここまで来たなら、**カメラの `camera_info` と `camera_link` の TF も読めた**（読めなければ質問の前に止まる） | `no camera_info or no camera_link TF: nothing was done`（終了コード 5。B を見る） |
 | `n` の後、`approval: no` の行と `exit=2` | **何も動いていない** | 腕が動いた |
 
@@ -155,6 +158,23 @@ python3 -u tools/camera_auto_run.py coarse --session $D 2>&1 | tee -i $D/s2_coar
 | `R candidate 1/N: [..] deg, margin …` と、その下の `dry-run:` `run:` `then:` の 3 行（N は 1〜4）。`ls $D` に `state.json`・`id0.csv`・`id0.csv.meta.yaml` | |
 
 **R のコマンド行（`dry-run:`・`run:`）をこの端末の出力から控える**（段 3 で使う）。
+
+### 段 2b. R の候補の選び直し（`rechoose`。決定 Q の前に coarse を終えた、今の S5 のセッションだけ）
+
+**腕は動かさない。** 条件: `state.json` の stage が `coarse` で、ID 1・R・R の静止が未記録（今の S5 のセッションはこの状態）。それ以外は `refused:` で何も書かない。**この段は、新しい `--session` で段 2 から始めたときは要らない**（`coarse` が最初から新しい規則で R を選ぶ）。
+
+```bash
+ls $D/s2b_rechoose.log
+python3 -u tools/camera_auto_run.py rechoose --session $D 2>&1 | tee -i $D/s2b_rechoose.log; echo "exit=${PIPESTATUS[0]}"
+```
+
+| 終わったことの確かめ方 | 止める条件 |
+|---|---|
+| `R candidates chosen again (decision Q: …): old [...] (index 0) -> new [...] (index 0)` の 1 行。`R candidate 1/4: [-22.9, -25.7, 19.4, 56.3, 0.0] deg, margin 5.8 deg, incidence 29.8 deg` と、`dry-run:`・`run:`・`then:` の 3 行。`exit=0` | `refused: …`（`exit=2`。何も書いていない。報告）、`R candidates are not chosen again: no candidate passes …`（`exit=3`。報告して指示を待つ） |
+
+- **R の順位はツールのまま。手で選ばない。** 新しい 4 つ（2026-11-25 の S5 の rough で）: ① (−22.9, −25.7, 19.4, 56.3)（余裕度 5.79°）② (−28.6, −31.4, 24.9, 56.5)（5.53°）③ (−22.9, −31.4, 24.9, 56.5)（5.12°）④ (−22.9, −37.1, 36.0, 41.2)（5.10°）。
+- ① の T → R は、箱での先端移動が 149.8 mm（余裕 0.2 mm。名目 138.0 mm）。実測の T（2026-11-25）からは 142.7 mm。**① で拒否されたら、再試行しない。報告する。**
+- **書き換えるのは `state.json` と `events.log`（1 行）だけ**。`SHA256SUMS.txt` は、書き換え前のものが `SHA256SUMS_before_rechoose.txt` に残り、新しい `SHA256SUMS.txt` は全ファイルの行を作り直す。**起動中の launch のログ（`a_arm_launch.log`・`b_camera_launch.log`）は、増え続けるので、行が変わる**（`diff SHA256SUMS_before_rechoose.txt SHA256SUMS.txt` で、変わったのは `state.json`・`events.log`・launch のログ・新しいログだけであることを確かめる）。
 
 ### 段 3. R へ移し、R で ID 0 が見えることを確かめる（約 5 分）
 
