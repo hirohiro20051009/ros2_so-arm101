@@ -214,7 +214,7 @@ python3 -u tools/camera_auto_run.py plan --session $D 2>&1 | tee -i $D/s5_plan.l
 
 | 終わったことの確かめ方 | 止める条件 |
 |---|---|
-| `place ID 1 at x 0.300 y -0.030 (1/2), anywhere within 3 cm …` と `(2/2)` の 2 行、`exit=0` | `no place for ID 1: every one of the N grid points fails (OUT_OF_IMAGE …, NEAR_R …); a radius of … cm would have places`（1 行。`exit=2`）。**半径は縮めずに止まる。カメラを置き直して、新しい `--session` で段 2 から。報告**。`no 2 places can be chosen …`（点はあるが、2 か所が組めない。`exit=2`。同じ） |
+| `place ID 1 at x 0.300 y -0.030 (1/2), anywhere within 3 cm …` と `(2/2)` の 2 行、`exit=0` | `no place for ID 1: every one of the N grid points fails (OUT_OF_IMAGE …, NEAR_R …); a radius of … cm would have places`（1 行。`exit=2`）。**半径は縮めずに止まる。カメラを置き直して、新しい `--session` で段 2 から。報告**。`refused: choose R first …`（`r_index` が無い。`exit=2`。coarse をやり直す）。`no 2 places can be chosen …`（点はあるが、2 か所が組めない。`exit=2`。同じ） |
 
 - 1 か所目は範囲の中心に一番近い点、2 か所目は 1 か所目から一番遠い点。**1 か所目の近くに 2 か所目を置く余地が無いときは、次に近い点を 1 か所目にする**（組が存在するなら見つかる）。
 - **S4 のカメラ位置（解析）**: 2 か所は x 0.30 y −0.03 と x 0.17 y −0.12 になる（**腕が +y 側にあるので、+y 側は影と `NEAR_R` で外れる**）。S4 で実際に使った 2 か所（x 0.164 y 0.117、x 0.315 y 0.018）は、画像と視線の条件では見える側。
@@ -228,7 +228,7 @@ python3 -u tools/camera_auto_run.py id1 --spot 1 --session $D 2>&1 | tee -i $D/s
 
 最初に `place ID 1 at x … y … (1/2), anywhere within 3 cm; the line below follows the sheet, press Enter when it says OK` が出る。**その下の 1 行が、5 Hz で書き換わる**（**端末にだけ出る。`tee` のログには残らない**）: `now x … y …  forward 3.2 cm, left 1.5 cm`（**台紙を動かす向きと量**。前 = +x、後ろ = −x、**左 = +y、右 = −y**。台座から腕の前を向いて）。見えない間は `not seen`（止まらない。待つ）。**3 cm 以内に入ると `OK (press Enter)`**。このとき **Enter**。**OK でない Enter は記録せず**、1 行（`not recorded: the sheet is … cm from the place …`）が出て、案内が続く。**Enter の時に見えていなければ、`ID 1 is not seen at Enter` で止まる**（終了コード 3。何も書かれない）。入力が尽きたとき（パイプなど）は `the input ended before Enter`（終了コード 2）。
 
-Enter の後は、これまでどおり（台紙を測り、警告を調べて、書く）。**ログと記録に残るのは、Enter を押した時の値だけ**（`Enter at x … y …`）。
+Enter の後は、これまでどおり（台紙を測り、警告を調べて、書く）。**ログと記録に残るのは、Enter を押した時の値だけ**（`Enter at x … y …`）。測った値（Enter の後のフレームの平均。記録に入る値）は、`ID 1 recorded value … N cm from the place (…); the live line at Enter said x … y …, M cm from the recorded value. Recorded in any case` の 1 行で、置く点からの距離と、Enter の時の案内の値とのずれを出す（**円の外でも記録は止まらない**。今の警告と同じく、記録するだけ。5 Hz の値と平均の値が違うことがあるので、あとで見分けられる）。
 
 | 終わったことの確かめ方 | 止める条件・次の動き |
 |---|---|
