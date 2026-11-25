@@ -201,25 +201,43 @@ python3 -u tools/camera_auto_run.py rstill --session $D 2>&1 | tee -i $D/s4_rsti
 |---|---|---|---|---|---|---|
 | | | | | | | / |
 
-### 段 5. ID 1 の 1 か所目と 2 か所目（約 10 分。人手の作業は置き直しだけ）
+### 段 5. ID 1 の 1 か所目と 2 か所目（約 10 分。人手の作業は、案内に従って置くだけ）
 
-**手順書の言葉（これだけ）: 「カメラから見て腕に隠れない位置に、2 か所を 15 cm 以上離して置く」。** 位置を測らない。印に合わせない。奥行き（前後）に離すと失敗しにくい（計画 5.0 節。必須ではない）。
+**道具が、置く点を台座から見た x・y で出す。案内の行に従って置く。** 点は、粗いカメラ位置・カメラの内部パラメータ・R の腕から、道具が選ぶ（決定 O）。**点の周り半径 3 cm の円のどこに台紙の中心があっても**、範囲（x 0.14〜0.35、y ±0.15）・`TOO_NEAR_BASE`・`NEAR_R`・`IN_SHADOW`・視線の角度（50° 以下）・画像の余白（台紙の外形 70 mm の 4 隅が、画像の端から 40 px の内側）を通る点だけが選ばれる。**測らない。印に合わせない。** 向き（yaw）はどれでもよい。
 
-**5a. 1 か所目**: 台紙を置く（腕には触れない）。
+**5-0. 置く前に、点だけを見る**（腕は動かさない。段 2 の後ならいつでも。カメラの launch が動いていること）:
+
+```bash
+ls $D/s5_plan.log
+python3 -u tools/camera_auto_run.py plan --session $D 2>&1 | tee -i $D/s5_plan.log; echo "exit=${PIPESTATUS[0]}"
+```
+
+| 終わったことの確かめ方 | 止める条件 |
+|---|---|
+| `place ID 1 at x 0.300 y -0.030 (1/2), anywhere within 3 cm …` と `(2/2)` の 2 行、`exit=0` | `no place for ID 1: every one of the N grid points fails (OUT_OF_IMAGE …, NEAR_R …); a radius of … cm would have places`（1 行。`exit=2`）。**半径は縮めずに止まる。カメラを置き直して、新しい `--session` で段 2 から。報告**。`no 2 places can be chosen …`（点はあるが、2 か所が組めない。`exit=2`。同じ） |
+
+- 1 か所目は範囲の中心に一番近い点、2 か所目は 1 か所目から一番遠い点。**1 か所目の近くに 2 か所目を置く余地が無いときは、次に近い点を 1 か所目にする**（組が存在するなら見つかる）。
+- **S4 のカメラ位置（解析）**: 2 か所は x 0.30 y −0.03 と x 0.17 y −0.12 になる（**腕が +y 側にあるので、+y 側は影と `NEAR_R` で外れる**）。S4 で実際に使った 2 か所（x 0.164 y 0.117、x 0.315 y 0.018）は、画像と視線の条件では見える側。
+
+**5a. 1 か所目**: 台紙を、案内された点の近くに置く（腕には触れない）。
 
 ```bash
 ls $D/s5_spot1.log
 python3 -u tools/camera_auto_run.py id1 --spot 1 --session $D 2>&1 | tee -i $D/s5_spot1.log; echo "exit=${PIPESTATUS[0]}"
 ```
 
+最初に `place ID 1 at x … y … (1/2), anywhere within 3 cm; the line below follows the sheet, press Enter when it says OK` が出る。**その下の 1 行が、5 Hz で書き換わる**（**端末にだけ出る。`tee` のログには残らない**）: `now x … y …  forward 3.2 cm, left 1.5 cm`（**台紙を動かす向きと量**。前 = +x、後ろ = −x、**左 = +y、右 = −y**。台座から腕の前を向いて）。見えない間は `not seen`（止まらない。待つ）。**3 cm 以内に入ると `OK (press Enter)`**。このとき **Enter**。**OK でない Enter は記録せず**、1 行（`not recorded: the sheet is … cm from the place …`）が出て、案内が続く。**Enter の時に見えていなければ、`ID 1 is not seen at Enter` で止まる**（終了コード 3。何も書かれない）。入力が尽きたとき（パイプなど）は `the input ended before Enter`（終了コード 2）。
+
+Enter の後は、これまでどおり（台紙を測り、警告を調べて、書く）。**ログと記録に残るのは、Enter を押した時の値だけ**（`Enter at x … y …`）。
+
 | 終わったことの確かめ方 | 止める条件・次の動き |
 |---|---|
 | `ID 1 spot 1: x … y … z …`（base_link、粗い値）の行。**警告の行が無い**。`recorded S1 and R1. Move the sheet to the second place (do not touch the arm), then run id1 --spot 2.`、`exit=0` | 警告が出た（下の表）: `Nothing was written. Put the sheet again and run the same command.`、終了コード 2。**何も書かれない。警告の向きと量のとおりに置き直し、同じコマンドをもう一度**（ログは `s5_spot1_2.log` のように別名で）。**置き直しの回数と警告を、下の記録欄に書く** |
 | | `ID 1 is not seen (or the incidence is over 50 deg)`・`R: the ID 0 is not seen`（終了コード 3）: 台紙を、カメラから見えやすい向き・場所に置き直す。続けて 3 回出たら報告 |
 
-**道具の警告（5 つ。理由の名前）**: `NEAR_R`（R に近すぎる）、`IN_SHADOW`（腕の影）、`SPOTS_CLOSE`（2 か所が 15 cm 未満）、`DEPTH_DIFF_SMALL`（2 か所の前後の差が 8 cm 未満）、`TOO_NEAR_BASE`（台座に近すぎる）。文は、台座から見た前後左右と量（cm）で出る。
+**道具の警告（5 つ。理由の名前。Enter の後、実際の位置で調べる。点の選び方では、2 か所の組（`SPOTS_CLOSE`・`DEPTH_DIFF_SMALL`）は中心どうしで調べ、残りは円全体で調べた）**: `NEAR_R`（R に近すぎる）、`IN_SHADOW`（腕の影）、`SPOTS_CLOSE`（2 か所が 15 cm 未満）、`DEPTH_DIFF_SMALL`（2 か所の前後の差が 8 cm 未満）、`TOO_NEAR_BASE`（台座に近すぎる）。文は、台座から見た前後左右と量（cm）で出る。
 
-**5b. 2 か所目**: **腕に触れない。** 台紙を 2 か所目へ置き直す。
+**5b. 2 か所目**: **腕に触れない。** 台紙を、2 か所目の案内の点へ置き直す（案内の行は 5a と同じ。`(2/2)`）。
 
 ```bash
 ls $D/s5_spot2.log
