@@ -217,20 +217,27 @@ def resume_targets(targets, recorded, measured, tol=AT_POSE_TOL_RAD):
     points already written (state 'picks'). measured: {label: q [rad]} the measured joint angles
     of those rows of id0.csv. A recorded point is not visited again (and no via leg is made for
     it); if PICK_MAIN_N points are recorded, no point is visited at all (the spares are not
-    needed). SessionFileError if a recorded label is not in the new choice, has no row, or its
-    measured angles are not within tol of the new choice (the choice changed: the label would
-    mean another pose).
+    needed). SessionFileError (every label named, one per line) if a recorded label is not in the
+    new choice, has no row, or its measured angles are not within tol of the new choice (the
+    choice changed: the label would mean another pose).
     """
     by_label = {t[1]: t for t in targets}
+    problems = []
     for label in recorded:
         if label not in by_label:
-            raise SessionFileError(
-                f'{label} was recorded, but the choice of the poses has no {label} now')
-        if not at_pose(measured.get(label), by_label[label][0], tol):
-            raise SessionFileError(
-                f'{label} was recorded at other joint angles than the pose that is chosen now '
-                f'(over {tol} rad, or no row in id0.csv): the choice has changed, so auto is not '
-                'started again in this session')
+            problems.append(f'{label}: not in the choice of the poses now')
+        elif measured.get(label) is None:
+            problems.append(f'{label}: no row in id0.csv')
+        else:
+            diff = np.abs(np.asarray(measured[label], dtype=float)
+                          - np.radians(np.asarray(by_label[label][0], dtype=float)))
+            if not float(np.max(diff)) <= tol:
+                problems.append(f'{label}: largest joint difference {float(np.max(diff)):.3f} rad '
+                                f'(over {tol})')
+    if problems:  # every label is named (not only the first)
+        raise SessionFileError(
+            'the recorded points do not match the choice of now, so auto is not started again '
+            'in this session:\n' + '\n'.join(problems))
     if len(recorded) >= PICK_MAIN_N:
         return []
     return [t for t in targets if t[1] not in set(recorded)]

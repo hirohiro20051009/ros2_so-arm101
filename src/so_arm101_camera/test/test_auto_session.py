@@ -917,14 +917,93 @@ def test_a_resume_is_refused_if_a_recorded_label_has_other_angles_or_no_row_or_i
     labels = [t[1] for t in targets[:3]]
     assert au.resume_targets(targets, labels, ok)  # fine
     off = dict(ok, P2=ok['P2'] + np.array([0.0, 0.0, 0.0, 0.07, 0.0]))  # over 0.06 rad
-    with pytest.raises(au.SessionFileError, match='P2 was recorded at other joint angles'):
+    with pytest.raises(au.SessionFileError, match='P2: largest joint difference 0.070 rad'):
         au.resume_targets(targets, labels, off)
     near = dict(ok, P2=ok['P2'] + np.array([0.0, 0.0, 0.0, 0.05, 0.0]))
     assert au.resume_targets(targets, labels, near)
-    with pytest.raises(au.SessionFileError, match='no row'):
+    with pytest.raises(au.SessionFileError, match='P3: no row in id0.csv'):
         au.resume_targets(targets, labels, {k: v for k, v in ok.items() if k != 'P3'})
-    with pytest.raises(au.SessionFileError, match='has no P99'):
+    with pytest.raises(au.SessionFileError, match='P99: not in the choice'):
         au.resume_targets(targets, labels + ['P99'], ok)
+
+
+def _resume_inputs():
+    targets = [(q, label, kind, optional) for label, kind, q, optional in _S4_LIST
+               if kind in ('pick', 'extra')]
+    measured = {t[1]: np.radians(t[0]) for t in targets[:5]}
+    return targets, [t[1] for t in targets[:5]], measured
+
+
+def test_a_resume_names_every_label_without_a_row_and_every_label_with_other_angles():
+    targets, labels, measured = _resume_inputs()
+    measured = dict(measured, P2=measured['P2'] + np.array([0.0, 0.0, 0.0, 0.071, 0.0]),
+                    P4=measured['P4'] + np.array([0.0, -0.08, 0.0, 0.0, 0.0]))
+    del measured['P3'], measured['P5']
+    with pytest.raises(au.SessionFileError) as info:
+        au.resume_targets(targets, labels, measured)
+    lines = str(info.value).splitlines()[1:]
+    assert lines == ['P2: largest joint difference 0.071 rad (over 0.06)',
+                     'P3: no row in id0.csv',
+                     'P4: largest joint difference 0.080 rad (over 0.06)',
+                     'P5: no row in id0.csv']
+
+
+def test_a_resume_names_a_recorded_label_that_is_not_chosen_now_with_the_others():
+    targets, labels, measured = _resume_inputs()
+    with pytest.raises(au.SessionFileError) as info:
+        au.resume_targets(targets, labels + ['P99'], dict(measured))
+    assert str(info.value).splitlines()[1:] == ['P99: not in the choice of the poses now']
+
+
+def test_a_no_row_message_does_not_say_the_angles_differ():
+    targets, labels, measured = _resume_inputs()
+    del measured['P1']
+    with pytest.raises(au.SessionFileError) as info:
+        au.resume_targets(targets, labels, measured)
+    text = str(info.value)
+    assert 'P1: no row in id0.csv' in text and 'joint difference' not in text
+
+
+# --- the answer of the approval (printf 'n\n' | camera_auto_run.py coarse ...)
+
+def _approve_with_input(chunks):
+    """Run the real approve() with the real LineReader and confirm_answer (chunks: stdin)."""
+    tool = _tool()
+    reader, chunks = sr.LineReader(), list(chunks)
+
+    class Node:
+        def confirm(self, text, timeout):
+            return sr.confirm_answer(reader, lambda: chunks.pop(0) if chunks else '',
+                                     lambda: 0.0, timeout)
+
+    class Ctx:
+        chain = CHAIN
+
+        def event(self, text):
+            pass
+
+    return tool.approve(Ctx(), Node(), au.make_route(CHAIN, T_DEG, coarse_targets()))
+
+
+def test_the_approval_is_no_for_n_for_a_pipe_that_ends_and_for_an_empty_pipe():
+    assert _approve_with_input(['n\n']) is False
+    assert _approve_with_input(['n\n', '']) is False
+    assert _approve_with_input(['']) is False  # EOF before any answer: no EOFError, no
+    assert _approve_with_input(['no']) is False  # no newline, then EOF
+    assert _approve_with_input(['\n']) is True  # only an Enter is a yes
+
+
+def test_coarse_goes_back_before_any_move_when_the_approval_is_no():
+    import ast
+    import inspect
+    tool = _tool()
+    text = inspect.getsource(tool.cmd_coarse)
+    tree = ast.parse(text)
+    ifs = [n for n in ast.walk(tree) if isinstance(n, ast.If)
+           and 'approve' in ast.unparse(n.test) and ast.unparse(n.test).startswith('not ')]
+    assert len(ifs) == 1 and isinstance(ifs[0].body[0], ast.Return)
+    assert text.index('if not approve(') < text.index('move_legs(')
+    assert 'new_state' in text and text.index('if not approve(') < text.index('new_state')
 
 
 # --- auto goes on in the same session after a stop (decision M, item 4)
