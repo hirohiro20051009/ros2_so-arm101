@@ -256,12 +256,13 @@ python3 -u tools/camera_auto_run.py auto --session $D 2>&1 | tee -i $D/s6_auto.l
 | `done: N points picked. Next: tools/camera_offsets_fit_run.py --csv … --id1-csv …`、`exit=0`。**N が 7 以上、粗い点を含めて ID 0 が 11 点以上** | `only N poses can be chosen`・`not enough points`（終了コード 3。点が足りない。推定しない。報告） |
 
 - **`the arm is not at R (over 0.06 rad from the nominal R)` の行が出たら**、腕が名目の R から 0.06 rad を超えてずれている。**報告**（表示だけ。道具は止まらない。未検査かどうかは、R1 との比較 0.0075 rad だけで決まる）。
-- **`STOP at …` の後に、同じ `--session` で auto をやり直す**（決定 M。条件: `session INVALID` が出ていない。ID 1 の 2 か所と R1・R2 が記録済み）:
+- **`STOP at …` の後に、同じ `--session` で auto をやり直す**（決定 M・N。条件: `session INVALID` が出ていない。ID 1 の 2 か所と R1・R2 が記録済み）:
   1. **腕を支える。** 腕は止まった点にいる。**R から離れているので、T へ戻す**: `python3 -u tools/ik_move_run.py --joints-deg 0 -22 30 83 0 --dry-run`（`--dry-run` を見てから、別に外して実行。`--csv $D/s6_back_t.csv`。拒否されたら RViz で T へ。書く前に `ls`）。
   2. **T から R へ**（段 3a と同じ。R のコマンドは `state.json` の選んだ R、または段 2 の出力から）。`REACHED` か、各関節 0.06 rad 以内の `SHORT`。
   3. **台紙に触れない。** 同じコマンドをもう一度（ログは `s6_auto_2.log` のように別名。書く前に `ls`）: `python3 -u tools/camera_auto_run.py auto --session $D 2>&1 | tee -i $D/s6_auto_2.log; echo "exit=${PIPESTATUS[0]}"`。最初に `auto goes on after a stop (…); already recorded: [...]` の行が出る。
-  4. **一覧は最初から全部を回る**（腕は同じ点へ動く）。**前の回で `recorded` になった点は、`already recorded before the stop (kept, not measured again)` と出て、撮り直さず、`id0.csv` にも書き足さない**（同じラベルを 2 回書かない）。検出できず飛ばした点は、もう一度撮る。R1 は最初のものを使い、R3 と比べる。
-  5. **まだ着いていない・撮っていない点だけが増える。** 時間は前の回の分だけ余計にかかる（見込み）。
+  4. **承認の一覧には、記録済みの点（とそのための via）は出ない。腕は記録済みの点へ動かない**（決定 N）。残りの点だけを R から回る。**14 点がすべて記録済みなら、一覧は `via_end`（T）、`home_end`（R）の 2 脚だけ**（腕はすでに R にいるので、`home` の脚は無い）。記録済みの点の関節角が、選び直した点と 0.06 rad を超えて違うと `refused: P… was recorded at other joint angles …`（何も動かない。報告）。
+  5. 検出できず飛ばした点は、一覧に残り、もう一度撮る。`id0.csv` には記録済みのラベルを書き足さない（同じラベルを 2 回書かない）。R1 は最初のものを使い、R3 と比べる。
+  6. 時間は短くなる（記録済みの点の分は動かない）。
 - **動いている最中に止めたいとき**: 道具の Ctrl-C は**止めない**（実行中のゴールは最後まで進む）。**S5**（端末 A で Ctrl-C を 1 回。**腕を支える**）か **S6**（12 V を切る）。止めた後に出発点へ戻す段は入れない。
 
 ### 段 7. 推定と表示（反映はしない。約 2 分）

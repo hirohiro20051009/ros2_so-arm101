@@ -304,6 +304,17 @@
     4. **auto を同じ `--session` でやり直せる**（STOP の後）: 以前は `state.json` の段が `aborted` になり、`load_state(paths, 'spot2')` が拒否した。**`auto_session.auto_start_kind`**: 段が `spot2` なら新規、`aborted` で、`invalid` が空・ID 1 の 2 か所と R1・R2 が記録済み（R3 は無い）・R の候補がある、ならば再開。ほかは拒否（coarse の途中の `aborted` など）。再開では、前の回で `id0.csv` に書いた点（`state.json` の `picks`）は、一覧どおりに腕が着いても**撮り直さず、書き足さない**（`record.write_point` はラベルの重複を拒否する）。検出できず飛ばした点は撮り直す。R1 は最初のもの。**再開の前に、腕を R へ戻す**（T 経由。手順書の段 6）。
   - **やらないこと**: `so_arm101_ik`（`ik_move`）は触らない。`ik_move_run.py` を直接使う段 3a・R への移動の `SHORT`（exit 4）は、道具の終了コードのまま（手順書で「各関節が 0.06 rad 以内なら正常」と読む。次の段 3b が R から 0.06 rad 以内かを確かめる）。
 
+- **N. 承認済みの一覧の確認を「脚の位置」で行う。再開は記録済みの点へ動かない（2026-11-25。S4 の例。依頼 K）**
+  - **S4 の例（家、11-25、`s6_auto_2.log`）**: 再開した auto が P1〜P14 を記録し、予備（P15〜P20）と via_P16・via_P18・via_P19 を skip し、`move to home (home)` は REACHED。次の `via_end` で **`REFUSED via_end: not the next move of the approved list`**（`NOT_IN_LIST`）。一覧は 27 脚で、17・20・22 行目の via_P16・via_P18・via_P19（optional）の関節角が R（home と同じ −22.9 −25.7 19.4 56.3 0）。
+  - **原因（コードで確かめた。推測のとおり）**: `ConfirmGate.begin(q_deg)`（旧）は、次の脚から**関節角が一致する最初の脚**を探し、間の optional の脚を飛ばせた。home の脚を始めたとき、前にある optional の via_P16（R と同じ角）に一致し、`next` が home の手前（17 番目の後）に止まった。次の `via_end`（T）では、間に非 optional の home（25 番目）が残るので拒否した。**実機の腕は動いていない**（拒否は MoveLoop の前）。`make_route` は `via_*`・`home`・`home_end` を、いつも R と同じ角で作る。coarse の一覧にも同じ形（`via_C*` と `home` が T）があるが、coarse は最後の脚が `home` で後ろに脚が無いので、取り違えても止まらなかった（試験で、予備を skip して通ることを確かめた）。
+  - **N（決定）**:
+    1. **`ConfirmGate.begin(index, q_deg)`**: `move_legs` が今始める脚の**一覧の位置**を渡す。受け付けるのは、(a) 位置が一覧の中で、すでに受けた脚より後ろ、(b) 間の脚がすべて optional、(c) その位置の脚の `q_deg` が渡した角と一致、のとき。関節角で探さない。yes の回数（2 回）、戻る・繰り返す・飛ばす拒否は同じ。
+    2. **再開は記録済みの点へ動かない**（`auto_session.resume_targets`）: `state.json` の `picks`（記録済み）と、その点のための via を、経路（`make_route` の入力）から外す。`picked` は記録済みの点で始める（`skip` の判定が最初の実行と同じ）。**記録済みが 14 点（`PICK_MAIN_N`）以上なら、予備も含めて点は一つも回らない。**
+    3. **照合**: 記録済みの各ラベルは、選び直した点にあること、`id0.csv` の行（測った関節角）が選び直した点の角から **0.06 rad 以内**（`AT_POSE_TOL_RAD`。到着の許容と同じ）であること。違えば再開を拒否する（ラベルが別の姿勢を指すため）。選び方は毎回同じ: `select_picks` は乱数を使わず、入力はすべて `state.json`（粗い外部パラメータ・粗い点・ID 1 の位置・選んだ R）と固定のファイル（URDF・tag_mount）。S4 の実際の `state.json` で 14 点すべてが 0.040 rad 以内（最大 P13 の 0.0399）。
+    4. **点が残らないとき `make_route` は `home` の脚を作らない**（腕はすでに R にいる。R へ動く脚は `ik_move` が `ALREADY_AT_GOAL` で止める）。S4 の `state.json` なら、一覧は `via_end`（T）、`home_end`（R）の 2 脚だけ。点が残るときは、これまでどおり最後に `home`（R）がある。
+    5. **S4 の `state.json`**: `stage='aborted'`、`picks=[P1..P14]`、`r_obs=[R1,R2]` が残り、`auto_start_kind` は `'resume'` を返す（実際のファイルを読んで確かめた。書いていない）。
+  - **やらないこと**: `so_arm101_ik` は触らない。`MoveLoop` の検査と許容は変えない。
+
 ## 9. 後で計画する項目（今は対策を書かない）
 
 - **VR のカメラの位置・姿勢で、`vr_follow` に入力が来ないことがある件**（`docs/inventory.md` の残課題 3、`docs/vr_follow_quickstart.md` の 8 章の 13）。ユーザーの判断で、**今の作業の最後に、計画の一つとして挙げる。**
