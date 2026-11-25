@@ -315,7 +315,7 @@ python3 -u tools/camera_offsets_fit_run.py --csv $D/id0.csv --id1-csv $D/id1.csv
 | 終わったことの確かめ方 | 止める条件 |
 |---|---|
 | **本体の結果**: `result: accepted` と `exit=0`。**貼る行は表示されるだけ。ファイルには何も書かれない**（`ls -l` で yaml の更新時刻が変わっていないこと）。標準偏差が δ_lift・δ_elbow で 0.5° 以下、δ_wrist_flex で 1.5° 以下（満たさない δ は「求まらず」と出る）。ID 0 の RMS 3 mm 以下 | `result: FAILED`（exit=2。貼る行は出ない。報告） |
-| **参考の行**（結果の下。参考であって、結果ではない）: `reference (not used for the result): ID 0 points with the tag at most 0.19 m high, N of M`、`low points only, increments [deg] (sd): shoulder_lift … elbow_flex … wrist_flex …; rms … mm, sigma factor …`、`residual rms of the main fit [mm]: low … (n points), high … (m points)` | 低い点が 8 点未満なら `low points only: too few (N)` の 1 行だけ（**エラーではない。終了コードも変わらない**）。参考の fit が失敗したら `low points only: not computed (…)` の 1 行（同じ） |
+| **参考の行**（結果の下。参考であって、結果ではない）: `reference (not used for the result): ID 0 points with the tag at most 0.19 m high, N of M`、`low points only, increments [deg] (sd): shoulder_lift … elbow_flex … wrist_flex …; 3D rms of its own residual … mm (ID 0 points only), sigma factor …`（**この rms は、低い点だけで fit し直した fit 自身の残差。次の行の本体の残差とは別の量**）、`3D rms of the residual of the main fit (… ID 1 not included) [mm]: low … (n points), high … (m points)`（**定義: 全点を一緒に fit した本体の残差の、x y z のベクトルの長さの二乗平均平方根。ID 1 は含まない。低い・高いは 0.19 m で分ける**） | 低い点が 8 点未満なら `low points only: too few (N)` の 1 行だけ（**エラーではない。終了コードも変わらない**）。参考の fit が失敗したら `low points only: not computed (…)` の 1 行（同じ） |
 | `r_drift … 未検査` の行が**無い** | あれば、その比較はしていない（腕が R に着いていなかった）。報告 |
 | | `session INVALID: …`（`no result is shown`。**無効。報告して、新しい `--session` で段 2 から**） |
 
