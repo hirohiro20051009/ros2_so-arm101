@@ -233,8 +233,8 @@ class Context:
             return incidence <= ip.INCIDENCE_MAX_DEG
         return True
 
-    def write(self, csv_key, tag_id, label, found, frames):
-        """Write one point (C2 form). ID 1 has no fk_tag columns."""
+    def row_of(self, tag_id, label, found):
+        """Return the row (column to text) that write() writes. ID 1 has no fk_tag columns."""
         q, tcp = found.q_mean, tm.fk_tcp(self.chain, found.q_mean)
         tag = tm.fk_tag(self.chain, q, self.mount.offset)
         row = rec.build_row(label, self.cam.wall_time(), q, found.q_span, tcp, tag, found.match,
@@ -242,6 +242,11 @@ class Context:
         if tag_id == ID1_TAG:
             for axis in 'xyz':
                 row['fk_tag_' + axis] = ''
+        return row
+
+    def write(self, csv_key, tag_id, label, found, frames):
+        """Write one point (C2 form)."""
+        row = self.row_of(tag_id, label, found)
         extra = dict(self.extra, frames_wanted=frames)
         meta = rec.build_meta(self.identity[tag_id], self.mount,
                               tm.offset_in_base_at_zero(self.chain, self.mount.offset),
@@ -633,6 +638,89 @@ def cmd_id1(ctx, mnode):
 
 # ------------------------------------------------------------------------------ auto
 
+def keep_sums(paths, name):
+    """Keep the SHA256SUMS.txt of before the first change of the last look (once)."""
+    before = paths['dir'] / name
+    if paths['sums'].exists() and not before.exists():
+        shutil.copyfile(paths['sums'], before)
+
+
+def drifts_of(ctx, state, rotation, r3_cam, r3_q):
+    """Return [(label, first label, DriftResult)] of R2 and R3 against R1 (the raw values)."""
+    first = state['r_obs'][0]
+    return [('R2', 'R1', jo.r_drift(ctx.chain, ctx.mount.offset, first['camera'], first['q'],
+                                    state['r_obs'][1]['camera'], state['r_obs'][1]['q'],
+                                    rotation)),
+            ('R3', 'R1', jo.r_drift(ctx.chain, ctx.mount.offset, first['camera'], first['q'],
+                                    r3_cam, r3_q, rotation))]
+
+
+def over_limit(result):
+    """Return True if the R comparison was made and is over the limit (2 mm)."""
+    return result.comparable and not result.ok
+
+
+def auto_last_look(ctx, state, rotation, translation, picked):
+    """The end of auto: the second look at ID 1 spot 2 and the third R (ID 0), then the verdict."""
+    paths = ctx.paths
+    cand = r_of(state)
+    # back at R
+    if not au.at_pose(ctx.joints(), cand['q_deg']):
+        # display only: "not checked" is decided by jo.r_drift (measured R1 against measured R3)
+        ctx.event(f'the arm is not at R (over {au.AT_POSE_TOL_RAD} rad from the nominal R): '
+                  'the R comparison will probably say "not checked"')
+    s2b = ctx.measure(ID1_TAG, au.FRAMES_ID1)
+    r3 = ctx.measure(ctx.mount.tag_id, au.FRAMES_R)
+    id1_seen, r3_seen = ctx.seen(s2b, ID1_TAG), ctx.seen(r3)
+    unusable, drifts, r3_cam, r3_q = None, None, None, None
+    if r3_seen:
+        r3_cam, r3_q = ctx.camera_of(r3), [float(v) for v in r3.q_mean]
+        drifts = drifts_of(ctx, state, rotation, r3_cam, r3_q)
+        usable, why = au.row_usable(ctx.row_of(ctx.mount.tag_id, 'R3', r3))
+        unusable = None if usable else why
+    if not id1_seen or not r3_seen or unusable is not None:
+        state.update(stage='aborted', reason=au.LAST_LOOK_REASON)
+        keep_sums(paths, 'SHA256SUMS_before_rlast.txt')
+        drift_text = (au.drift_lines('R3', 'R1', drifts[1][2]) if r3_seen else 'R3 not seen')
+        round_line = au.last_look_round(state, 'auto', drift_text,
+                                        None if not r3_seen else unusable is None, unusable,
+                                        False)
+        if r3_seen and over_limit(drifts[1][2]):
+            state['last_look_blocked'] = (f'round {len(state["last_looks"])}: r_drift R3 / R1 '
+                                          'is over 2 mm')
+        ctx.event(round_line)
+        ctx.event('the last look at ID 1 / R failed: stop')
+        for line in au.last_look_failed_lines(
+                (id1_seen, matched_of(s2b), au.FRAMES_ID1),
+                (r3_seen, matched_of(r3), au.FRAMES_R), rec.MATCH_MIN, unusable):
+            ctx.event(line)
+        au.save_state(paths, state)
+        return EXIT_NOT_SEEN
+    z2 = au.height_of(rotation, translation, state['spots'][1]['camera'])
+    z2b = au.height_of(rotation, translation, ctx.camera_of(s2b))
+    reasons, lines = au.verdict_lines(drifts, jo.height_drift(z2, z2b))
+    for line in lines:
+        ctx.event(line)
+    ctx.event(au.last_look_round(state, 'auto', au.drift_lines('R3', 'R1', drifts[1][2]), True,
+                                 '', True))
+    ctx.write('id1', ID1_TAG, 'S2b', s2b, au.FRAMES_ID1)
+    ctx.write('id0', ctx.mount.tag_id, 'R3', r3, au.FRAMES_R)
+    state['r_obs'].append({'label': 'R3', 'q': r3_q, 'camera': r3_cam})
+    state['stage'] = 'auto'
+    if reasons:
+        state['invalid'] = reasons
+    au.save_state(paths, state)
+    if reasons:
+        return EXIT_STOP
+    if len(picked) < au.PICK_MIN_N or len(picked) + len(state['coarse']) < au.TOTAL_MIN_N:
+        ctx.event(f'not enough points ({len(picked)} picked, {len(state["coarse"])} coarse): '
+                  'the fit is not made')
+        return EXIT_NOT_SEEN
+    print(f'done: {len(picked)} points picked. Next: tools/camera_offsets_fit_run.py --csv '
+          f'{paths["id0"]} --id1-csv {paths["id1"]}')
+    return EXIT_OK
+
+
 def cmd_auto(ctx, mnode):
     paths = ctx.paths
     try:
@@ -720,50 +808,7 @@ def cmd_auto(ctx, mnode):
         state['reason'] = f'{stopped.reason} {stopped.detail}'
         au.save_state(paths, state)
         return stopped.exit_code
-    # back at R: the second look at ID 1 spot 2 and the third R
-    if not au.at_pose(ctx.joints(), cand['q_deg']):
-        # display only: "not checked" is decided by jo.r_drift (measured R1 against measured R3)
-        ctx.event(f'the arm is not at R (over {au.AT_POSE_TOL_RAD} rad from the nominal R): '
-                  'the R comparison will probably say "not checked"')
-    s2b = ctx.measure(ID1_TAG, au.FRAMES_ID1)
-    r3 = ctx.measure(ctx.mount.tag_id, au.FRAMES_R)
-    if not ctx.seen(s2b, ID1_TAG) or not ctx.seen(r3):
-        state.update(stage='aborted', reason=au.LAST_LOOK_REASON)
-        au.save_state(paths, state)
-        ctx.event('the last look at ID 1 / R failed: stop')
-        for line in au.last_look_failed_lines(
-                (ctx.seen(s2b, ID1_TAG), matched_of(s2b), au.FRAMES_ID1),
-                (ctx.seen(r3), matched_of(r3), au.FRAMES_R), rec.MATCH_MIN):
-            ctx.event(line)
-        return EXIT_NOT_SEEN
-    first = state['r_obs'][0]
-    r3_cam, r3_q = ctx.camera_of(r3), [float(v) for v in r3.q_mean]
-    drifts = [('R2', 'R1', jo.r_drift(ctx.chain, ctx.mount.offset, first['camera'], first['q'],
-                                      state['r_obs'][1]['camera'], state['r_obs'][1]['q'],
-                                      rotation)),
-              ('R3', 'R1', jo.r_drift(ctx.chain, ctx.mount.offset, first['camera'], first['q'],
-                                      r3_cam, r3_q, rotation))]
-    z2 = au.height_of(rotation, translation, state['spots'][1]['camera'])
-    z2b = au.height_of(rotation, translation, ctx.camera_of(s2b))
-    reasons, lines = au.verdict_lines(drifts, jo.height_drift(z2, z2b))
-    for line in lines:
-        ctx.event(line)
-    ctx.write('id1', ID1_TAG, 'S2b', s2b, au.FRAMES_ID1)
-    ctx.write('id0', ctx.mount.tag_id, 'R3', r3, au.FRAMES_R)
-    state['r_obs'].append({'label': 'R3', 'q': r3_q, 'camera': r3_cam})
-    state['stage'] = 'auto'
-    if reasons:
-        state['invalid'] = reasons
-    au.save_state(paths, state)
-    if reasons:
-        return EXIT_STOP
-    if len(picked) < au.PICK_MIN_N or len(picked) + len(state['coarse']) < au.TOTAL_MIN_N:
-        ctx.event(f'not enough points ({len(picked)} picked, {len(state["coarse"])} coarse): '
-                  'the fit is not made')
-        return EXIT_NOT_SEEN
-    print(f'done: {len(picked)} points picked. Next: tools/camera_offsets_fit_run.py --csv '
-          f'{paths["id0"]} --id1-csv {paths["id1"]}')
-    return EXIT_OK
+    return auto_last_look(ctx, state, rotation, translation, picked)
 
 
 # ------------------------------------------------------------------------------ rstill
@@ -791,25 +836,40 @@ def cmd_rlast(ctx, mnode):
     if ctx.extra is None:
         print('no camera_info or no camera_link TF: nothing was done')
         return EXIT_NO_INPUT
+    print('Measuring R3 (about 10 seconds): do not touch the arm or the desk.', flush=True)
     r3 = ctx.measure(ctx.mount.tag_id, au.FRAMES_R)
+    state['rlast_runs'] = state.get('rlast_runs', 0) + 1
+    left = au.RLAST_MAX_RUNS - state['rlast_runs']
+    keep_sums(paths, 'SHA256SUMS_before_rlast.txt')
     if not ctx.seen(r3):
-        print(f'R3 is not seen (ID 0 only: matched {matched_of(r3)} of {au.FRAMES_R} frames; '
-              f'{rec.MATCH_MIN} are needed). Nothing was written.')
+        ctx.event(au.last_look_round(state, 'rlast', 'R3 not seen', None, '', False))
+        ctx.event(f'R3 is not seen (ID 0 only: matched {matched_of(r3)} of {au.FRAMES_R} frames; '
+                  f'{rec.MATCH_MIN} are needed). Nothing was written. rlast may be run '
+                  f'{left} more times.')
+        au.save_state(paths, state)
         return EXIT_NOT_SEEN
-    first = state['r_obs'][0]
     r3_cam, r3_q = ctx.camera_of(r3), [float(v) for v in r3.q_mean]
-    drifts = [('R2', 'R1', jo.r_drift(ctx.chain, ctx.mount.offset, first['camera'], first['q'],
-                                      state['r_obs'][1]['camera'], state['r_obs'][1]['q'],
-                                      rotation)),
-              ('R3', 'R1', jo.r_drift(ctx.chain, ctx.mount.offset, first['camera'], first['q'],
-                                      r3_cam, r3_q, rotation))]
+    drifts = drifts_of(ctx, state, rotation, r3_cam, r3_q)
+    usable, why = au.row_usable(ctx.row_of(ctx.mount.tag_id, 'R3', r3))
+    drift_text = au.drift_lines('R3', 'R1', drifts[1][2])
+    if not usable:
+        ctx.event(au.last_look_round(state, 'rlast', drift_text, False, why, False))
+        ctx.event(f'R3 is not usable by the fit ({why}): nothing was written')
+        if over_limit(drifts[1][2]):
+            state['last_look_blocked'] = (f'round {len(state["last_looks"])}: r_drift R3 / R1 '
+                                          'is over 2 mm')
+            ctx.event('r_drift R3 / R1 is over 2 mm: no more looks at R3. Report and wait '
+                      '(the session is not marked invalid; that is for a person to decide)')
+            au.save_state(paths, state)
+            return EXIT_STOP
+        ctx.event(f'rlast may be run {left} more times.' if left > 0 else
+                  f'rlast was run {au.RLAST_MAX_RUNS} times: report and wait')
+        au.save_state(paths, state)
+        return EXIT_NOT_SEEN
     reasons, lines = au.verdict_lines(drifts, None)  # the height of ID 1: not checked
-    # the sums of the files as they are now are kept; save_state writes the new ones
-    before = paths['dir'] / 'SHA256SUMS_before_rlast.txt'
-    if paths['sums'].exists() and not before.exists():
-        shutil.copyfile(paths['sums'], before)
     for line in lines:
         ctx.event(line)
+    ctx.event(au.last_look_round(state, 'rlast', drift_text, True, '', True))
     ctx.write('id0', ctx.mount.tag_id, 'R3', r3, au.FRAMES_R)
     state['r_obs'].append({'label': 'R3', 'q': r3_q, 'camera': r3_cam})
     state['stage'] = 'auto'

@@ -171,7 +171,8 @@ def test_rlast_does_not_move_the_arm_and_never_calls_the_gate():
               'ik_move_run', 'legs', 'make_route'}
     assert not (names & moving), names & moving
     assert not (names & FORBIDDEN_TOOL), names & FORBIDDEN_TOOL
-    assert {'measure', 'write', 'save_state', 'r_drift', 'verdict_lines', 'require_at'} <= names
+    assert {'measure', 'write', 'save_state', 'drifts_of', 'verdict_lines', 'require_at',
+            'row_usable'} <= names
 
 
 def test_the_sheet_line_is_said_at_the_start_and_before_the_way_back_through_t():

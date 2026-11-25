@@ -51,7 +51,8 @@ COLLECT_TIMEOUT = 10.0  # s, give up collecting frames (推測)
 POLL_SECONDS = 0.1  # s, one step of the collecting loop (推測)
 OUTLIER_MAD_FACTOR = 3.0  # times the MAD of an axis (推測)
 OUTLIER_FLOOR_M = 0.005  # m, the lower limit of the outlier threshold (推測: C1-2d, 6 mm range)
-STABLE_TOL_M = 0.0003  # m, first half against second half; recorded only (推測: collect_cal.py)
+STABLE_TOL_M = 0.0003  # m, first half against second half (推測: collect_cal.py). Written to the
+# CSV as `stable`; step 7 (extrinsics.select_rows) does NOT use a row with stable 0
 
 EXIT_OK = 0
 EXIT_REFUSED = 2  # the file or session checks refused to start (nothing was written)

@@ -38,6 +38,7 @@ from pathlib import Path
 
 import numpy as np
 
+from . import extrinsics as ex
 from . import joint_offsets as jo
 from . import pose_selection as ps
 from . import tag_mount as tm
@@ -78,6 +79,7 @@ LAST_LOOK_REASON = 'ID 1 or R was not seen at the end'  # state.json reason of a
 SHEET_LINE = ('Do not touch the ID 1 sheet until the last look (S2b) is done. It is compared with '
               'the first look at spot 2.')
 HEIGHT_NOT_CHECKED = 'ID 1 の高さ: 未検査（最後の確認の前に台紙を外した）'
+RLAST_MAX_RUNS = 3  # how many times rlast may measure R3 (the rounds are all in state.json)
 SCHEMA = 1
 
 
@@ -334,7 +336,8 @@ def last_look_state_check(state):
 
     The last look is the second look at ID 1 spot 2 and the third R. The stage must be 'aborted'
     with the reason LAST_LOOK_REASON, both places of ID 1 and R1, R2 recorded, no R3, and the
-    session not invalid.
+    session not invalid. rlast is refused after RLAST_MAX_RUNS runs, and after a round in which
+    r_drift R3 / R1 was over the limit (report and wait).
     """
     labels = [o.get('label') for o in state.get('r_obs', [])]
     if state.get('stage') != 'aborted' or state.get('reason') != LAST_LOOK_REASON:
@@ -345,28 +348,68 @@ def last_look_state_check(state):
             or 'R3' in labels or not state.get('r_candidates') or 'rough' not in state):
         raise SessionFileError('R3 cannot be looked at alone: the session is invalid, ID 1 or R1, '
                                'R2 are not recorded, R3 is recorded already, or R is not chosen')
+    if state.get('last_look_blocked'):
+        raise SessionFileError(f'no more looks at R3: {state["last_look_blocked"]}. Report and '
+                               'wait')
+    if state.get('rlast_runs', 0) >= RLAST_MAX_RUNS:
+        raise SessionFileError(f'rlast was run {RLAST_MAX_RUNS} times already (the rounds are in '
+                               'events.log and state.json). Report and wait')
 
 
-def last_look_failed_lines(id1, id0, needed):
+def row_usable(row):
+    """
+    Return (True, '') or (False, why) for the question: would step 7 use this row of id0.csv.
+
+    It is extrinsics.select_rows, the function of the fit tool, applied to the row that is about
+    to be written (the same text as the CSV): stable, still, tag_seen, cam_n, the incidence and
+    the standard deviations.
+    """
+    points, rejected = ex.select_rows([row])
+    return (True, '') if points else (False, rejected[0][1])
+
+
+def last_look_round(state, kind, drift_text, usable, why, written):
+    """
+    Add one round of the last look to state['last_looks'] and return its line for events.log.
+
+    kind: 'auto' or 'rlast'. drift_text: the r_drift R3 / R1 line (the raw value) or a text that
+    says R3 was not seen. usable: True / False, or None if R3 was not seen.
+    """
+    rounds = state.setdefault('last_looks', [])
+    number = len(rounds) + 1
+    rounds.append({'round': number, 'kind': kind, 'drift': drift_text, 'usable': usable,
+                   'why': why, 'written': bool(written)})
+    answer = 'not measured' if usable is None else ('yes' if usable else f'no ({why})')
+    return (f'last look round {number} ({kind}): {drift_text}; R3 usable by the fit: {answer}; '
+            f'written: {"yes" if written else "no"}')
+
+
+def last_look_failed_lines(id1, id0, needed, unusable=None):
     """
     Return the lines for a failed last look: what was not seen, what was written, what is next.
 
     id1, id0: (seen, matched frames, wanted frames) of the second look at ID 1 and of R3.
-    needed: the matched frames that make a tag seen (record.MATCH_MIN).
+    needed: the matched frames that make a tag seen (record.MATCH_MIN). unusable: why the fit
+    would not use R3 although it was seen (extrinsics.select_rows), or None.
     """
-    def one(name, found):
+    def one(name, found, why=None):
         seen, matched, wanted = found
-        return (f'last look: {name}: {"seen" if seen else "not seen"} (matched {matched} of '
-                f'{wanted} frames; {needed} are needed)')
+        state_text = 'not seen' if not seen else ('seen' if why is None else 'seen, but NOT '
+                                                  f'usable by the fit ({why})')
+        return (f'last look: {name}: {state_text} (matched {matched} of {wanted} frames; '
+                f'{needed} are needed)')
 
-    lines = [one('ID 1 (S2b)', id1), one('ID 0 at R (R3)', id0),
+    lines = [one('ID 1 (S2b)', id1), one('ID 0 at R (R3)', id0, unusable),
              'written: nothing (id0.csv and id1.csv are as they were; state.json: stage aborted, '
              f'reason "{LAST_LOOK_REASON}")',
              'next: the arm stays at R. Do not move it; report this and wait.']
-    if id0[0] and not id1[0]:
+    if id0[0] and not id1[0] and unusable is None:
         lines.append('(only ID 1 was not seen. If the sheet was taken away on purpose, '
                      '`camera_auto_run.py rlast` looks at R3 with ID 0 only; it moves nothing and '
                      'the height of ID 1 stays "not checked".)')
+    if unusable is not None:
+        lines.append('(R3 can be looked at again with `camera_auto_run.py rlast`; it measures R3 '
+                     f'with ID 0 only, at most {RLAST_MAX_RUNS} times.)')
     return lines
 
 
