@@ -96,6 +96,9 @@ def test_the_tool_never_writes_a_yaml_or_changes_an_offset():
         assert word not in text
     for node in ast.walk(_tree(TOOL)):
         if isinstance(node, ast.Call) and getattr(node.func, 'id', '') == 'open':
+            if getattr(node.args[0], 'value', None) == '/dev/tty':
+                assert node.args[1].value == 'w'  # the live line of the guidance (not a file)
+                continue
             assert node.args[1].value == 'a'  # moves.csv only
 
 
@@ -120,7 +123,17 @@ def test_rstill_does_not_move_the_arm():
     assert {'measure', 'write', 'require_at'} <= names
     main = _function(_tree(TOOL), 'main')
     text = ast.get_source_segment(TOOL.read_text(encoding='utf-8'), main)
-    assert "None if args.command == 'rstill' else ik_move_run.RunNode" in text
+    assert "None if args.command in ('rstill', 'plan')" in text.replace('\n                 ', ' ')
+
+
+def test_plan_does_not_move_the_arm_and_writes_nothing():
+    func = _function(_tree(TOOL), 'cmd_plan')
+    names = _names(func)
+    moving = {'MoveLoop', 'move_legs', 'approve', 'MoveItSender', 'ConfirmGate', 'RunNode',
+              'mnode', 'gate', 'sender', 'begin', 'run', 'send', 'confirm', 'ik_move',
+              'ik_move_run', 'legs', 'make_route', 'measure', 'write', 'save_state'}
+    assert not (names & moving), names & moving
+    assert not (names & FORBIDDEN_TOOL), names & FORBIDDEN_TOOL
 
 
 def test_the_checks_of_ik_move_are_still_in_its_loop():

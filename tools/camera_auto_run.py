@@ -3,7 +3,8 @@
 
   python3 tools/camera_auto_run.py coarse --session DIR           # 粗い点（T から回り、T へ戻る）
   python3 tools/camera_auto_run.py rstill --session DIR           # R にいる。腕は動かさない。静止のばらつき
-  python3 tools/camera_auto_run.py id1 --spot 1 --session DIR     # R にいる。ID 1 の 1 か所目
+  python3 tools/camera_auto_run.py plan --session DIR             # ID 1 を置く点だけを出す（腕は動かさない）
+  python3 tools/camera_auto_run.py id1 --spot 1 --session DIR     # R にいる。ID 1 の 1 か所目（案内の行）
   python3 tools/camera_auto_run.py id1 --spot 2 --session DIR     # 2 か所目
   python3 tools/camera_auto_run.py auto --session DIR             # 自動撮影（R から R へ）
 
@@ -23,6 +24,7 @@ import argparse
 import csv
 import datetime
 import os
+import select
 import sys
 import time
 
@@ -36,6 +38,7 @@ from rclpy.time import Time
 from sensor_msgs.msg import CameraInfo, JointState
 from so_arm101_camera import auto_session as au
 from so_arm101_camera import extrinsics as ex
+from so_arm101_camera import id1_placement as ip
 from so_arm101_camera import joint_offsets as jo
 from so_arm101_camera import pose_selection as ps
 from so_arm101_camera import record as rec
@@ -426,6 +429,71 @@ def cmd_coarse(ctx, mnode):
 
 # ------------------------------------------------------------------------------ id1
 
+def place_plan(ctx, state, n=2):
+    """Return (plan, camera): the places of ID 1 from the rough camera pose, R and camera_info."""
+    rotation, translation = rough_of(state)
+    cand = r_of(state)
+    camera = ip.camera_from(rotation, translation, ctx.extra['camera_info'])
+    polyline = ps.arm_polyline(ctx.chain, np.radians(cand['q_deg']), cand['tag'])
+
+    def shadow(points):
+        return ps.in_shadow(points, translation, polyline)
+
+    return ip.plan_spots(camera, cand['tip'], cand['tag'], shadow, n), camera
+
+
+def open_tty():
+    """Return the terminal for the live line (never the log), or None if there is none."""
+    try:
+        return open('/dev/tty', 'w', encoding='utf-8')
+    except OSError:
+        return None
+
+
+class EnterReader:
+    """Enter from stdin without waiting: True (a line came), False, or None (the input ended)."""
+
+    def __init__(self):
+        self.buffer = ''
+
+    def __call__(self):
+        if not select.select([sys.stdin], [], [], 0)[0]:
+            return False
+        chunk = os.read(sys.stdin.fileno(), 4096).decode(errors='replace')
+        if chunk == '':
+            return None
+        self.buffer += chunk
+        if '\n' in self.buffer:
+            self.buffer = ''
+            return True
+        return False
+
+
+def cmd_plan(ctx, mnode):
+    """Show the places of ID 1 without moving the arm (before the sheet is put down)."""
+    try:
+        state = au.load_state(ctx.paths)
+    except au.SessionFileError as exc:
+        print(f'refused: {exc}')
+        return EXIT_STOP
+    if 'rough' not in state or not state.get('r_candidates'):
+        print('refused: run coarse first (no rough camera pose in this session)')
+        return EXIT_STOP
+    ctx.extra = ctx.cam.fetch_camera_extra(EXTRA_TIMEOUT)
+    if ctx.extra is None:
+        print('no camera_info or no camera_link TF: nothing was done')
+        return EXIT_NO_INPUT
+    placed, _ = place_plan(ctx, state, ctx.args.spots)
+    if not placed.points:
+        ctx.event(placed.reason or 'no place for ID 1')
+        return EXIT_STOP
+    for k, (x, y) in enumerate(placed.points, 1):
+        ctx.event(f'place ID 1 at x {x:.3f} y {y:.3f} ({k}/{len(placed.points)}), anywhere within '
+                  f'{ip.CIRCLE_RADIUS_M * 100:.0f} cm (the nominal R {state["r_index"] + 1} of '
+                  f'{len(state["r_candidates"])}; the arm is not moved)')
+    return EXIT_OK
+
+
 def cmd_id1(ctx, mnode):
     paths = ctx.paths
     spot = ctx.args.spot
@@ -461,6 +529,41 @@ def cmd_id1(ctx, mnode):
     if ctx.extra is None:
         print('no camera_info or no camera_link TF: nothing was done')
         return EXIT_NO_INPUT
+    placed, _ = place_plan(ctx, state)
+    if not placed.points:
+        ctx.event(placed.reason or 'no place for ID 1')
+        print('Nothing was moved or written. The arm stays at R.')
+        return EXIT_STOP
+    target = placed.points[spot - 1]
+    ctx.event(f'place ID 1 at x {target[0]:.3f} y {target[1]:.3f} ({spot}/{len(placed.points)}), '
+              f'anywhere within {ip.CIRCLE_RADIUS_M * 100:.0f} cm; the line below follows the '
+              'sheet, press Enter when it says OK')
+    tty = open_tty()
+    live = ip.LiveLine(tty)
+
+    def sample():
+        ctx.cam.select_tag(ID1_TAG, ctx.frames[ID1_TAG])
+        window = rec.average_matches(rec.match_frames(*ctx.cam.poll(1.0 / ip.POLL_HZ)))
+        if window is None or rec.incidence_deg(window.position,
+                                               window.normal) > ID1_INCIDENCE_MAX_DEG:
+            return None
+        p = rotation @ np.asarray(window.position, dtype=float) + translation
+        return float(p[0]), float(p[1])
+
+    try:
+        status, now = ip.guide(target, sample, EnterReader(), live, ctx.event)
+    finally:
+        live.end()
+        if tty is not None:
+            tty.close()
+    if status == 'eof':
+        ctx.event('the input ended before Enter: nothing was written')
+        return EXIT_STOP
+    if status == 'not_seen':
+        ctx.event('ID 1 is not seen at Enter: nothing was written')
+        return EXIT_NOT_SEEN
+    ctx.event(f'Enter at x {now[0]:.3f} y {now[1]:.3f} ({ip.direction_text(target, now)} from '
+              'the place)')
     id1 = ctx.measure(ID1_TAG, au.FRAMES_ID1)
     if not ctx.seen(id1, ID1_TAG):
         ctx.event('ID 1 is not seen (or the incidence is over 50 deg): nothing was written')
@@ -719,16 +822,22 @@ def parse_args(argv):
     p2.add_argument('--count', type=int, default=au.RSTILL_COUNT, help='撮る回数（既定 10）')
     p2.add_argument('--interval', type=float, default=au.RSTILL_INTERVAL_S,
                     help='回と回の間の秒数（既定 5.0）')
+    pp = sub.add_parser('plan', parents=[common],
+                        help='ID 1 を置く点だけを出す（腕は動かさない。coarse の後）')
+    pp.add_argument('--spots', type=int, default=2, help='か所の数（既定 2）')
     sub.add_parser('auto', parents=[common], help='自動撮影（R から R へ）')
     args = ap.parse_args(argv)
     if args.command == 'id1' and args.r_check_only and args.spot != 1:
         ap.error('--r-check-only is only for --spot 1')
+    if args.command == 'plan' and args.spots < 1:
+        ap.error('--spots must be 1 or more')
     if args.command == 'rstill' and (args.count < au.RSTILL_MIN_SEEN or args.interval < 0.0):
         ap.error(f'--count must be {au.RSTILL_MIN_SEEN} or more and --interval 0 or more')
     return args
 
 
-COMMANDS = {'coarse': cmd_coarse, 'id1': cmd_id1, 'rstill': cmd_rstill, 'auto': cmd_auto}
+COMMANDS = {'coarse': cmd_coarse, 'id1': cmd_id1, 'rstill': cmd_rstill, 'plan': cmd_plan,
+            'auto': cmd_auto}
 
 
 def main(argv):
@@ -741,8 +850,9 @@ def main(argv):
         ctx = Context(args, cam)
         ctx.paths['dir'].mkdir(parents=True, exist_ok=True)
         csv_file, writer = open_moves_csv(ctx.paths)
-        # rstill never moves the arm: it does not even make the node that talks to MoveIt
-        mnode = None if args.command == 'rstill' else ik_move_run.RunNode(writer, csv_file)
+        # rstill and plan never move the arm: they do not even make the node that talks to MoveIt
+        mnode = (None if args.command in ('rstill', 'plan')
+                 else ik_move_run.RunNode(writer, csv_file))
         try:
             code = COMMANDS[args.command](ctx, mnode)
         finally:
