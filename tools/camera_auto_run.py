@@ -62,7 +62,6 @@ JOINTS_WAIT_SECONDS = 1.0  # read_joints waits at most this long for a fresh /jo
 TF_DEPTH = 100
 APPROVE_TIMEOUT = 120.0  # s, the approval of a whole list
 ID1_TAG = 1
-ID1_INCIDENCE_MAX_DEG = 50.0
 
 EXIT_OK = 0
 EXIT_STOP = 2
@@ -228,7 +227,7 @@ class Context:
             return False
         if tag_id == ID1_TAG:
             incidence = rec.incidence_deg(found.window.position, found.window.normal)
-            return incidence <= ID1_INCIDENCE_MAX_DEG
+            return incidence <= ip.INCIDENCE_MAX_DEG
         return True
 
     def write(self, csv_key, tag_id, label, found, frames):
@@ -476,8 +475,9 @@ def cmd_plan(ctx, mnode):
     except au.SessionFileError as exc:
         print(f'refused: {exc}')
         return EXIT_STOP
-    if 'rough' not in state or not state.get('r_candidates'):
-        print('refused: run coarse first (no rough camera pose in this session)')
+    if 'rough' not in state or not state.get('r_candidates') or 'r_index' not in state:
+        print('refused: choose R first (run coarse: this session has no rough camera pose or no '
+              'candidate of R)')
         return EXIT_STOP
     ctx.extra = ctx.cam.fetch_camera_extra(EXTRA_TIMEOUT)
     if ctx.extra is None:
@@ -545,7 +545,7 @@ def cmd_id1(ctx, mnode):
         ctx.cam.select_tag(ID1_TAG, ctx.frames[ID1_TAG])
         window = rec.average_matches(rec.match_frames(*ctx.cam.poll(1.0 / ip.POLL_HZ)))
         if window is None or rec.incidence_deg(window.position,
-                                               window.normal) > ID1_INCIDENCE_MAX_DEG:
+                                               window.normal) > ip.INCIDENCE_MAX_DEG:
             return None
         p = rotation @ np.asarray(window.position, dtype=float) + translation
         return float(p[0]), float(p[1])
@@ -580,6 +580,11 @@ def cmd_id1(ctx, mnode):
 
     advices, summary = au.placement_advice(k, spots, cand['tip'], cand['tag'], shadow)
     ctx.event(f'ID 1 spot {spot}: x {p[0]:.3f} y {p[1]:.3f} z {p[2]:.4f} (base_link, rough)')
+    away = ip.distance_m(target, p) * 100
+    ctx.event(f'ID 1 recorded value (the mean of the frames after Enter): {away:.1f} cm from the '
+              f'place ({ip.direction_text(target, p)}); the live line at Enter said '
+              f'x {now[0]:.3f} y {now[1]:.3f}, {ip.distance_m(now, p) * 100:.1f} cm from the '
+              'recorded value. Recorded in any case')
     if advices:
         for a in advices:
             ctx.event(a.text)

@@ -25,12 +25,13 @@ The places are chosen from the rough camera pose (the coarse points), the camera
 arm at R. A place is a circle (radius CIRCLE_RADIUS_M): the sheet may be put anywhere in it, so the
 conditions are checked at the centre and at CIRCLE_POINTS points of the circle, not only at the
 centre. The conditions of one place: the range, TOO_NEAR_BASE, NEAR_R, IN_SHADOW (the same
-functions as the warnings of auto_session), the incidence (ID1_INCIDENCE_MAX_DEG) and the margin
+functions as the warnings of auto_session), the incidence (INCIDENCE_MAX_DEG) and the margin
 of the image: the outline of the sheet (SHEET_SIDE_M, a square, with several yaw angles; the
 worst one counts) must be MARGIN_PX inside the image. The pairs (SPOTS_CLOSE, DEPTH_DIFF_SMALL)
-are checked at the centres. Approximations: the lens distortion is ignored (the D435 colour
-camera has none in camera_info), the arm is the polyline of its joint frames (IN_SHADOW of
-pose_selection), the sheet lies flat on the desk at the height of its face (Z_FACE_M).
+are checked at the centres. Approximations: the lens distortion is ignored (the D415 colour
+camera has none in camera_info), the arm is the polyline of its joint frames, and IN_SHADOW looks
+at the line of sight to the centre of the sheet only, not to the four corners
+(pose_selection.in_shadow); the sheet lies flat on the desk at the height of its face (Z_FACE_M).
 """
 
 import dataclasses
@@ -47,7 +48,7 @@ CIRCLE_POINTS = 16  # points on the circle (and the centre) at which the conditi
 MARGIN_PX = 40  # the outline of the sheet must be this far inside the image
 SHEET_SIDE_M = 0.070  # the outline of the sheet (the tag is 0.060 m; the white margin counts)
 YAWS_DEG = (0.0, 45.0)  # a hand puts the sheet at any yaw: the worse of these counts
-INCIDENCE_MAX_DEG = 50.0  # the same as ID1_INCIDENCE_MAX_DEG of tools/camera_auto_run.py
+INCIDENCE_MAX_DEG = 50.0  # the only definition: the tools read it from here (ID 1 incidence)
 GRID_STEP_M = 0.01
 MIN_DEPTH_M = 0.1  # nearer than this to the camera plane: behind the camera / not usable
 POLL_HZ = 5.0  # the update rate of the live line

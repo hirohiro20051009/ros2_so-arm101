@@ -25,6 +25,7 @@ import sys
 
 import numpy as np
 from so_arm101_camera import extrinsics as ex
+from so_arm101_camera import id1_placement as ip
 from so_arm101_camera import joint_offsets as jo
 from so_arm101_camera import record as rec
 from so_arm101_camera import tag_mount as tm
@@ -32,7 +33,6 @@ from so_arm101_camera import tag_mount as tm
 EXIT_OK = 0
 EXIT_ERROR = 1
 EXIT_FAIL = 2
-ID1_INCIDENCE_MAX_DEG = 50.0
 R_LABEL = re.compile(r'^R\d+')
 
 
@@ -122,8 +122,8 @@ def read_id1(rows):
             reasons.append('tag_seen is not 1')
         if not _number(row['cam_n']) >= ex.CAM_N_MIN:
             reasons.append(f'cam_n {row["cam_n"]} is under {ex.CAM_N_MIN}')
-        if not _number(row['incidence_deg']) <= ID1_INCIDENCE_MAX_DEG:
-            reasons.append(f'incidence {row["incidence_deg"]} deg is over {ID1_INCIDENCE_MAX_DEG}')
+        if not _number(row['incidence_deg']) <= ip.INCIDENCE_MAX_DEG:
+            reasons.append(f'incidence {row["incidence_deg"]} deg is over {ip.INCIDENCE_MAX_DEG}')
         for axis in 'xyz':
             if not _number(row['cam_std_' + axis]) <= ex.CAM_STD_MAX_M:
                 reasons.append(f'cam_std_{axis} is over {ex.CAM_STD_MAX_M}')

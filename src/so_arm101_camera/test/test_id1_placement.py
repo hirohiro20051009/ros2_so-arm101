@@ -22,6 +22,7 @@
 
 import io
 import math
+import types
 
 import numpy as np
 import pytest
@@ -161,7 +162,9 @@ def test_the_corners_are_checked_at_both_yaws_and_the_worse_one_counts():
 
 def test_the_constants_and_the_conditions_are_the_decided_ones():
     assert ip.CIRCLE_RADIUS_M == 0.03 and ip.CIRCLE_POINTS == 16
-    assert ip.INCIDENCE_MAX_DEG == _tool().ID1_INCIDENCE_MAX_DEG == 50.0
+    assert ip.INCIDENCE_MAX_DEG == 50.0
+    for name in ('camera_auto_run.py', 'camera_offsets_fit_run.py'):  # one definition only
+        assert 'INCIDENCE_MAX_DEG =' not in (ROOT / 'tools' / name).read_text(encoding='utf-8')
 
 
 # ------------------------------------------------------------------------------ the guidance
@@ -264,7 +267,8 @@ def _state_file(tmp_path, camera_translation=S4_TRANSLATION):
     state.update(dir=str(tmp_path), rough={'rotation': S4_ROTATION.tolist(),
                                            'translation': list(map(float, camera_translation))},
                  r_candidates=[{'q_deg': S4_Q_R, 'tip': S4_TIP, 'tag': S4_TAG, 'margin_deg': 5.0,
-                                'incidence_deg': 30.0}], r_index=0, stage='coarse', coarse=[])
+                                'incidence_deg': 30.0}], r_index=0, stage='coarse', coarse=[],
+                 spots=[], r_obs=[])
     au.save_state(paths, state)
     return paths
 
@@ -315,3 +319,151 @@ def test_the_enter_reader_does_not_wait_and_sees_the_end_of_the_input(monkeypatc
     assert reader() is True
     __import__('os').close(w)
     assert reader() is None  # the end of the input
+
+
+def test_plan_without_r_index_is_one_line_and_exit_2_not_a_traceback(tmp_path, capsys):
+    tool = _tool()
+    paths = _state_file(tmp_path)
+    state = au.load_state(paths)
+    del state['r_index']
+    au.save_state(paths, state)
+    assert tool.cmd_plan(Ctx(paths), None) == tool.EXIT_STOP
+    out = capsys.readouterr().out
+    assert out.startswith('refused: choose R first') and out.count('\n') == 1
+
+
+# ------------------------------------------------------------------------------ cmd_id1 end to end
+
+class FakeCam:
+    """A camera node: poll() gives the frames of ID 1 for the scripted positions (base_link)."""
+
+    def __init__(self, tool, script):
+        self.tool, self.script, self.polls, self.tag = tool, list(script), 0, None
+
+    def fetch_camera_extra(self, timeout):
+        return {'camera_info': S4_INFO}
+
+    def select_tag(self, tag_id, frame):
+        self.tag = tag_id
+
+    def poll(self, seconds):
+        self.polls += 1
+        where = self.script.pop(0) if self.script else None
+        if where is None:
+            return {}, {}
+        camera = S4_ROTATION.T @ (np.array([where[0], where[1], 0.0004]) - S4_TRANSLATION)
+        return ({1000 + i: 50.0 for i in range(5)},
+                {1000 + i: (tuple(camera), (0.0, 0.0, 0.0, 1.0)) for i in range(5)})
+
+
+class Window:
+    def __init__(self, camera):
+        self.position, self.normal = np.asarray(camera, dtype=float), np.array([0.0, 0.0, 1.0])
+
+
+class IdCtx(Ctx):
+    """The context of cmd_id1 with a fake arm at R, a fake camera and a measure() that scripts."""
+
+    def __init__(self, tool, paths, script, measured_at, spot=1, r_check_only=False):
+        super().__init__(paths)
+        self.args = type('A', (), {'spot': spot, 'r_check_only': r_check_only})()
+        self.cam = FakeCam(tool, script)
+        self.frames = {0: 'tag36h11:0', 1: 'tag36h11:1'}
+        self.mount = type('M', (), {'tag_id': 0, 'offset': None})()
+        self.measured_at, self.written = measured_at, []
+
+    def joints(self):
+        return np.radians(S4_Q_R)
+
+    def measure(self, tag_id, frames):
+        return types.SimpleNamespace(tag=tag_id, q_mean=np.radians(S4_Q_R))
+
+    def seen(self, found, tag_id=None):
+        return True
+
+    def camera_of(self, found):
+        if found.tag == 1:
+            return [float(v) for v in S4_ROTATION.T @ (
+                np.array([self.measured_at[0], self.measured_at[1], 0.0004]) - S4_TRANSLATION)]
+        return [0.0, 0.0, 0.7]
+
+    def write(self, csv_key, tag_id, label, found, frames):
+        self.written.append((csv_key, label))
+
+
+def run_id1(tool, monkeypatch, tmp_path, script, presses, measured_at=(0.30, -0.03), **kwargs):
+    ctx = IdCtx(tool, _state_file(tmp_path), script, measured_at, **kwargs)
+    presses = list(presses)
+    monkeypatch.setattr(tool, 'EnterReader', lambda: (lambda: presses.pop(0) if presses else None))
+    monkeypatch.setattr(tool, 'open_tty', lambda: None)
+
+    return ctx, tool.cmd_id1(ctx, None)
+
+
+def test_id1_r_check_only_ends_before_any_guidance(monkeypatch, tmp_path):
+    tool = _tool()
+    ctx, code = run_id1(tool, monkeypatch, tmp_path, [(0.3, -0.03)], [True], r_check_only=True)
+    assert code == tool.EXIT_OK and ctx.cam.polls == 0 and ctx.written == []
+    assert not any('place ID 1' in e for e in ctx.events)
+
+
+def test_id1_defines_rotation_and_translation_before_the_sample_function(monkeypatch, tmp_path):
+    tool = _tool()
+    # the sample() of cmd_id1 uses them: a value that is seen goes through (no NameError)
+    ctx, code = run_id1(tool, monkeypatch, tmp_path, [(0.30, -0.03)], [True])
+    assert code == tool.EXIT_OK, ctx.events
+    assert ctx.cam.polls == 1 and ctx.cam.tag == 1
+
+
+def test_id1_follows_the_sheet_and_records_after_an_enter_inside_the_circle(monkeypatch, tmp_path):
+    tool = _tool()
+    script = [None, (0.34, -0.03), (0.31, -0.03)]  # not seen, 4 cm off, then 1 cm off
+    ctx, code = run_id1(tool, monkeypatch, tmp_path, script, [False, False, True],
+                        measured_at=(0.312, -0.028))
+    assert code == tool.EXIT_OK, ctx.events
+    assert ctx.cam.polls == 3
+    assert ctx.events[1].startswith('place ID 1 at x 0.300 y -0.030 (1/2)')
+    assert any(e.startswith('ID 1 recorded value (the mean of the frames after Enter): ')
+               and 'from the place' in e and 'the live line at Enter said x 0.310' in e
+               for e in ctx.events)
+    assert ctx.written == [('id1', 'S1'), ('id0', 'R1')]
+
+
+def test_id1_records_even_if_the_measured_value_is_outside_the_circle(monkeypatch, tmp_path):
+    tool = _tool()
+    ctx, code = run_id1(tool, monkeypatch, tmp_path, [(0.30, -0.03)], [True],
+                        measured_at=(0.345, -0.03))  # the mean is 4.5 cm off the place
+    line = next(e for e in ctx.events if e.startswith('ID 1 recorded value'))
+    assert '4.5 cm from the place' in line and 'Recorded in any case' in line
+    assert ctx.written and all('STOP' not in e for e in ctx.events)
+    assert code in (tool.EXIT_OK, tool.EXIT_STOP)  # a warning of the old kind may still stop it
+
+
+def test_id1_enter_outside_the_circle_is_not_recorded_and_goes_on(monkeypatch, tmp_path):
+    tool = _tool()
+    ctx, code = run_id1(tool, monkeypatch, tmp_path, [(0.40, -0.03), (0.30, -0.03)],
+                        [True, True])
+    assert code == tool.EXIT_OK and ctx.cam.polls == 2
+    assert sum(e.startswith('not recorded: the sheet is') for e in ctx.events) == 1
+
+
+def test_id1_enter_when_not_seen_is_exit_3_and_writes_nothing(monkeypatch, tmp_path):
+    tool = _tool()
+    ctx, code = run_id1(tool, monkeypatch, tmp_path, [None], [True])
+    assert code == tool.EXIT_NOT_SEEN and ctx.written == []
+    assert ctx.events[-1] == 'ID 1 is not seen at Enter: nothing was written'
+
+
+def test_id1_the_end_of_the_input_is_exit_2_and_writes_nothing(monkeypatch, tmp_path):
+    tool = _tool()
+    ctx, code = run_id1(tool, monkeypatch, tmp_path, [(0.30, -0.03)], [])  # None: input ended
+    assert code == tool.EXIT_STOP and ctx.written == []
+    assert ctx.events[-1].startswith('the input ended before Enter')
+
+
+def test_id1_with_no_place_stops_before_the_guidance(monkeypatch, tmp_path):
+    tool = _tool()
+    ctx = IdCtx(tool, _state_file(tmp_path, [0.4, 0.3, 4.0]), [(0.3, 0.0)], (0.3, 0.0))
+    monkeypatch.setattr(tool, 'open_tty', lambda: None)
+    assert tool.cmd_id1(ctx, None) == tool.EXIT_STOP
+    assert ctx.cam.polls == 0 and ctx.events[-1].startswith('no place for ID 1: every one of')

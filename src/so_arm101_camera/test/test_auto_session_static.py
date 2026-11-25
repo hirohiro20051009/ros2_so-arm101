@@ -94,12 +94,20 @@ def test_the_tool_never_writes_a_yaml_or_changes_an_offset():
     text = TOOL.read_text(encoding='utf-8')
     for word in ('--write', '--force', 'safe_dump', 'zero_offset_deg ='):
         assert word not in text
-    for node in ast.walk(_tree(TOOL)):
+    tree = _tree(TOOL)
+    tty_calls = []
+    for node in ast.walk(tree):
         if isinstance(node, ast.Call) and getattr(node.func, 'id', '') == 'open':
             if getattr(node.args[0], 'value', None) == '/dev/tty':
                 assert node.args[1].value == 'w'  # the live line of the guidance (not a file)
+                tty_calls.append(node)
                 continue
             assert node.args[1].value == 'a'  # moves.csv only
+    # the only place that opens the terminal: exactly one call, inside open_tty
+    assert len(tty_calls) == 1
+    inside = [n for n in ast.walk(_function(tree, 'open_tty')) if n is tty_calls[0]]
+    assert inside == tty_calls
+    assert text.count('/dev/tty') == 1
 
 
 def test_every_move_of_the_session_is_asked_through_the_gate():
