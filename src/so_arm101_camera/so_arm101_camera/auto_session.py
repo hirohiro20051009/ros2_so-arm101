@@ -105,40 +105,155 @@ def _q(q_deg):
     return tuple(float(v) for v in q_deg)
 
 
-def make_route(chain, home_deg, targets, return_via_deg=None):
+def _is_at(q, home):
+    return bool(np.allclose(q, home, atol=1e-9))
+
+
+def _mid_legs(mids, label, optional, first=1):
+    return [Leg(_q(np.degrees(q)), f'mid{"" if n == 1 else n}_{label}', 'mid', optional)
+            for n, q in enumerate(mids, first)]
+
+
+def _hop(a, b):
+    """Return [] (direct), [via] (one via in between) or None (neither passes the checks)."""
+    if ps.leg_ok(a, b):
+        return []
+    via = ps.via_between(a, b)
+    return None if via is None else [via]
+
+
+def _connect(previous, goal, home, label, optional):
+    """
+    Return the legs that lead from previous to goal (not the goal), or None.
+
+    Decision Q, in this order: the move itself; through home (the pose R or T; each half that
+    does not pass has one via of its own); one via between the two. The legs in between are
+    optional if the goal is.
+    """
+    if ps.leg_ok(previous, goal):
+        return []
+    at_home = _is_at(previous, home) or _is_at(goal, home)
+    if not at_home:
+        first, second = _hop(previous, home), _hop(home, goal)
+        if first is not None and second is not None:
+            return (_mid_legs(first, f'via_{label}', optional)
+                    + [Leg(_q(np.degrees(home)), f'via_{label}', 'via', optional)]
+                    + _mid_legs(second, label, optional))
+    via = ps.via_between(previous, goal)
+    return None if via is None else _mid_legs([via], label, optional)
+
+
+def _why(previous, goal):
+    return ', '.join(code for code, _ in ps.leg_problems(previous, goal)) or 'no via passes'
+
+
+def _last_home_via(candidates, home):
+    """Return a via [rad] that every candidate for the last point can use on the way to home."""
+    first, home_q = np.asarray(candidates[0], dtype=float), np.asarray(home, dtype=float)
+    for fraction in ps.VIA_FRACTIONS:
+        via = first + (home_q - first) * fraction
+        if (float(ps.ik.fk(via)[0][2]) >= ps.TCP_Z_MIN and ps.leg_ok(via, home_q)
+                and all(ps.leg_ok(np.asarray(c, dtype=float), via) for c in candidates)):
+            return via
+    return None
+
+
+def make_route(chain, home_deg, targets, return_via_deg=None, dropped=None,
+               drop_required=False):
     """
     Return the Leg list: every target, then the way back to home.
 
     return_via_deg: if given (decision L'), the route ends with home -> via -> home, so that the
     last arrival at home comes from the same direction as the first one (both from T).
 
-    targets: [(q_deg, label, kind, optional)]. A move from one target to the next that ik_move
-    cannot do in one step goes through home (a 'via' leg, optional if the target is). Every target
-    must be reachable from home (RouteError otherwise). The last leg is home ('home'). Without
-    targets the arm is at home already, so there is no 'home' leg (decision N: auto goes on
-    after a stop with every point recorded: the list is via_end, home_end).
+    targets: [(q_deg, label, kind, optional)]. Every move is checked with the functions of
+    ik_move at the start that is shifted by the way the arm stops (decision Q; pose_selection).
+    A move that does not pass goes through home (a 'via' leg), and a half that does not pass
+    gets a via of its own (a 'mid' leg); then one via between the two poses. Those legs are
+    optional if the target is. The last move to home starts from the last target that was
+    visited, and that is not known before (the optional ones are skipped): it is checked from
+    each of them, and the optional ones that do not pass are left out.
+
+    An optional target that cannot be reached is left out (and (label, why) is appended to
+    `dropped` if that is a list). A required one is RouteError, unless drop_required is True: then
+    it is left out the same way (the coarse points: it counts as "not seen").
+    The last leg is home ('home'). Without targets the arm is at home already, so there is no
+    'home' leg (decision N: auto goes on after a stop with every point recorded: the list is
+    via_end, home_end).
     """
     home = np.radians(np.asarray(home_deg, dtype=float))
+
+    def give_up(label, reason, optional):
+        if not (optional or drop_required):
+            raise RouteError(f'{label}: {reason}')
+        if dropped is not None:
+            dropped.append((label, reason))
+
+    kept = []
+    for target in targets:
+        q = np.radians(np.asarray(target[0], dtype=float))
+        if _connect(home, q, home, target[1], target[3]) is None:
+            give_up(target[1], f'one ik_move cannot reach it from the home pose '
+                    f'({_why(home, q)}; no via passes)', target[3])
+        else:
+            kept.append(target)
+    last_via = None
+    while kept:
+        # the last point that is visited is the last required one, or an optional one after it
+        required = [n for n, t in enumerate(kept) if not t[3]]
+        tail = kept[required[-1]:] if required else kept
+        bad = [t for t in tail if not ps.leg_ok(np.radians(np.asarray(t[0], dtype=float)), home)]
+        if not bad:
+            break
+        gone = {id(t) for t in bad}
+        if not required or id(tail[0]) not in gone:
+            # only optional points do not pass: leave them out (no via: nobody knows where the
+            # arm is when it goes home)
+            for target in bad:
+                q_bad = np.radians(np.asarray(target[0], dtype=float))
+                give_up(target[1], 'the way back to the home pose does not pass '
+                        f'({_why(q_bad, home)})', True)
+            kept = [t for t in kept if id(t) not in gone]
+            continue
+        # the last required point does not pass: one via before home, for every point that can be
+        # the last one; an optional point that cannot use it is left out
+        last = np.radians(np.asarray(tail[0][0], dtype=float))
+        last_via = _last_home_via([last], home)
+        if last_via is None:
+            give_up(tail[0][1], 'the way back to the home pose does not pass '
+                    f'({_why(last, home)}; no via passes)', False)
+            kept = [t for t in kept if t is not tail[0]]
+            continue
+        for target in tail[1:]:
+            q_c = np.radians(np.asarray(target[0], dtype=float))
+            if not ps.leg_ok(q_c, last_via):
+                give_up(target[1], 'it cannot go on to the via before home '
+                        f'({_why(q_c, last_via)})', True)
+                kept = [t for t in kept if t is not target]
+        break
     legs, previous = [], home
     at_home = True
-    for q_deg, label, kind, optional in targets:
+    for q_deg, label, kind, optional in kept:
         q = np.radians(np.asarray(q_deg, dtype=float))
-        if not ps.within_ik_move(chain, home, q):
-            raise RouteError(f'{label}: one ik_move cannot reach it from the home pose')
-        if not at_home and not ps.within_ik_move(chain, previous, q):
-            legs.append(Leg(_q(home_deg), f'via_{label}', 'via', optional))
+        between = _connect(previous, q, home, label, optional)
+        if between is None:
+            give_up(label, f'one ik_move cannot reach it from the previous pose '
+                    f'({_why(previous, q)}; no via passes)', optional)
+            continue
+        legs += between
         legs.append(Leg(_q(q_deg), label, kind, optional))
         previous, at_home = q, False
-    if not at_home and not ps.within_ik_move(chain, previous, home):
-        raise RouteError('the way back to the home pose is too long for one ik_move')
     if not at_home:
         # no target: the arm already is at home, and a move to the pose it is at would stop
         # (ik_move: ALREADY_AT_GOAL), so there is no leg 'home' (decision N)
+        if last_via is not None:
+            legs.append(Leg(_q(np.degrees(last_via)), 'mid_home', 'mid', False))
         legs.append(Leg(_q(home_deg), 'home', 'home', False))
     if return_via_deg is not None:
         via = np.radians(np.asarray(return_via_deg, dtype=float))
-        if not (ps.within_ik_move(chain, home, via) and ps.within_ik_move(chain, via, home)):
-            raise RouteError('home -> via -> home is too long for one ik_move per leg')
+        if not (ps.leg_ok(home, via) and ps.leg_ok(via, home)):
+            raise RouteError('home -> via -> home does not pass the checks of ik_move '
+                             f'({_why(home, via)} / {_why(via, home)})')
         legs.append(Leg(_q(return_via_deg), 'via_end', 'via', False))
         legs.append(Leg(_q(home_deg), 'home_end', 'home', False))
     return legs
@@ -322,7 +437,9 @@ def r_options(chain, tag_offset, t, r, q_from_deg=T_Q_DEG):
     Return the candidates of R, the largest view margin first, each a dict.
 
     The angles are rounded to R_ROUND_DEG; the tip and the tag are those of the rounded angles.
-    A candidate that one ik_move cannot reach from q_from_deg is left out.
+    A candidate is left out if ik_move cannot make the move from q_from_deg to it AND the move
+    back, at the start that is shifted the way the arm stops (decision Q: a move by hand has no
+    via).
     """
     cands = ps.build_candidates(chain, tag_offset)
     margin, incidence = ps.view_margins(cands.tag, cands.normal, t, r)
@@ -331,7 +448,7 @@ def r_options(chain, tag_offset, t, r, q_from_deg=T_Q_DEG):
     for i in ps.r_candidates(cands, margin, incidence):
         q_deg = np.round(np.degrees(cands.q[i]) / R_ROUND_DEG) * R_ROUND_DEG
         q = np.radians(q_deg)
-        if not ps.within_ik_move(chain, start, q):
+        if not (ps.leg_ok(start, q) and ps.leg_ok(q, start)):
             continue
         out.append({'q_deg': [float(v) for v in q_deg], 'margin_deg': float(margin[i]),
                     'incidence_deg': float(incidence[i]),
@@ -345,17 +462,18 @@ def select_picks(chain, tag_offset, t, r, q_r_deg, used_q, spots, spot2_xy,
     """
     Return the poses [q_deg] of the automatic shooting: n_total chosen assuming every pose is seen.
 
-    The valid candidates (floor, view margin, away from ID 1 spot 2, one ik_move from R) are
-    taken by the greedy rule of pose_selection with the coarse points and R already counted. The
-    first PICK_MAIN_N are put in the order of a short way from R; the rest stay in the order of
-    the choice (they replace the poses that are not detected).
+    The valid candidates (floor, view margin, away from ID 1 spot 2, and ik_move passes from R and
+    back to it, directly or through one via) are taken by the greedy rule of pose_selection with
+    the coarse points and R already counted. The first PICK_MAIN_N are put in the order of a short
+    way from R; the rest stay in the order of the choice (they replace the poses that are not
+    detected).
     """
     cands = ps.build_candidates(chain, tag_offset)
     margin, _ = ps.view_margins(cands.tag, cands.normal, t, r)
     q_r = np.radians(np.asarray(q_r_deg, dtype=float))
     valid = ps.valid_mask(cands, margin, spots=[spot2_xy])
     for i in np.where(valid)[0]:
-        if not ps.within_ik_move(chain, q_r, cands.q[i]):
+        if not (ps.connectable(q_r, cands.q[i]) and ps.connectable(cands.q[i], q_r)):
             valid[i] = False
     index = np.where(valid)[0]
     if len(index) == 0:

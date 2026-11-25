@@ -131,7 +131,8 @@ def test_rstill_does_not_move_the_arm():
     assert {'measure', 'write', 'require_at'} <= names
     main = _function(_tree(TOOL), 'main')
     text = ast.get_source_segment(TOOL.read_text(encoding='utf-8'), main)
-    assert "None if args.command in ('rstill', 'plan')" in text.replace('\n                 ', ' ')
+    assert "None if args.command in ('rstill', 'plan', 'rechoose')" in text.replace(
+        '\n                 ', ' ')
 
 
 def test_plan_does_not_move_the_arm_and_writes_nothing():
@@ -149,3 +150,14 @@ def test_the_checks_of_ik_move_are_still_in_its_loop():
     for call in ('solve_goal(', 'check_plan(', 'recheck_before_send(', 'self._confirm('):
         assert call in text
     assert text.count('self._confirm(') == 2  # the gate answers exactly two questions
+
+
+def test_rechoose_does_not_move_the_arm_and_writes_only_the_state_and_the_old_sums():
+    func = _function(_tree(TOOL), 'cmd_rechoose')
+    names = _names(func)
+    moving = {'MoveLoop', 'move_legs', 'approve', 'MoveItSender', 'ConfirmGate', 'RunNode',
+              'mnode', 'gate', 'sender', 'begin', 'run', 'send', 'confirm', 'ik_move',
+              'ik_move_run', 'legs', 'make_route', 'measure', 'write'}
+    assert not (names & moving), names & moving
+    assert not (names & FORBIDDEN_TOOL), names & FORBIDDEN_TOOL
+    assert {'save_state', 'copyfile', 'r_options'} <= names

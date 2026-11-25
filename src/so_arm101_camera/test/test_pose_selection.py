@@ -53,7 +53,7 @@ def test_the_fixed_coarse_candidates_are_within_the_limits_and_the_ik_move_limit
     assert np.all(q >= lower - 1e-9) and np.all(q <= upper + 1e-9)
     t_pose = np.radians(ps.T_POSE_DEG)
     for row in q:
-        assert ps.within_ik_move(CHAIN, t_pose, row), np.degrees(row)
+        assert ps.leg_ok(t_pose, row, nominal=True), np.degrees(row)
     cands = ps.candidates_from_q(CHAIN, OFFSET, q)
     assert np.all(cands.tip[:, 2] >= 0.115)  # 0.12 m in the study; angles rounded to 0.1 deg
 
@@ -67,21 +67,59 @@ def test_the_fixed_coarse_candidates_are_in_view_of_every_assumed_venue_camera(c
     assert seen.all()
 
 
-class LineChain:
-    """A chain whose tip is at x = lift: the tip distance of a move is the change of lift."""
-
-    @staticmethod
-    def fk(q):
-        return np.array([q[1], 0.0, 0.0]), np.eye(3)
-
-
-def test_within_ik_move_checks_the_joint_limit_and_the_tip_limit():
+def test_leg_ok_runs_the_checks_of_ik_move_and_the_nominal_one_is_looser():
     t_pose = np.radians(ps.T_POSE_DEG)
-    assert ps.within_ik_move(CHAIN, t_pose, t_pose)
-    assert ps.within_ik_move(LineChain, t_pose, t_pose + [0.0, 0.149, 0.0, 0.0, 0.0])
-    assert not ps.within_ik_move(LineChain, t_pose, t_pose + [0.0, 0.151, 0.0, 0.0, 0.0])
-    assert not ps.within_ik_move(LineChain, t_pose, t_pose + [0.0, 0.0, 1.01, 0.0, 0.0])
-    assert ps.within_ik_move(LineChain, t_pose, t_pose + [0.0, 0.0, 0.99, 0.0, 0.0])
+    # S5 (2026-11-25): T -> R of the first candidate: 147.8 mm planned, 152.1 mm measured
+    r1 = np.radians([-28.6, -25.7, 19.4, 56.3, 0.0])
+    assert ps.leg_ok(t_pose, r1, nominal=True)
+    assert not ps.leg_ok(t_pose, r1)
+    assert [code for code, _ in ps.leg_problems(t_pose, r1)] == ['MOVE_TIP_TOO_FAR']
+    # the candidate of S4 (138.0 mm planned): passes at every corner
+    assert ps.leg_ok(t_pose, np.radians([-22.9, -25.7, 19.4, 56.3, 0.0]))
+    far = t_pose + [0.0, 0.0, 0.0, -1.02, 0.0]  # a joint move over 1.0 rad
+    assert 'MOVE_JOINT_TOO_FAR' in [code for code, _ in ps.leg_problems(t_pose, far)]
+
+
+def test_the_start_shift_is_a_box_with_zero_in_it_and_has_33_starts():
+    low, high = np.array(ps.START_OFFSET_MIN_RAD), np.array(ps.START_OFFSET_MAX_RAD)
+    assert np.all(low <= 0.0) and np.all(high >= 0.0) and np.all(low <= high)
+    shifts = ps.start_offsets()
+    assert len(shifts) == 33 and not shifts[0].any()
+    assert np.allclose(np.min(shifts, axis=0), low) and np.allclose(np.max(shifts, axis=0), high)
+    assert max(np.max(np.abs(low)), np.max(high)) < 0.06  # the tolerance of an arrival
+
+
+def test_the_planning_calls_the_functions_of_ik_move(monkeypatch):
+    seen = []
+    for name in ('goal_checks', 'start_checks', 'check_path'):
+        original = getattr(ps.ik_move, name)
+
+        def spy(*args, _name=name, _original=original, **kwargs):
+            seen.append(_name)
+            return _original(*args, **kwargs)
+
+        monkeypatch.setattr(ps.ik_move, name, spy)
+    ps._problems.cache_clear()  # pylint: disable=protected-access
+    t_pose = np.radians(ps.T_POSE_DEG)
+    ps.leg_ok(t_pose, np.radians([-22.9, -25.7, 19.4, 56.3, 0.0]))
+    assert {'goal_checks', 'start_checks', 'check_path'} <= set(seen)
+    assert seen.count('goal_checks') >= 33  # once for every shifted start
+    ps._problems.cache_clear()  # pylint: disable=protected-access
+
+
+def test_the_limits_of_ik_move_are_not_copied_into_the_planning():
+    assert not hasattr(ps, 'IK_MOVE_TIP_MAX_M') and not hasattr(ps, 'IK_MOVE_JOINT_MAX_RAD')
+    assert not hasattr(ps, 'within_ik_move')
+
+
+def test_a_via_is_the_first_fraction_of_the_way_that_passes():
+    t_pose = np.radians(ps.T_POSE_DEG)
+    r1 = np.radians([-28.6, -25.7, 19.4, 56.3, 0.0])
+    via = ps.via_between(t_pose, r1)
+    assert via is not None
+    assert np.allclose(via, t_pose + (r1 - t_pose) * 0.5)  # the first fraction already passes
+    assert ps.leg_ok(t_pose, via) and ps.leg_ok(via, r1)
+    assert ps.connectable(t_pose, r1)
 
 
 # ----------------------------------------------------------------------------- the candidates

@@ -6,6 +6,7 @@
   python3 tools/camera_auto_run.py plan --session DIR             # ID 1 を置く点だけを出す（腕は動かさない）
   python3 tools/camera_auto_run.py id1 --spot 1 --session DIR     # R にいる。ID 1 の 1 か所目（案内の行）
   python3 tools/camera_auto_run.py id1 --spot 2 --session DIR     # 2 か所目
+  python3 tools/camera_auto_run.py rechoose --session DIR         # R の候補を選び直す（腕は動かさない）
   python3 tools/camera_auto_run.py auto --session DIR             # 自動撮影（R から R へ）
 
 id1 --spot 1 --r-check-only は、R で ID 0 が見えるかだけを確かめる（ID 1 を置く前に使う）。
@@ -25,6 +26,7 @@ import csv
 import datetime
 import os
 import select
+import shutil
 import sys
 import time
 
@@ -350,8 +352,11 @@ def cmd_coarse(ctx, mnode):
     q = ps.coarse_poses()
     targets = [(np.degrees(row), f'C{n + 1}', 'coarse' if n < au.COARSE_NORMAL_N else 'spare',
                 n >= au.COARSE_NORMAL_N) for n, row in enumerate(q)]
+    left_out = []
     try:
-        legs = au.make_route(ctx.chain, au.T_Q_DEG, targets)
+        # decision Q: a coarse point that no via can make passable counts as "not seen"
+        legs = au.make_route(ctx.chain, au.T_Q_DEG, targets, dropped=left_out,
+                             drop_required=True)
     except au.RouteError as exc:
         print(f'refused: {exc}')
         return EXIT_STOP
@@ -365,6 +370,8 @@ def cmd_coarse(ctx, mnode):
         print('no camera_info or no camera_link TF: nothing was done')
         return EXIT_NO_INPUT
     paths['dir'].mkdir(parents=True, exist_ok=True)
+    for label, why in left_out:
+        ctx.event(f'{label}: not used, counted as not seen ({why})')
     if not approve(ctx, mnode, legs, ['The spare points (marked) are used only if fewer than '
                                       f'{au.COARSE_NEED} of the first four are seen.']):
         return EXIT_STOP
@@ -663,7 +670,9 @@ def cmd_auto(ctx, mnode):
             return EXIT_STOP
     try:
         # the end is R -> T -> R, so that R3 is approached from T like R1 (decision L')
-        legs = au.make_route(ctx.chain, cand['q_deg'], targets, return_via_deg=au.T_Q_DEG)
+        left_out = []
+        legs = au.make_route(ctx.chain, cand['q_deg'], targets, return_via_deg=au.T_Q_DEG,
+                             dropped=left_out)
     except au.RouteError as exc:
         print(f'refused: {exc}')
         return EXIT_STOP
@@ -676,6 +685,8 @@ def cmd_auto(ctx, mnode):
     if ctx.extra is None:
         print('no camera_info or no camera_link TF: nothing was done')
         return EXIT_NO_INPUT
+    for label, why in left_out:
+        ctx.event(f'{label}: left out of the list ({why})')
     note = (f'The marked poses are used only if fewer than {au.PICK_MAIN_N} are seen. '
             'The last moves are R -> T -> R (R is approached from T, as the first time).')
     if not approve(ctx, mnode, legs, [note]):
@@ -748,6 +759,48 @@ def cmd_auto(ctx, mnode):
 
 
 # ------------------------------------------------------------------------------ rstill
+
+def cmd_rechoose(ctx, mnode):
+    """Choose the candidates of R again from the rough camera pose (decision Q). No arm."""
+    paths = ctx.paths
+    try:
+        state = au.load_state(paths, 'coarse')
+    except au.SessionFileError as exc:
+        print(f'refused: {exc}')
+        return EXIT_STOP
+    if (state.get('spots') or state.get('r_obs') or state.get('rstill') or paths['id1'].exists()
+            or paths['rstill'].exists()):
+        print('refused: ID 1, R or the stillness of R was already recorded in this session '
+              '(the candidates of R are not chosen again). Nothing was changed.')
+        return EXIT_STOP
+    if 'rough' not in state or not state.get('r_candidates') or 'r_index' not in state:
+        print('refused: choose R first (run coarse). Nothing was changed.')
+        return EXIT_STOP
+    rotation, translation = rough_of(state)
+    options = au.r_options(ctx.chain, ctx.mount.offset, translation, rotation)[:au.R_TRY_MAX]
+    if not options:
+        ctx.event('R candidates are not chosen again: no candidate passes the checks of ik_move '
+                  'at the shifted start. Nothing was changed.')
+        return EXIT_NOT_SEEN
+
+    def short(cands):
+        return '[' + '; '.join('(' + ' '.join(f'{v:.1f}' for v in c['q_deg'][:4]) +
+                               f') {c["margin_deg"]:.2f} deg' for c in cands) + ']'
+
+    old, old_index = state['r_candidates'], state['r_index']
+    # the sums of the files as they are now are kept; save_state writes the new ones
+    before = paths['dir'] / 'SHA256SUMS_before_rechoose.txt'
+    if paths['sums'].exists() and not before.exists():
+        shutil.copyfile(paths['sums'], before)
+    state.update(r_candidates=options, r_index=0)
+    ctx.event('R candidates chosen again (decision Q: the planning uses the checks of ik_move at '
+              f'the shifted start): old {short(old)} (index {old_index}) -> new {short(options)} '
+              '(index 0)')
+    au.save_state(paths, state)
+    for line in r_lines(state):
+        print(line)
+    return EXIT_OK
+
 
 def cmd_rstill(ctx, mnode):
     """Measure the ID 0 at R several times without moving the arm (mnode is not used)."""
@@ -830,6 +883,8 @@ def parse_args(argv):
     pp = sub.add_parser('plan', parents=[common],
                         help='ID 1 を置く点だけを出す（腕は動かさない。coarse の後）')
     pp.add_argument('--spots', type=int, default=2, help='か所の数（既定 2）')
+    sub.add_parser('rechoose', parents=[common],
+                   help='R の候補を選び直す（腕は動かさない。coarse の後、ID 1 の前だけ）')
     sub.add_parser('auto', parents=[common], help='自動撮影（R から R へ）')
     args = ap.parse_args(argv)
     if args.command == 'id1' and args.r_check_only and args.spot != 1:
@@ -842,7 +897,7 @@ def parse_args(argv):
 
 
 COMMANDS = {'coarse': cmd_coarse, 'id1': cmd_id1, 'rstill': cmd_rstill, 'plan': cmd_plan,
-            'auto': cmd_auto}
+            'rechoose': cmd_rechoose, 'auto': cmd_auto}
 
 
 def main(argv):
@@ -855,8 +910,8 @@ def main(argv):
         ctx = Context(args, cam)
         ctx.paths['dir'].mkdir(parents=True, exist_ok=True)
         csv_file, writer = open_moves_csv(ctx.paths)
-        # rstill and plan never move the arm: they do not even make the node that talks to MoveIt
-        mnode = (None if args.command in ('rstill', 'plan')
+        # rstill, plan and rechoose never move the arm: no node that talks to MoveIt
+        mnode = (None if args.command in ('rstill', 'plan', 'rechoose')
                  else ik_move_run.RunNode(writer, csv_file))
         try:
             code = COMMANDS[args.command](ctx, mnode)

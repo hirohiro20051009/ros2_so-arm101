@@ -84,7 +84,7 @@ def r_pool():
     return _R_POOL[0]
 
 
-def counts(t, r):
+def counts(t, r, nominal=True):
     """Return (before, after): the rule of auto_session.r_options without and with the move."""
     cands = r_pool()
     margin, incidence = ps.view_margins(cands.tag, cands.normal, t, r)
@@ -93,16 +93,18 @@ def counts(t, r):
     after = 0
     for i in index:
         q = np.radians(np.round(np.degrees(cands.q[i]) / au.R_ROUND_DEG) * au.R_ROUND_DEG)
-        after += bool(ps.within_ik_move(CHAIN, start, q))
+        after += bool(ps.leg_ok(start, q, nominal=nominal)
+                      and ps.leg_ok(q, start, nominal=nominal))
     return len(index), after
 
 
 def test_the_pool_count_equals_r_options_for_the_home_camera():
     t, r = home_camera()
-    assert counts(t, r)[1] == len(au.r_options(CHAIN, OFFSET, t, r))
+    assert counts(t, r, nominal=False)[1] == len(au.r_options(CHAIN, OFFSET, t, r))
 
 
 def test_r_candidate_counts_before_and_after_the_ik_move_narrowing(capsys):
+    # the nominal start (the narrowing of S2); the box of the start shift is the test above
     rows = []
     for name, t, r in cameras():
         b1, a1 = counts(t, r)

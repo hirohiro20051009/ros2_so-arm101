@@ -36,7 +36,8 @@ SOURCES = {
 LIBRARY_IMPORTS = {'dataclasses', 'math', 'numpy'}
 ALLOWED_IMPORTS = {
     'joint_offsets.py': LIBRARY_IMPORTS,
-    'pose_selection.py': LIBRARY_IMPORTS,
+    # decision Q: the planning calls the checks of ik_move (a pure module, no ROS) and caches them
+    'pose_selection.py': LIBRARY_IMPORTS | {'functools', 'itertools', 'so_arm101_ik'},
     'camera_offsets_fit_run.py': {'argparse', 'math', 'pathlib', 're', 'sys', 'numpy',
                                   'so_arm101_camera', 'ament_index_python'},
 }

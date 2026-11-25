@@ -51,11 +51,11 @@ def test_the_coarse_route_has_four_normal_four_spare_points_and_ends_at_t():
     assert np.allclose(legs[-1].q_deg, T_DEG)
 
 
-def test_every_move_of_the_route_is_one_ik_move():
+def test_every_move_of_the_route_passes_the_checks_of_ik_move_at_the_shifted_start():
     legs = au.make_route(CHAIN, T_DEG, coarse_targets())
     here = np.radians(T_DEG)
     for leg in legs:
-        assert ps.within_ik_move(CHAIN, here, leg.q_rad), leg.label
+        assert ps.leg_ok(here, leg.q_rad), leg.label  # at every corner of the start shift
         here = leg.q_rad
 
 
@@ -274,7 +274,7 @@ def venue():
     return camera_at(0.8, 0.0, 0.6)
 
 
-def test_r_options_are_ordered_by_margin_rounded_and_within_one_ik_move_of_t():
+def test_r_options_are_ordered_by_margin_rounded_and_pass_ik_move_from_t_and_back():
     t, r = venue()
     options = au.r_options(CHAIN, OFFSET, t, r)
     assert options, 'the venue camera should give candidates of R'
@@ -283,11 +283,12 @@ def test_r_options_are_ordered_by_margin_rounded_and_within_one_ik_move_of_t():
     for o in options[:au.R_TRY_MAX]:
         q = np.array(o['q_deg'])
         assert np.allclose(q, np.round(q / au.R_ROUND_DEG) * au.R_ROUND_DEG)
-        assert ps.within_ik_move(CHAIN, np.radians(T_DEG), np.radians(q))
+        assert ps.leg_ok(np.radians(T_DEG), np.radians(q))
+        assert ps.leg_ok(np.radians(q), np.radians(T_DEG))
         assert o['tip'][2] >= ps.R_TCP_Z_MIN - 1e-6 and o['incidence_deg'] <= ps.R_INC_MAX_DEG
 
 
-def test_the_picks_are_valid_far_from_spot_2_and_one_ik_move_from_r(capsys):
+def test_the_picks_are_valid_far_from_spot_2_and_connectable_with_r(capsys):
     t, r = venue()
     option = au.r_options(CHAIN, OFFSET, t, r)[0]
     spots = [(0.2, -0.1), (0.3, 0.1)]
@@ -302,7 +303,7 @@ def test_the_picks_are_valid_far_from_spot_2_and_one_ik_move_from_r(capsys):
         tip = np.asarray(CHAIN.fk(q)[0])
         assert tip[2] >= au.FLOOR_TCP_Z_M - 1e-9
         assert np.hypot(tip[0] - spots[1][0], tip[1] - spots[1][1]) >= ps.EXCLUDE_RADIUS_M
-        assert ps.within_ik_move(CHAIN, q_r, q)
+        assert ps.connectable(q_r, q) and ps.connectable(q, q_r)
     assert len(picks) <= au.PICK_TOTAL_N
     # the list of auto, as the tool makes it: the end is R -> T -> R (decision L')
     targets = [(q, f'P{n + 1}', 'pick' if n < au.PICK_MAIN_N else 'extra', n >= au.PICK_MAIN_N)
@@ -321,7 +322,7 @@ def test_the_picks_are_valid_far_from_spot_2_and_one_ik_move_from_r(capsys):
 
 def test_the_route_back_through_t_is_refused_when_one_ik_move_cannot_do_it():
     targets = [(ps.COARSE_Q_DEG[0], 'X1', 'pick', False)]
-    legs = au.make_route(CHAIN, T_DEG, targets, return_via_deg=ps.COARSE_Q_DEG[1])
+    legs = au.make_route(CHAIN, T_DEG, targets, return_via_deg=ps.COARSE_Q_DEG[2])
     assert [leg.label for leg in legs[-3:]] == ['home', 'via_end', 'home_end']
     far_via = np.array(T_DEG) + [0.0, 80.0, 0.0, 0.0, 0.0]
     with pytest.raises(au.RouteError, match='via'):
@@ -336,7 +337,7 @@ def test_auto_goes_back_through_t_and_checks_r_with_the_tolerance_of_r_drift():
 
 
 def test_the_last_three_legs_of_the_route_are_home_via_end_home_end_and_not_optional():
-    legs = au.make_route(CHAIN, T_DEG, [(ps.COARSE_Q_DEG[0], 'X1', 'pick', True)],
+    legs = au.make_route(CHAIN, T_DEG, [(ps.COARSE_Q_DEG[2], 'X1', 'pick', True)],
                          return_via_deg=au.T_Q_DEG)
     assert [leg.label for leg in legs[-3:]] == ['home', 'via_end', 'home_end']
     assert not legs[-2].optional and not legs[-1].optional

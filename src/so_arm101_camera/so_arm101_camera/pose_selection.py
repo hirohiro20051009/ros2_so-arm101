@@ -30,9 +30,14 @@ OPTICAL frame in base_link: ``t`` (origin) and ``r`` (columns are the optical x,
 """
 
 import dataclasses
+import functools
+import itertools
 import math
 
 import numpy as np
+
+from so_arm101_ik import analytic_ik as ik
+from so_arm101_ik import ik_move
 
 from . import extrinsics as ex
 from . import joint_offsets as jo
@@ -70,9 +75,27 @@ CAMERA_MIN_DISTANCE_M = 0.63  # decision J': the nearest row of the study with e
 CAMERA_MAX_DISTANCE_M = 0.82  # decision J': the farthest row of the study
 CAMERA_MIN_HEIGHT_M = 0.45
 
-# --- ik_move limits (so_arm101_ik.ik_move: MAX_JOINT_MOVE, MAX_TIP_MOVE), repeated here on purpose
-IK_MOVE_JOINT_MAX_RAD = 1.0
-IK_MOVE_TIP_MAX_M = 0.15
+# --- the checks of ik_move (decision Q). The planning does not repeat the limits of ik_move: it
+# calls the functions of ik_move (goal_checks, start_checks, check_path), with a start that is
+# shifted the way the arm really stops. The arm stops off its goal, and the next move of
+# ik_move starts from the MEASURED pose, so a move that is 0.2 mm inside a limit on the nominal
+# start can be refused on the measured one (S5, 2026-11-25: T -> R, 147.8 mm planned, 152.1 mm
+# measured, the limit 150 mm).
+# The shift of the start: for every joint the smallest and the largest value of q_meas - q_goal
+# of the arrivals that were recorded (the joint_error column of moves.csv): S4 (25 arrivals,
+# 2026-11-25) and S5 (6 arrivals, 2026-11-25), 31 arrivals of 2 sessions in all. 0 is included
+# (the nominal start). No margin is added. UPDATE these two tuples when there is more data
+# (the arrivals of the next sessions); the data is still thin, and the box mixes the poses.
+START_OFFSET_MIN_RAD = (-0.00738, -0.00564, 0.0, -0.0094, 0.0)  # pan lift elbow wrist roll
+START_OFFSET_MAX_RAD = (0.00854, 0.03989, 0.03827, 0.01726, 0.0069)
+# The path (check_path) of the move is checked from the nominal start and from the shifted start
+# that is the lowest (the floor of the path is what the shift of the start changes); every other
+# shifted start is checked only as a point (check_path with the start alone: its range and floor).
+# That is done only if the goal or the lowest start is lower than PATH_CHECK_Z_M; the line between
+# two higher poses does not come near the floor of the path (0.045 m). The tests of the planning
+# check every leg with the whole check_path at every corner.
+PATH_CHECK_Z_M = 0.10
+VIA_FRACTIONS = (0.5, 0.4, 0.6, 0.3, 0.7)  # where a via is tried on the way in joint space
 T_POSE_DEG = (0.0, -22.0, 30.0, 83.0, 0.0)
 
 # The tag normal in gripper_frame_link (the mean of the optical normals of the 13 points of C2,
@@ -298,13 +321,79 @@ def r_candidates(cands, margin, incidence, floor=TCP_Z_MIN, margin_min=MARGIN_MI
     return [int(i) for i in index[np.argsort(-np.asarray(margin)[index], kind='stable')]]
 
 
-def within_ik_move(chain, q_from, q_to):
-    """Return True if one ik_move (joints within 1.0 rad, tip within 0.15 m) can make the move."""
-    q1, q2 = np.asarray(q_from, dtype=float), np.asarray(q_to, dtype=float)
-    if float(np.max(np.abs(q2 - q1))) > IK_MOVE_JOINT_MAX_RAD:
-        return False
-    tip1, tip2 = np.asarray(chain.fk(q1)[0]), np.asarray(chain.fk(q2)[0])
-    return float(np.linalg.norm(tip2 - tip1)) <= IK_MOVE_TIP_MAX_M
+@functools.lru_cache(maxsize=1)
+def start_offsets():
+    """Return the shifts of the start [rad] (5,): the corners of the box, and 0."""
+    ranges = zip(START_OFFSET_MIN_RAD, START_OFFSET_MAX_RAD)
+    corners = itertools.product(*[sorted({low, high}) for low, high in ranges])
+    return (np.zeros(5),) + tuple(np.array(c, dtype=float) for c in corners)
+
+
+def _key(q):
+    return tuple(round(float(v), 9) for v in q)
+
+
+@functools.lru_cache(maxsize=400000)
+def _problems(q_from, q_to, nominal):
+    """Return ((code, detail), ...) of the checks of ik_move for the move; () if it passes."""
+    goal = np.array(q_to)
+    found = {}
+    shifts = (np.zeros(5),) if nominal else start_offsets()
+    starts = [np.array(q_from) + shift for shift in shifts]
+    lowest = min(range(len(starts)), key=lambda n: float(ik.fk(starts[n])[0][2]))
+    low_z = float(ik.fk(starts[lowest])[0][2])
+    deep = min(float(ik.fk(goal)[0][2]), low_z) < PATH_CHECK_Z_M
+    for n, start in enumerate(starts):
+        for code, detail in ik_move.goal_checks(goal, start) + ik_move.start_checks(start):
+            found.setdefault(code, detail)
+        if n == 0 or n == lowest:
+            check = ik_move.check_path([start, goal]) if (n == 0 or deep) else None
+        else:
+            check = ik_move.check_path([start]) if deep else None
+        if check is not None:
+            for code in check.reasons:
+                found.setdefault(code, 'the path from the start to the goal (lowest z %.4f m)' %
+                                 check.min_z)
+        if found and n == 0:
+            break  # the nominal start already fails: the shifted starts cannot make it pass
+    return tuple(found.items())
+
+
+def leg_problems(q_from, q_to, nominal=False):
+    """
+    Return [(code, detail)] that ik_move would refuse for the move q_from -> q_to [rad].
+
+    The checks are the ones of ik_move itself (goal_checks, start_checks, check_path), run at the
+    nominal start and at the start shifted by the corners of START_OFFSET_*. nominal=True runs
+    the nominal start only.
+    """
+    return list(_problems(_key(q_from), _key(q_to), bool(nominal)))
+
+
+def leg_ok(q_from, q_to, nominal=False):
+    """Return True if ik_move does not refuse the move q_from -> q_to at any shifted start."""
+    return not _problems(_key(q_from), _key(q_to), bool(nominal))
+
+
+def via_between(q_from, q_to):
+    """
+    Return a via [rad] on the way from q_from to q_to, or None.
+
+    The points of VIA_FRACTIONS of the way in joint space are tried in that order. A via must
+    pass the checks of ik_move (both halves, the goal checks included) and have the TCP z of the
+    candidates (TCP_Z_MIN).
+    """
+    start, goal = np.asarray(q_from, dtype=float), np.asarray(q_to, dtype=float)
+    for fraction in VIA_FRACTIONS:
+        via = start + (goal - start) * fraction
+        if (float(ik.fk(via)[0][2]) >= TCP_Z_MIN and leg_ok(start, via) and leg_ok(via, goal)):
+            return via
+    return None
+
+
+def connectable(q_from, q_to):
+    """Return True if the move q_from -> q_to passes directly or through one via."""
+    return leg_ok(q_from, q_to) or via_between(q_from, q_to) is not None
 
 
 # ----------------------------------------------------------------------------- ID 1 placement
