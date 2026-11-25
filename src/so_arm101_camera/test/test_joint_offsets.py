@@ -527,3 +527,78 @@ def test_the_tool_leaves_out_a_label_on_request(tmp_path, capsys, clean):
     assert code in (0, 2)
     with pytest.raises(ex.InputError):
         ex.select_rows(ex.read_csv_rows(csv0), ('NO_SUCH',))
+
+
+# ----------------------------------------------------------------------------- the S5 reference
+
+def split_reference(out):
+    """Return (main part, reference lines) of the output of the tool."""
+    lines = out.splitlines()
+    marks = [i for i, line in enumerate(lines)
+             if line.startswith('reference (') or line.startswith('low points only')]
+    return ('\n'.join(lines[:marks[0]]), lines[marks[0]:]) if marks else (out, [])
+
+
+def test_the_reference_lines_come_after_the_result_and_give_the_low_fit(tmp_path, capsys, clean):
+    csv0, csv1 = write_session(tmp_path, clean)
+    code = run_tool(csv0, csv1)
+    out = capsys.readouterr().out
+    main, ref = split_reference(out)
+    assert code == 0 and main.rstrip().endswith('result: accepted')
+    assert ref[0].startswith('reference (not used for the result): ID 0 points with the tag at '
+                             'most 0.19 m high, 8 of 15')
+    assert ref[1].startswith('  low points only, increments [deg] (sd): shoulder_lift +2.00 (')
+    assert 'elbow_flex -2.00' in ref[1] and 'wrist_flex +3.00' in ref[1]
+    assert 'sigma factor' in ref[1]
+    assert ref[2].startswith('  residual rms of the main fit [mm]: low ')
+    assert '(8 points), high ' in ref[2] and '(7 points)' in ref[2] and len(ref) == 3
+
+
+def test_with_too_few_low_points_the_reference_is_one_line_and_nothing_else_changes(
+        tmp_path, capsys, clean, monkeypatch):
+    csv0, csv1 = write_session(tmp_path, clean)
+    code = run_tool(csv0, csv1)
+    full = capsys.readouterr().out
+    monkeypatch.setattr(tool, 'LOW_MIN_POINTS', 9)  # 8 low points: now too few
+    code2 = run_tool(csv0, csv1)
+    out2 = capsys.readouterr().out
+    main, ref = split_reference(out2)
+    assert ref == ['low points only: too few (8)']
+    assert code2 == code == 0 and main == split_reference(full)[0]
+
+
+def test_a_failing_reference_fit_does_not_change_the_result_or_the_exit_code(
+        tmp_path, capsys, clean, monkeypatch):
+    csv0, csv1 = write_session(tmp_path, clean)
+    code = run_tool(csv0, csv1)
+    full = capsys.readouterr().out
+    real_fit, calls = tool.jo.fit, []
+
+    def fit(*args, **kwargs):
+        calls.append(1)
+        if len(calls) > 1:  # the second fit is the reference
+            raise jo.FitError('made to fail')
+        return real_fit(*args, **kwargs)
+
+    monkeypatch.setattr(tool.jo, 'fit', fit)
+    code2 = run_tool(csv0, csv1)
+    main, ref = split_reference(capsys.readouterr().out)
+    assert code2 == code == 0 and main == split_reference(full)[0]
+    assert any('low points only: not computed (made to fail)' in line for line in ref)
+
+
+def test_the_reference_is_also_shown_below_a_failed_result_and_keeps_the_exit_code(
+        tmp_path, capsys, clean):
+    csv0, csv1 = write_session(tmp_path, clean, reshot=False)  # no second look: FAILED
+    code = run_tool(csv0, csv1)
+    main, ref = split_reference(capsys.readouterr().out)
+    assert code == 2 and main.rstrip().endswith('result: FAILED (nothing to paste)')
+    assert ref and ref[0].startswith('reference (')
+
+
+def test_the_reference_does_not_write_and_the_threshold_is_a_constant(tmp_path, capsys, clean):
+    assert tool.LOW_TAG_Z_M == 0.19 and tool.LOW_MIN_POINTS == 8
+    csv0, csv1 = write_session(tmp_path, clean)
+    before = listing(tmp_path)
+    run_tool(csv0, csv1)
+    assert listing(tmp_path) == before

@@ -34,6 +34,8 @@ EXIT_OK = 0
 EXIT_ERROR = 1
 EXIT_FAIL = 2
 R_LABEL = re.compile(r'^R\d+')
+LOW_TAG_Z_M = 0.19  # the reference fit uses the ID 0 points whose tag is at most this high
+LOW_MIN_POINTS = 8  # fewer low points than this: the reference is one line ("too few")
 
 
 class Parser(argparse.ArgumentParser):
@@ -180,6 +182,38 @@ def report_lines(result, observations, spots, failures, undetermined, warnings, 
     return lines
 
 
+def reference_lines(chain, offset, observations, spots, result):
+    """
+    Return the lines of the reference (S5): the fit again with the low ID 0 points only.
+
+    Nothing here changes the result of the tool. Low = the tag centre (forward kinematics of the
+    recorded angles) is at most LOW_TAG_Z_M high. Too few low points: one line. A fit that fails:
+    one line (the reasons are not an error of the tool).
+    """
+    heights = [float(tm.fk_tag(chain, np.asarray(o.q, dtype=float), offset)[2])
+               for o in observations]
+    low = [o for o, z in zip(observations, heights) if z <= LOW_TAG_Z_M]
+    if len(low) < LOW_MIN_POINTS:
+        return [f'low points only: too few ({len(low)})']
+    lines = [f'reference (not used for the result): ID 0 points with the tag at most '
+             f'{LOW_TAG_Z_M} m high, {len(low)} of {len(observations)}']
+    try:
+        part = jo.fit(chain, offset, low, spots)
+        lines.append('  low points only, increments [deg] (sd): ' + ', '.join(
+            f'{n} {part.delta_deg[n]:+.2f} ({part.delta_sd_deg[n]:.2f})' for n in jo.FIT_JOINTS)
+            + f'; rms {part.rms_m * 1000:.2f} mm, sigma factor {part.sigma_factor:.2f}')
+    except (jo.FitError, ValueError, np.linalg.LinAlgError) as exc:
+        lines.append(f'  low points only: not computed ({exc})')
+    residual = np.asarray(result.residual_m, dtype=float)
+    below = [r for r, z in zip(residual, heights) if z <= LOW_TAG_Z_M]
+    above = [r for r, z in zip(residual, heights) if z > LOW_TAG_Z_M]
+    lines.append('  residual rms of the main fit [mm]: low ' + f'{ex.rms(np.array(below)) * 1000:.2f}'
+                 f' ({len(below)} points), high '
+                 + (f'{ex.rms(np.array(above)) * 1000:.2f} ({len(above)} points)' if above
+                    else 'none'))
+    return lines
+
+
 def main(argv=None):
     """Run the tool and return the exit code."""
     args = build_parser().parse_args(argv)
@@ -219,6 +253,14 @@ def main(argv=None):
         print(f'refused: {exc}')
         return EXIT_FAIL
     failures, undetermined, warnings = jo.judge_fit(result, observations, spots)
+
+    def show_reference():
+        """Print the reference below the result (it never changes the result or the exit code)."""
+        try:
+            for line in reference_lines(chain, offset, observations, spots, result):
+                print(line)
+        except Exception as exc:  # pylint: disable=broad-except
+            print(f'low points only: not computed ({exc})')
     # --- the session checks: R seen again and again (the camera), the same spot seen twice (ID 1)
     drifts = []
     if len(r_rows) > 1:
@@ -251,9 +293,11 @@ def main(argv=None):
     if reasons:
         print('session INVALID: ' + ', '.join(reasons))
         print('no result is shown')
+        show_reference()
         return EXIT_FAIL
     if failures:
         print('result: FAILED (nothing to paste)')
+        show_reference()
         return EXIT_FAIL
     new_values = jo.new_zero_offsets(recorded, result, undetermined)
     r_link, t_link = ex.camera_link_pose(
@@ -263,6 +307,7 @@ def main(argv=None):
     for line in paste_lines(recorded, result.delta_deg, new_values, undetermined, text):
         print(line)
     print('result: accepted' + (f' (with {len(warnings)} warning)' if warnings else ''))
+    show_reference()
     return EXIT_OK
 
 
