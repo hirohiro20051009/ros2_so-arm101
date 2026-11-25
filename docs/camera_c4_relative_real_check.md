@@ -102,10 +102,10 @@ python3 -u tools/camera_auto_run.py --help
 
 ```bash
 ls $D/s1_coarse_n.log
-python3 -u tools/camera_auto_run.py coarse --session $D 2>&1 | tee -i $D/s1_coarse_n.log; echo "exit=${PIPESTATUS[0]}"
+printf 'n\n' | python3 -u tools/camera_auto_run.py coarse --session $D 2>&1 | tee -i $D/s1_coarse_n.log; echo "exit=${PIPESTATUS[1]}"
 ```
 
-承認の画面（`Approve this whole list? ... [Enter = yes, n = no]`）で、**`n` と Enter**。
+**この回は `printf 'n\n'` で `n` を流し込む**（Enter の押し間違いで腕が動くのを防ぐため。**S4 で実際に起きた**）。承認の画面（`Approve this whole list? ... [Enter = yes, n = no]`）に `n` が入り、`approval: no` と出て終わる。入力が先に尽きても（EOF）「承認なし」として止まる（`EOFError` にならない。試験で確かめた）。終了コードは、パイプの 2 番目（道具）の `PIPESTATUS[1]` で読む。
 
 | 終わったことの確かめ方（出力のどこを見るか） | 意味 | 止める条件 |
 |---|---|---|
@@ -155,7 +155,7 @@ ls $D/s3_r_move.log $D/s3_r_move.csv
 python3 -u tools/ik_move_run.py --joints-deg <同じ 5 つの値> --csv $D/s3_r_move.csv 2>&1 | tee -i $D/s3_r_move.log; echo "exit=${PIPESTATUS[0]}"
 ```
 
-**腕を支え、12 V の近くに片手。** 送信の確認で、内容を見てから Enter。
+**腕を支え、12 V の近くに片手。** 送信の確認で、内容を見てから Enter。**`ik_move_run` の確認は 2 回ある**（`Start from this state? Plan the move …` と `Send this trajectory? …`）。**どちらにもタイムアウトがある**（30 秒。`step_runner.CONFIRM_TIMEOUT`、`ik_move.py:605-608`。答えが無ければ `NOT_CONFIRMED` で、何も送らずに止まる。1 回目は `ik_move.py:671`、2 回目は `ik_move.py:702`）。1 回目は計画を作るだけで、腕は動かない。2 回目の Enter で腕が動く。
 
 | 終わったことの確かめ方 | 止める条件 |
 |---|---|
@@ -257,7 +257,8 @@ python3 -u tools/camera_auto_run.py auto --session $D 2>&1 | tee -i $D/s6_auto.l
 
 - **`the arm is not at R (over 0.06 rad from the nominal R)` の行が出たら**、腕が名目の R から 0.06 rad を超えてずれている。**報告**（表示だけ。道具は止まらない。未検査かどうかは、R1 との比較 0.0075 rad だけで決まる）。
 - **`STOP at …` の後に、同じ `--session` で auto をやり直す**（決定 M・N。条件: `session INVALID` が出ていない。ID 1 の 2 か所と R1・R2 が記録済み）:
-  1. **腕を支える。** 腕は止まった点にいる。**R から離れているので、T へ戻す**: `python3 -u tools/ik_move_run.py --joints-deg 0 -22 30 83 0 --dry-run`（`--dry-run` を見てから、別に外して実行。`--csv $D/s6_back_t.csv`。拒否されたら RViz で T へ。書く前に `ls`）。
+  0. **腕が R にいるとき**（例: 全部記録済みで、`via_end` の前に止まった、など）は、**T を経由して戻す段（1・2）は要らない**。auto の入口は、腕が R から 0.06 rad 以内かを確かめるだけ（`REFUSED: the arm is not at R` が出なければ、3 へ進む）。
+  1. **腕が R から離れているとき**: **腕を支える。** 腕は止まった点にいる。**R から離れているので、T へ戻す**: `python3 -u tools/ik_move_run.py --joints-deg 0 -22 30 83 0 --dry-run`（`--dry-run` を見てから、別に外して実行。`--csv $D/s6_back_t.csv`。拒否されたら RViz で T へ。書く前に `ls`）。
   2. **T から R へ**（段 3a と同じ。R のコマンドは `state.json` の選んだ R、または段 2 の出力から）。`REACHED` か、各関節 0.06 rad 以内の `SHORT`。
   3. **台紙に触れない。** 同じコマンドをもう一度（ログは `s6_auto_2.log` のように別名。書く前に `ls`）: `python3 -u tools/camera_auto_run.py auto --session $D 2>&1 | tee -i $D/s6_auto_2.log; echo "exit=${PIPESTATUS[0]}"`。最初に `auto goes on after a stop (…); already recorded: [...]` の行が出る。
   4. **承認の一覧には、記録済みの点（とそのための via）は出ない。腕は記録済みの点へ動かない**（決定 N）。残りの点だけを R から回る。**14 点がすべて記録済みなら、一覧は `via_end`（T）、`home_end`（R）の 2 脚だけ**（腕はすでに R にいるので、`home` の脚は無い）。記録済みの点の関節角が、選び直した点と 0.06 rad を超えて違うと `refused: P… was recorded at other joint angles …`（何も動かない。報告）。
