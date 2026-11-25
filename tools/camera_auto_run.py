@@ -54,6 +54,7 @@ CAMERA_LINK = 'camera_link'
 OPTICAL_FRAME = 'camera_color_optical_frame'
 EXTRA_TIMEOUT = 5.0
 FLUSH_SECONDS = 0.3
+JOINTS_WAIT_SECONDS = 1.0  # read_joints waits at most this long for a fresh /joint_states
 TF_DEPTH = 100
 APPROVE_TIMEOUT = 120.0  # s, the approval of a whole list
 ID1_TAG = 1
@@ -129,6 +130,11 @@ class CamNode(Node):
     def read_joints(self):
         for _ in range(5):
             rclpy.spin_once(self, timeout_sec=0.0)
+        # right after the node is made DDS may not be connected yet: wait up to 1 s for a fresh one
+        end = time.monotonic() + JOINTS_WAIT_SECONDS
+        while (rclpy.ok() and time.monotonic() < end
+               and not sr.is_fresh(self._q_at, time.monotonic())):
+            rclpy.spin_once(self, timeout_sec=0.05)
         return self._q, self._q_at
 
     def flush(self):
@@ -568,8 +574,10 @@ def cmd_auto(ctx, mnode):
         au.save_state(paths, state)
         return stopped.exit_code
     # back at R: the second look at ID 1 spot 2 and the third R
-    if not au.at_pose(ctx.joints(), cand['q_deg'], tol=jo.R_Q_MAX_RAD):
-        ctx.event('the arm is not at R: the R comparison will say "not checked"')
+    if not au.at_pose(ctx.joints(), cand['q_deg']):
+        # display only: "not checked" is decided by jo.r_drift (measured R1 against measured R3)
+        ctx.event(f'the arm is not at R (over {au.AT_POSE_TOL_RAD} rad from the nominal R): '
+                  'the R comparison will probably say "not checked"')
     s2b = ctx.measure(ID1_TAG, au.FRAMES_ID1)
     r3 = ctx.measure(ctx.mount.tag_id, au.FRAMES_R)
     if not ctx.seen(s2b, ID1_TAG) or not ctx.seen(r3):

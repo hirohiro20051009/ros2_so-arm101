@@ -321,7 +321,22 @@ def test_the_route_back_through_t_is_refused_when_one_ik_move_cannot_do_it():
 def test_auto_goes_back_through_t_and_checks_r_with_the_tolerance_of_r_drift():
     text = (ROOT / 'tools' / 'camera_auto_run.py').read_text(encoding='utf-8')
     assert 'return_via_deg=au.T_Q_DEG' in text
-    assert "au.at_pose(ctx.joints(), cand['q_deg'], tol=jo.R_Q_MAX_RAD)" in text
+    assert "au.at_pose(ctx.joints(), cand['q_deg'])" in text
+    assert 'tol=jo.R_Q_MAX_RAD' not in text  # the display uses the default; r_drift decides
+
+
+def test_the_last_three_legs_of_the_route_are_home_via_end_home_end_and_not_optional():
+    legs = au.make_route(CHAIN, T_DEG, [(ps.COARSE_Q_DEG[0], 'X1', 'pick', True)],
+                         return_via_deg=au.T_Q_DEG)
+    assert [leg.label for leg in legs[-3:]] == ['home', 'via_end', 'home_end']
+    assert not legs[-2].optional and not legs[-1].optional
+
+
+def test_an_elbow_0_03_rad_off_the_nominal_r_is_at_pose_by_default_not_with_r_q_max():
+    q = np.radians(T_DEG)
+    q[2] += 0.03
+    assert au.at_pose(q, T_DEG)
+    assert not au.at_pose(q, T_DEG, tol=jo.R_Q_MAX_RAD)
 
 
 # ------------------------------------------------------------------------------ the advice
