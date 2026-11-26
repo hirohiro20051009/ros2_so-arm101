@@ -16,7 +16,8 @@
   アクティブなゴール・verify_command をやり直す。Enter の待ちは 30 秒。--auto N は最初のステップのあと N ステップを
   Enter なしで送る（AT_LIMIT と HOLD は Enter に戻る）。--yes は無い。
 - ゴールをキャンセルしない（キャンセルは測った位置で保持して垂れる）。Ctrl-C は何も送らず、何も取り消さず、終了する
-  （終了コード 130。進行中のゴールは指令まで進む）。急ぐときは手順書の止め方 S1〜S6。
+  （終了コード 130。進行中のゴールは指令まで進む）。急ぐときは、腕を支えて launch を止めるか 12 V を切る
+  （腕が落ちる。docs/manual/stop_procedures.md の 0 章）。
 - SUCCEEDED は到達の根拠にしない（open_loop_control: true）。止まってから測った関節角で判定する。
 - moveit は /move_action に plan_only で計画させ、その軌道を検査してから /execute_trajectory で実行する。
   軌道の最初の点が q_desired から 0.005 rad を超えてずれるときは実行しない。Scaling は 0.1 固定。
