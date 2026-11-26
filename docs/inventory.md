@@ -4462,3 +4462,7 @@ dc64091 で、`docs/records/camera_c4_s5_results.md`（新規。S5 のデータ 
 - **試験**（ROS は起動していない。`bash -c` の非対話の bash で、実機の Ctrl-C は使っていない）: 終了 0・`sh -c 'exit 3'`・`printf | sh -c 'read x; exit 5'` の 3 通りで、ログの最後の行が `exit=0`・`exit=3`・`exit=5` になり、端末にも出た。`timeout -s INT 1 sleep 5` は `exit=124`（`timeout` 自身の終了コード。`--preserve-status` では `exit=130`）。**端末の Ctrl-C は、パイプ全体（`tee -i` は無視する）に SIGINT が届くので、`timeout -s INT`（1 つのプロセスだけに送る）とは送り先が違い、この試験では確かめていない**。
 - **同名のログの再利用**: 手順書は、再実行の段ごとに別名にして、書く前に `ls` で無いことを確かめる（`s6_auto_2.log`、`s6b_rlast_2.log`、`s5_spot1_2.log`、`s3_back_t*.log`）。1 つ目の `tee -i` は上書きなので、**同名にすると前の `exit=` の行も消える**（試験で、`exit=3` の入っていたログが 2 回目の実行で `exit=0` の 1 行になった）。追記（`-a`）にはしていない: 追記だと、1 つのログに複数回の実行が混ざる。
 - **残り**: `docs/manual/large_move_real_check.md` の 94・101 行は、古い書き方のまま（同じ書き方の残り）。`servo_real_check.md` などで同じ書き方があるかは、見ていない。
+
+## S5 の結果の記録: 8 節の誤りに注を足した（2026-11-26）
+
+`docs/records/camera_c4_s5_results.md` の 8 節の `auto_session.py:794-804` の文（events.log に手で足すと道具が止まる、の趣旨）は誤り。文は書き換えず、直後に注を 1 行足した。元の内容は直前のコミット bf8be2b から取り出せる。
