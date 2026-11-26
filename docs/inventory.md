@@ -4660,3 +4660,12 @@ dc64091 で、`docs/records/camera_c4_s5_results.md`（新規。S5 のデータ 
 - **S4・S5 の meta（凍結。読むだけ）**: `tag` ブロックも `tags_yaml_sha256` も無く、`tag_mount.tag_size_m: 0.06` だけ。両方なしは 60 mm として通る。
 - **scale の判定**: `abs(scale - 1) <= SCALE_APPLY_MAX + SCALE_APPLY_TOL`（1e-9。0.995 は浮動小数で 1 - 0.995 = 0.0050000000000000044 になり、許容幅が無いと境界が外れるため）。表示は 4 桁なので、0.99496 は `scale 0.9950: … NOT met` と出る。
 - **試験結果の消去（git 管理外）**: 全体試験の前に `build/*/test_results/` だけを消して流し直した（`build/` 全体・`install/`・`log/`・`Testing/` は消していない）。消す前の件数（xunit の testcase の数）: bringup 41、calibration 236、camera 821、hardware 149、ik 649、計 1896（基準 1891 + 足した 5）。`colcon test-result` の 1970 は、これに各パッケージの `Testing/<日時>/Test.xml`（ctest の要約。bringup 6・calibration 9・camera 26・description 2・hardware 6・ik 25、計 74）を足した数で、同じ試験を二重に数えている。
+
+## 「記録して進む」第 1 段: `RunResult` に拒否のコード `reasons` を足した（2026-11-26。HEAD 21504a7 の作業ツリー）
+
+- **戻し先**: この段の直前のコミット 21504a7 から取り出せる（変えたのは `step_runner.py`・`ik_move.py`・`test_ik_move_loop.py` の 3 ファイルだけ。削除なし）。
+- **変えたもの**: `step_runner.RunResult` に `reasons: tuple = ()` を最後の欄として追加。`ik_move._Stop` に `codes=()` を追加し、`START_REFUSED`（`plan.reasons`）と `PLAN_REFUSED`（`check.reasons`）の `raise` だけが渡す。`MoveLoop.run` が `RunResult` に載せる。ほかの停止・中断は空のまま。呼び出し側（`tools/`・`auto_session`）と `recheck_before_send` は変えていない。
+- **試験**: 全体 1899 件（21504a7 の 1896 件から ik が +3: 649 → 652。bringup 41・calibration 236・camera 821・hardware 149 は同じ）。失敗 0。`build/*/test_results/` だけを消して流し直した（`build/`・`install/`・`log/` は消していない）。照合 3 本（`check_exit_codes.py` 25 定数 12 行・`check_warnings.py` 13 定数 23 文言・`check_integration.py` 118 件）OK。
+- **後で直す候補**:
+  - `PICK_MIN_N`・`TOTAL_MIN_N` は記録した点の数で判定するが、fit は `stable`・`cam_n`・`cam_std_z` でさらに外す（S5 は picks 13 点 → fit に 10 点）。今回は直さない。
+  - 飛ばす処理の第 3 段で、via・mid の脚（`Leg.kind` が `via`・`mid`）の拒否は、飛ばせる理由でも止める（今の決定）。会場で実際に出たら見直す。

@@ -528,11 +528,12 @@ class PlanResult:
 
 
 class _Stop(Exception):
-    def __init__(self, reason, detail='', exit_code=sr.EXIT_STOPPED):
+    def __init__(self, reason, detail='', exit_code=sr.EXIT_STOPPED, codes=()):
         super().__init__(reason)
         self.reason = reason
         self.detail = detail
         self.exit_code = exit_code
+        self.codes = tuple(codes)  # the codes of a refusal (START_REFUSED, PLAN_REFUSED)
 
 
 class MoveLoop:
@@ -634,7 +635,8 @@ class MoveLoop:
             self.row.setdefault('note', '%s: %s' % (stop.reason, stop.detail))
             if not self.dry_run:
                 self._log()
-            return sr.RunResult(stop.exit_code, stop.reason, None, self.sent, stop.detail)
+            return sr.RunResult(stop.exit_code, stop.reason, None, self.sent, stop.detail,
+                                stop.codes)
         except KeyboardInterrupt:
             detail = ('a goal was in flight; it is not cancelled and goes on to its end'
                       if self.in_flight else 'no goal was in flight')
@@ -667,7 +669,8 @@ class MoveLoop:
                         joint_move_max=(None if plan.joint_move is None
                                         else float(np.max(plan.joint_move))))
         if not plan.ok:
-            raise _Stop('START_REFUSED', ' / '.join(plan.details), sr.EXIT_START_REFUSED)
+            raise _Stop('START_REFUSED', ' / '.join(plan.details), sr.EXIT_START_REFUSED,
+                        plan.reasons)
         if self.dry_run:
             self._say('DRY-RUN: the goal passes every check. Nothing was planned or sent.')
             return sr.RunResult(sr.EXIT_OK, 'DRY_RUN', None, 0)
@@ -701,7 +704,8 @@ class MoveLoop:
                         first_vs_meas=c.first_vs_meas, last_vs_cmd=c.last_vs_cmd,
                         path_min_z=check.path.min_z)
         if not check.ok:
-            raise _Stop('PLAN_REFUSED', 'nothing was executed (%s)' % ','.join(check.reasons))
+            raise _Stop('PLAN_REFUSED', 'nothing was executed (%s)' % ','.join(check.reasons),
+                        codes=check.reasons)
         self.stage = 'confirm_send'
         self._confirm('Send this trajectory? [Enter = yes, n = end]')
         self._check_run_time(t0)

@@ -475,3 +475,29 @@ def test_a_joint_goal_moves_the_arm_to_the_integer_degrees_of_t():
     result = loop.run()
     assert result.reason == 'REACHED'
     assert np.allclose(arm.meas, np.radians([0, -22, 30, 83, 0]), atol=1e-12)
+
+
+# ------------------------------------------------------------- the codes of a refusal (reasons)
+
+def test_a_run_result_has_no_reasons_unless_they_are_given():
+    assert sr.RunResult(1, 'x', None, 0, 'd').reasons == ()
+    assert sr.RunResult(sr.EXIT_OK, 'REACHED').reasons == ()
+
+
+def test_a_refused_start_carries_the_codes_of_the_goal_plan():
+    loop, _, _, _ = _loop(goal=None, offset=(0.0, 0.16, 0.0))
+    result = loop.run()
+    assert result.reason == 'START_REFUSED' and 'MOVE_TIP_TOO_FAR' in result.reasons
+    assert isinstance(result.reasons, tuple)
+
+
+def test_a_refused_plan_carries_its_reasons_and_the_other_stops_carry_none():
+    arm = FakeArm(T_MEAS)
+    arm.desired = T_MEAS + np.array([0.0, 0.0, -0.07, 0.0, 0.0])
+    loop, _, _, _ = _loop(arm=arm)
+    result = loop.run()
+    assert result.reason == 'PLAN_REFUSED' and 'FIRST_DESIRED' in result.reasons
+    arm = FakeArm(T_MEAS)
+    loop, _, _, _ = _loop(arm=arm, sender=FakeSender(arm, plan_ok=False))
+    result = loop.run()
+    assert result.reason == 'PLAN_FAILED' and result.reasons == ()

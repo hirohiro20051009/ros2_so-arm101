@@ -527,6 +527,7 @@ class RunResult:
     outcome: object = None
     sent: int = 0
     detail: str = ''
+    reasons: tuple = ()  # the codes of a refusal (START_REFUSED, PLAN_REFUSED); () otherwise
 
 
 class _Stop(Exception):
