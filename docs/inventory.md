@@ -4536,3 +4536,59 @@ dc64091 で、`docs/records/camera_c4_s5_results.md`（新規。S5 のデータ 
 
 `docs/reference/exit_codes.md` を新しく書いた（97 行。行番号は置かない）。照合: 定数 25 件の値をコードの定義と 1 件ずつ照合（問題 0）。確認済み（Python 3.10.12）: `raise KeyboardInterrupt` は 130（サブプロセスでは returncode -2）、`sys.exit("x")` は 1、`kill -9 $$` は 137、`--nosuchflag` は 12 道具のうち 10 が 2、2 つ（`camera_offsets_fit_run`・`zero_offset_fit_run`）が 1。`diff_mode.py` の `branch_of_q` の `return 0 if beta > 0.0 else 1` は、肘の枝を返す関数で、終了コードではない。
 
+## 止め方の手順書: 出典の行の移動 その 3（2026-11-26）
+
+決まり（CLAUDE.md の末尾に 1 行足した）: 書き換わるファイル（src・tools・docs）は、行番号で引かない。節の名前・節の番号・定数の名前・関数の名前で引く。凍結した実機のログ（`~/so_arm101_check/` の下）は、行で引いてよい。`docs/manual/stop_procedures.md` の、manual どうしの行と records の行を、節の名前に置き換えた（records のうち、見出しに番号が無いものは、見出しの名前）。**置き換え前の行は、コミット 8623a11 の `stop_procedures.md`（行番号はそのファイルのもの）。** 対応（前 → 後。節は、参照先のファイルの 8623a11 の時点の見出し）:
+
+- `docs/manual/large_move_real_check.md:59-67` → docs/manual/large_move_real_check.md の「止め方」
+- `docs/records/camera_c2_real_check.md:52-60` → docs/records/camera_c2_real_check.md の「止め方」
+- `docs/records/zero_offset_calib_real_check.md:75-80` → docs/records/zero_offset_calib_real_check.md の「止め方と中止の基準」
+- `docs/records/servo_real_check.md:73-75` → docs/records/servo_real_check.md の「停止したあとの確認」
+- `docs/manual/vr_follow_quickstart.md:193-198` → docs/manual/vr_follow_quickstart.md の「7. 停止の手順」
+- `docs/manual/camera_c4_s5_real_check.md:389-394` → docs/manual/camera_c4_s5_real_check.md の「段 8. 停止」
+- `docs/manual/feetech_write_check.md:12-15` → docs/manual/feetech_write_check.md の「共通の約束」の項目 1
+- `docs/records/gripper_stage1_real_check.md:143-147` → docs/records/gripper_stage1_real_check.md の「7. 止め方」
+- `docs/records/zero_offset_apply_real_check.md:38-44` → docs/records/zero_offset_apply_real_check.md の「共通の止める条件」
+- `docs/records/camera_c4_real_check.md:31-35` → docs/records/camera_c4_real_check.md の「共通の止める条件」
+- `docs/records/p6_real_check.md:31-37` → docs/records/p6_real_check.md の「共通の止める条件」
+- `servo_real_check.md:25` → servo_real_check.md の「共通の約束」の項目 8
+- `docs/manual/vr_follow_quickstart.md:199-205` → docs/manual/vr_follow_quickstart.md の「7. 停止の手順」
+- `docs/manual/camera_c4_s5_real_check.md:394-405` → docs/manual/camera_c4_s5_real_check.md の「段 8. 停止」の項目 4
+- `docs/manual/feetech_write_check.md:13・20` → docs/manual/feetech_write_check.md の「共通の約束」の項目 2・「共通の約束」の項目 8
+- `docs/manual/calibration_new_arm_remote.md:199-203` → docs/manual/calibration_new_arm_remote.md の「8. 読み取り専用で起動 → [diag] の確認 → 停止」
+- `camera_c4_s5_real_check.md:48` → camera_c4_s5_real_check.md の「1.2 そのほか」の項目 2
+- `vr_follow_quickstart.md:170-172` → vr_follow_quickstart.md の「6. 状態と止まる条件、再開」
+- `docs/records/p6_real_check.md:412-443` → docs/records/p6_real_check.md の「5. 終わり」の項目 1
+- `docs/manual/feetech_write_check.md:263-272` → docs/manual/feetech_write_check.md の「W4. MoveIt」
+- `camera_real_check.md:61` → camera_real_check.md の「止め方」
+- `camera_c2_real_check.md:61` → camera_c2_real_check.md の「止め方」
+- `camera_c4_s5_real_check.md:394` → camera_c4_s5_real_check.md の「段 8. 停止」の項目 4
+- `servo_real_check.md:39-43` → servo_real_check.md の「止め方の表」
+- `gripper_stage1_real_check.md:152` → gripper_stage1_real_check.md の「7. 止め方」
+- `feetech_write_check.md:14-15・286-288` → feetech_write_check.md の「共通の約束」の項目 3・「ログの読み方」
+- `feetech_write_check.md:20` → feetech_write_check.md の「共通の約束」の項目 8
+- `vr_follow_quickstart.md:205` → vr_follow_quickstart.md の「7. 停止の手順」
+- `camera_c4_s5_real_check.md:405` → camera_c4_s5_real_check.md の「段 8. 停止」
+- `vr_follow_quickstart.md:201` → vr_follow_quickstart.md の「7. 停止の手順」
+- `camera_c4_s5_real_check.md:398` → camera_c4_s5_real_check.md の「段 8. 停止」
+- `calibration_new_arm_remote.md:200` → calibration_new_arm_remote.md の「8. 読み取り専用で起動 → [diag] の確認 → 停止」
+- `servo_real_check.md:32-35` → servo_real_check.md の「止め方の表」
+- `camera_c2_real_check.md:59` → camera_c2_real_check.md の「止め方」
+- `camera_c4_s5_real_check.md:416-` → camera_c4_s5_real_check.md の「3. 止まったときの表」
+- `camera_c4_relative_real_check.md:333-` → camera_c4_relative_real_check.md の「3. 止める条件」
+- `p6_real_check.md:31-37` → p6_real_check.md の「共通の止める条件」
+- `servo_real_check.md:36` → servo_real_check.md の「止め方の表」
+- `large_move_real_check.md:59-67` → large_move_real_check.md の「止め方」
+- `servo_real_check.md:37・39-43` → servo_real_check.md の「止め方の表」
+- `calibration_new_arm_remote.md:201` → calibration_new_arm_remote.md の「8. 読み取り専用で起動 → [diag] の確認 → 停止」
+
+手で直した 3 か所: `feetech_write_check.md:263-272` → 「W4. MoveIt（RViz）から」の「止め方」の項、`servo_real_check.md` の `:203・261・312・323` と `:73-` → 「R3. 停止の確認」・「W2」・「W4. 停止の試験」・「W5」・「停止したあとの確認」。残したもの: 実機のログの行（`a_arm_launch.log:1099` など）。外した文は、直前のコミットから取り出せる。
+
+**他の manual に、同じ形の参照がある（件数だけ。今は直さない。8623a11 の時点）**: `calibration_new_arm_remote.md` は、`.md:N` が 4、コードの `ファイル:N` が 15。`camera_c4_s5_real_check.md` は、コードの `ファイル:N` が 8、バッククォートの `` `:N` `` が 24。`large_move_real_check.md` は、`.md:N` が 17、`` `:N` `` が 5。`feetech_write_check.md`・`vr_follow_quickstart.md` は 0。
+
+## 後の候補（2026-11-26。今は直さない）
+
+- `tools/camera_verify_run.py` の docstring が、3 を「腕が動いている・タグが古い」と書くのに、コードで 3 を返す定数は `record.EXIT_NOT_SEEN`（タグが見えない）。文言と定数名のずれ（`docs/reference/exit_codes.md` の 5 章）。
+- argparse の引数エラーの 2 が、道具の「拒否・STOP」の 2 と重なる（12 の道具のうち 10 が 2、`camera_offsets_fit_run`・`zero_offset_fit_run` は 1）。一般リリースの整理で、値を分けるか検討する。
+- 照合スクリプト `docs/reference/check_exit_codes.py`: 道具ごとの「返す値」は、定義済みの値の範囲にあるかだけを見ている（実際に返るかは見ていない）。
+
