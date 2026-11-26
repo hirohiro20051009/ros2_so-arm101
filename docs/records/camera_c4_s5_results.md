@@ -149,7 +149,7 @@ S5 の**後**の道具・手順書の直し（上の表の外。S5 は実行し�
 - `follower_calibration_sha256: 4b1322142b86a9fdf193d5b3ef403304e61b11e3b35f1c600e220d754c26bf6e`: S5 の `id0.csv.meta.yaml:9`・`id1.csv.meta.yaml:9`・`rstill.csv.meta.yaml:9`、S4 の（`~/so_arm101_check/c4_s4_20261125/`）同じ 3 つの meta の `:9`。**S4 と S5 は同じ校正値**（elbow_flex の `zero_offset_deg` −6.3、ほかは 0。`id0.csv.meta.yaml:10-15`）。
 - 道具は、セッションの中の変更を拒否するが、**セッションをまたぐ一致は比べない**（`docs/inventory.md` の「docs の整理」の節）。S5 の開始のときに手順書の表と比べた記録は、`events.log` にも `$D` にも無い。比べたのは、この記録を書いたときが最初（上の meta の値の一致）。
 - **校正値を変えて撮るセッションの理由は、その記録の `docs/records/` に書く**（`$D` と `events.log` には書かない。`auto_session.py:794-804`）。手順書の段 2-c の表は、段 4b で済み（2-c は今の値を 1 行だけ持ち、この節を参照する）。
-  - 注（HEAD bf8be2b で `grep -n` して確かめた。行番号は 0dfe0d9 の値で、`src/` は両者で同じ）: 上の文の `auto_session.py:794-804` の趣旨（events.log に手で足すと道具が止まる）は**誤り**。道具が手での変更を検出するのは、`state.json` の `files` の sha256（`auto_session.py:803-805`）、`state.json` 自身（`:797-802`・`:806-810`）、`*.meta.yaml` の identity（`record.py:365-369`）。`events.log` は読まない（`:814-817` は追記だけ）。正しい説明は、手順書の段 2-c と `docs/inventory.md` にある。
+  - 注（HEAD bf8be2b で `grep -n` して確かめた。行番号は 0dfe0d9 の値で、`src/` は両者で同じ）: 151 行の文の趣旨（理由は `$D`・`events.log` に書かない）は正しい。**誤りは、根拠に引いている `auto_session.py:794-804` の読み方**（events.log に手で足すと道具が止まる、という読み方）。道具が手での変更を検出するのは、`state.json` の `files` の sha256（`auto_session.py:803-805`）、`state.json` 自身（`:797-802`・`:806-810`）、`*.meta.yaml` の identity（`record.py:365-369`）。`events.log` は読まない（`:814-817` は追記だけ）。正しい説明は、手順書の段 2-c と `docs/inventory.md` にある。
 
 ## 9. 未確認の一覧
 
