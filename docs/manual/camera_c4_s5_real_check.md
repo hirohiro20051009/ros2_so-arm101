@@ -12,14 +12,14 @@ S5 を実施した版（0690d72〜8f52353 の間。途中で 3 回書き換わ�
 |---|---|
 | 実行 | dry-run と実行は**別のコマンド**。腕を支える。**動いている間は、片手を 12 V の電源の近くに置く**。硬いものを掴んだまま長く置かない |
 | 向きの言葉 | 道具の警告の向きは、**台座から腕の前を向いて**: 前 = +x（腕の先端の向き）、後ろ = −x（台座寄り）、**左 = +y、右 = −y**。画像の左右（カメラから見て）ではない |
-| 止め方 | **止め方は `docs/manual/stop_procedures.md`（0 章の表）と同じ。** 確認の画面では `n` と Enter（何も送らずに終わる。終了コード 2）。**道具の Ctrl-C は、次の移動を送らないだけで、送った後のゴールは止めない**（最後まで進む。終了コード 130）。**動いている最中に止める**: **「launch を止める」**（`stop_procedures.md` の 2 章）= 端末 A（launch）で Ctrl-C を 1 回（トルク OFF で腕が落ちるので、**腕を支える**）、**「12 V を切る」**（同 0 章・6 章）= 最後の手段（切った後は USB をつなぎ直して、起動し直す）。**2 回目の Ctrl-C は打たない**（同 3 章）。**止めるだけが目的のときは、腕を支えることだけをする。出発点へ戻す段は入れない** |
+| 止め方 | **止め方は `docs/manual/stop_procedures.md`（0 章の表）と同じ。** 確認の画面では `n` と Enter（何も送らずに終わる）。**道具の Ctrl-C は、次の移動を送らないだけで、送った後のゴールは止めない**（最後まで進む）。終了コードの意味は `docs/reference/exit_codes.md`。**動いている最中に止める**: **「launch を止める」**（`stop_procedures.md` の 2 章）= 端末 A（launch）で Ctrl-C を 1 回（トルク OFF で腕が落ちるので、**腕を支える**）、**「12 V を切る」**（同 0 章・6 章）= 最後の手段（切った後は USB をつなぎ直して、起動し直す）。**2 回目の Ctrl-C は打たない**（同 3 章）。**止めるだけが目的のときは、腕を支えることだけをする。出発点へ戻す段は入れない** |
 | COMMUNICATION LOST・FAULT | **腕を支えて**12 V を切り、USB をつなぎ直して、起動し直す（`stop_procedures.md` の 0 章。`COMMUNICATION LOST` は常に 12 V） |
 | ID 1 の置き直しの間 | **腕に触れない・押さない**（R の関節角が変わり、「カメラが動いていない」の確認が崩れる） |
 | 名前・パターンで止めない | `pkill`・`killall`・`kill -9` は使わない。止めるのは Ctrl-C だけ |
 | 止めた後 | `ps` と `ros2 node list --no-daemon` の**両方**で残りが無いことを確認する。`ros2 daemon` には触らない（stop・start をしない） |
 | 新しい端末 | conda を activate していない端末。**`source ~/ros2_so-arm101/install/setup.bash`**（下の「端末の準備」）。**`ROS_DOMAIN_ID` は設定しない**（87 はモック専用） |
 | `--no-daemon` | `ros2 topic`・`ros2 node`・`ros2 param` には付ける。`ros2 control list_controllers` と `ros2 topic hz` は受け付けないので付けない |
-| 同名のファイル | **書く前に `ls` で同名が無いことを確かめる**（`No such file or directory` が出るのが正常）。`tee -i` は上書きする（前のログの `exit=` の行も消える。同名で撮り直す段は別名にする: `s2_coarse_2.log` のように）。**ログの最後の行は `exit=N`**（コマンドの終了コード。端末にも出る。`rc=` に控えて、`tee -ia` で同じログへ追記している） |
+| 同名のファイル | **書く前に `ls` で同名が無いことを確かめる**（`No such file or directory` が出るのが正常）。`tee -i` は上書きする（前のログの `exit=` の行も消える。同名で撮り直す段は別名にする: `s2_coarse_2.log` のように）。**ログの最後の行は `exit=N`**（コマンドの終了コード。意味は `docs/reference/exit_codes.md`。`rc=` に控えて、`tee -ia` で同じログへ追記している） |
 | コードと設定 | **この手順では何も変えない。** 気になることは報告だけ。**反映（`zero_offset_deg` と外部パラメータの書き込み）はこの手順の外**（計画 7 章・7.1 節。別の承認） |
 
 **止め方の根拠**: `docs/manual/stop_procedures.md`（出典は各節の末尾。元は `docs/manual/large_move_real_check.md` の「止め方（先に読む）」、`docs/records/zero_offset_apply_real_check.md`、`docs/records/camera_c4_real_check.md`）。
@@ -39,7 +39,7 @@ S5 を実施した版（0690d72〜8f52353 の間。途中で 3 回書き換わ�
 - **箱を省いて机の面から測ってはいけない。** 長く出て、条件を満たすように見える（会場の例の 0.77 m が、机の面から測ると約 0.83 m で、約 6〜7 cm 長い）。
 - **会場の置き方の例**: 台座の中心から前へ 80 cm、机の面から高さ 60 cm（作業領域の中心から約 0.77 m。計画 5.0 節の表で、y −0.30〜+0.30 のどこでも R の候補が 350 通り以上）。これは**例**で、条件は上の表。
 - **家のカメラ（C3-b。+y 側。x 0.45、y 0.31、z 0.64）**: 距離 0.66 m、高さ 0.64 m、作業領域の 5 点が画角に入る。**すべての条件を満たす**（試験 `test_the_home_camera_meets_every_condition_of_the_procedure`）。
-- **道具の警告（`coarse` の最後。手順書の条件と同じ値）**: 距離 0.63 m 未満（`CAMERA_TOO_CLOSE`）、**0.82 m 超（`CAMERA_TOO_FAR`: 確かめた範囲より遠い。R の候補や精度は確かめていない）**、高さ 0.45 m 未満（`CAMERA_TOO_LOW`）。`CAMERA_TOO_CLOSE` のときは、**R の候補が見つからない見込みが高い。カメラを引いて（遠ざけて）置き直すことを勧める**、と出る。**どれも止まらない**（続けるかどうかは、ユーザーが決める）。
+- **道具の警告（`coarse` の最後。手順書の条件と同じ値）**: 距離 0.63 m 未満（`CAMERA_TOO_CLOSE`）、**0.82 m 超（`CAMERA_TOO_FAR`）**、高さ 0.45 m 未満（`CAMERA_TOO_LOW`）。`CAMERA_TOO_CLOSE` のときは、**カメラを引いて（遠ざけて）置き直すことを勧める**、と出る。**どれも止まらない**（続けるかどうかは、ユーザーが決める）。警告の意味は `docs/reference/warnings.md` の 2 章。
 - カメラを動かしたら、**新しい `--session` で最初から**（粗い外部パラメータが変わる）。
 
 ### 1.2 そのほか
@@ -50,7 +50,7 @@ S5 を実施した版（0690d72〜8f52353 の間。途中で 3 回書き換わ�
 
 ### 1.3 タグの一辺（決定 T。計画 8.1 節）
 
-- **一辺は `config/tags.yaml` だけに書く**（役割 `arm`＝ID 0、`ground`＝ID 1。一辺 = `nominal_size_m` × `scale`）。**`apriltag.yaml` には一辺も ID も無い。** 端末 B の launch が tags.yaml から計算して apriltag ノードに渡す。B のログの最初に `apriltag sides from config/tags.yaml: arm: id 0 frame tag36h11_0 nominal 0.0600 m x scale 0.9933 = 0.059598 m | ground: …` の行が出る（`WARNING` のような行（`measured` の平均と倍率が 0.5 % 以上ずれている）が付いたら報告）。
+- **一辺は `config/tags.yaml` だけに書く**（役割 `arm`＝ID 0、`ground`＝ID 1。一辺 = `nominal_size_m` × `scale`）。**`apriltag.yaml` には一辺も ID も無い。** 端末 B の launch が tags.yaml から計算して apriltag ノードに渡す。B のログの最初に `apriltag sides from config/tags.yaml: arm: id 0 frame tag36h11_0 nominal 0.0600 m x scale 0.9933 = 0.059598 m | ground: …` の行が出る。**行の最後に ` | the mean of measured (…) is …% from nominal x scale (…)` が付いたら報告**（`measured` の平均と倍率が 0.5 % 以上ずれている。**`WARNING` の文字は付かない**ので、`WARNING` では探せない。意味は `docs/reference/warnings.md` の 2 章）。
 - **`coarse`・`id1`・`rstill`・`auto`・`rlast` は、最初に起動中の apriltag ノードの値を読んで比べる。** 違う、または読めないと、`refused: the apriltag node has … but tags.yaml says …; start camera.launch.py with use_apriltag:=true again …` の 1 行を出して**止まる（終了コード 2。腕は動かさず、何も書かない）**。**次にすること: 端末 B の launch を止め（Ctrl-C）、`use_apriltag:=true` で起動し直し、同じコマンドをもう一度。** 一致したときは、`events.log` に `apriltag node (read from the node, same as tags.yaml): …` の 1 行が残り、meta の `extra.apriltag_node` と `tag` に使った一辺が入る。
 - **tags.yaml を書き換えたら、新しい `--session` で撮り直す**（identity に tags.yaml の sha256 が入っていて、同じセッションへは追記できない。S4・S5 のセッションも、そのまま触らない）。
 
@@ -59,7 +59,7 @@ S5 を実施した版（0690d72〜8f52353 の間。途中で 3 回書き換わ�
 1. 黒い正方形の外縁の一辺を、縦・横とも測る（ノギス）。平均 ÷ 公称（`nominal_size_m`。0.060 m = 60 mm）が新しい倍率（例: 平均 59.6 mm → 0.9933）。
 2. **`~/ros2_so-arm101/src/so_arm101_camera/config/tags.yaml` の、印刷し直した役割（`arm` または `ground`）の `scale:` の 1 行を書き換える。** 続けて、同じ役割の `measured:` の 4 行（縦・横・日付・メモ）も書き換える（記録用。計算には使わない）。ほかのファイルは変えない。
 3. インストールし直す: `cd ~/ros2_so-arm101 && colcon build --packages-select so_arm101_camera`（`source install/setup.bash`）。
-4. 端末 B の launch を止めて（Ctrl-C）、`use_apriltag:=true` で起動し直す。**ログの `apriltag sides from config/tags.yaml:` の行の `= 0.0xxxxx m` が、書いた一辺（公称 × 倍率）と一致していて、`WARNING` が無いこと**を確かめる。
+4. 端末 B の launch を止めて（Ctrl-C）、`use_apriltag:=true` で起動し直す。**ログの `apriltag sides from config/tags.yaml:` の行の `= 0.0xxxxx m` が、書いた一辺（公称 × 倍率）と一致していて、行の最後に ` | the mean of measured …` が付いていないこと**を確かめる（付いたら報告。`WARNING` の文字は付かない）。
 5. 新しい `--session` で始める。最初の道具の出力に `refused: the apriltag node …` が出ないこと、`events.log` に `apriltag node (read from the node, same as tags.yaml): …` の行が残ることを確かめる。**道具が止まったら、4 をやり直す。**
 
 ### 端末の準備（端末 A・B は launch のコマンドの前に、C・D はそのまま。毎回）
@@ -121,7 +121,7 @@ ls $D/s1_coarse_n.log
 printf 'n\n' | python3 -u tools/camera_auto_run.py coarse --session $D 2>&1 | tee -i $D/s1_coarse_n.log; rc=${PIPESTATUS[1]}; echo "exit=$rc" | tee -ia $D/s1_coarse_n.log
 ```
 
-**この回は `printf 'n\n'` で `n` を流し込む**（Enter の押し間違いで腕が動くのを防ぐため。**S4 で実際に起きた**）。承認の画面（`Approve this whole list? ... [Enter = yes, n = no]`）に `n` が入り、`approval: no` と出て終わる。入力が先に尽きても（EOF）「承認なし」として止まる（`EOFError` にならない。試験で確かめた）。終了コードは、パイプの 2 番目（道具）の `PIPESTATUS[1]` で読む（このコマンドだけ `rc=${PIPESTATUS[1]}`。ほかは `[0]`）。
+**この回は `printf 'n\n'` で `n` を流し込む**（Enter の押し間違いで腕が動くのを防ぐため。**S4 で実際に起きた**）。承認の画面（`Approve this whole list? ... [Enter = yes, n = no]`）に `n` が入り、`approval: no` と出て終わる。入力が先に尽きても（EOF）「承認なし」として止まる。終了コードは、パイプの 2 番目（道具）の `PIPESTATUS[1]` で読む（このコマンドだけ `rc=${PIPESTATUS[1]}`。ほかは `[0]`）。
 
 | 終わったことの確かめ方（出力のどこを見るか） | 意味 | 止める条件 |
 |---|---|---|
@@ -177,7 +177,7 @@ grep follower_calibration_sha256 $D/id0.csv.meta.yaml
 
 **理由は `$D` に書かない**（`$D` には、道具が書くファイル、`tee` のログ、段 8 の `SHA256SUMS_all.txt` を置く。理由の文章は置かず、`docs/records/` に書く）。
 
-**手で変えると道具が止まるもの**（`auto_session.py` は HEAD の行）: ① `id0.csv`・`id1.csv`・`rstill.csv`・`moves.csv`（`state.json` の `files` の sha256 と比べる。`:803-805`）、② `state.json` 自身（読めない・schema が違う: `:797-802`。`invalid` がある・段が違う: `:806-810`）、③ `*.csv.meta.yaml` の `identity`（今のファイルと違うと追記しない。`record.py:365-369`）。**`events.log` は道具が読まない**（追記だけ。`:814-817`）ので、手で足しても止まらない。ただし道具の記録なので、手では足さない。
+**手で変えると道具が止まるもの**（`auto_session.py` の `load_state`、`record.py` の meta の照合）: ① `id0.csv`・`id1.csv`・`rstill.csv`・`moves.csv`（`state.json` の `files` の sha256 と比べる。違うと `changed after state.json was written`）、② `state.json` 自身（読めない・schema が違う。`invalid` がある・段が違う）、③ `*.csv.meta.yaml` の `identity`（今のファイルと違うと追記しない。`the meta file differs from the present files`）。**`events.log` は道具が読まない**（追記だけ。`log_event`）ので、手で足しても止まらない。ただし道具の記録なので、手では足さない。
 
 ### 段 2b. R の候補の選び直し（`rechoose`。決定 Q の前に coarse を終えたセッションのためのもの）
 
@@ -203,7 +203,7 @@ ls $D/s3_r_move.log $D/s3_r_move.csv
 python3 -u tools/ik_move_run.py --joints-deg <同じ 5 つの値> --csv $D/s3_r_move.csv 2>&1 | tee -i $D/s3_r_move.log; rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia $D/s3_r_move.log
 ```
 
-**腕を支え、12 V の近くに片手。** 送信の確認で、内容を見てから Enter。**`ik_move_run` の確認は 2 回ある**（`Start from this state? Plan the move …` と `Send this trajectory? …`）。**どちらにもタイムアウトがある**（30 秒。`step_runner.CONFIRM_TIMEOUT`、`ik_move.py:605-608`。答えが無ければ `NOT_CONFIRMED` で、何も送らずに止まる。1 回目は `ik_move.py:671`、2 回目は `ik_move.py:702`）。1 回目は計画を作るだけで、腕は動かない。2 回目の Enter で腕が動く。
+**腕を支え、12 V の近くに片手。** 送信の確認で、内容を見てから Enter。**`ik_move_run` の確認は 2 回ある**（`Start from this state? Plan the move …` と `Send this trajectory? …`）。**どちらにもタイムアウトがある**（30 秒。`step_runner.CONFIRM_TIMEOUT`。答えが無ければ `NOT_CONFIRMED` で、何も送らずに止まる。1 回目は `Start from this state?`、2 回目は `Send this trajectory?`）。1 回目は計画を作るだけで、腕は動かない。2 回目の Enter で腕が動く。
 
 | 終わったことの確かめ方 | 止める条件 |
 |---|---|
@@ -283,7 +283,7 @@ Enter の後は、これまでどおり（台紙を測り、警告を調べて�
 | `ID 1 spot 1: x … y … z …`（base_link、粗い値）の行。**警告の行が無い**。`recorded S1 and R1. Move the sheet to the second place (do not touch the arm), then run id1 --spot 2.`、`exit=0` | 警告が出た（下の表）: `Nothing was written. Put the sheet again and run the same command.`、終了コード 2。**何も書かれない。警告の向きと量のとおりに置き直し、同じコマンドをもう一度**（ログは `s5_spot1_2.log` のように別名で）。**置き直しの回数と警告を、下の記録欄に書く** |
 | | `ID 1 is not seen (or the incidence is over 50 deg)`・`R: the ID 0 is not seen`（終了コード 3）: 台紙を、カメラから見えやすい向き・場所に置き直す。続けて 3 回出たら報告 |
 
-**道具の警告（5 つ。理由の名前。Enter の後、実際の位置で調べる。点の選び方では、2 か所の組（`SPOTS_CLOSE`・`DEPTH_DIFF_SMALL`）は中心どうしで調べ、残りは円全体で調べた）**: `NEAR_R`（R に近すぎる）、`IN_SHADOW`（腕の影）、`SPOTS_CLOSE`（2 か所が 15 cm 未満）、`DEPTH_DIFF_SMALL`（2 か所の前後の差が 8 cm 未満）、`TOO_NEAR_BASE`（台座に近すぎる）。文は、台座から見た前後左右と量（cm）で出る。
+**道具の警告（5 つ。理由の名前。Enter の後、実際の位置で調べる。意味は `docs/reference/warnings.md` の 2 章）**: `NEAR_R`（R に近すぎる）、`IN_SHADOW`（腕の影）、`SPOTS_CLOSE`（2 か所が 15 cm 未満）、`DEPTH_DIFF_SMALL`（2 か所の前後の差が 8 cm 未満）、`TOO_NEAR_BASE`（台座に近すぎる）。文は、台座から見た前後左右と量（cm）で出る。
 
 **5b. 2 か所目**: **腕に触れない。** 台紙を、2 か所目の案内の点へ置き直す（案内の行は 5a と同じ。`(2/2)`）。
 
@@ -317,7 +317,7 @@ ls $D/s6_auto.log
 python3 -u tools/camera_auto_run.py auto --session $D 2>&1 | tee -i $D/s6_auto.log; rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia $D/s6_auto.log
 ```
 
-承認の画面で、**一覧**（その場で選ぶ点 14 点 + 足りないときだけ使う 6 点（`auto_session.py:64-65` の `PICK_MAIN_N` = 14、`PICK_TOTAL_N` = 20）。**最後は R → T → R**（R3 も R1 と同じく T から近づき、近づく向きをそろえる。一覧の最後の 3 行が R、T、R）。TCP z がすべて 58 mm 以上（`pose_selection.py:60` の `TCP_Z_MIN` = 0.058 m）。脚の数は、選んだ点で変わる（例（S5）: 32 脚））を見てから Enter（1 回）。
+承認の画面で、**一覧**（その場で選ぶ点 14 点 + 足りないときだけ使う 6 点（`auto_session.py` の `PICK_MAIN_N` = 14、`PICK_TOTAL_N` = 20）。**最後は R → T → R**（R3 も R1 と同じく T から近づき、近づく向きをそろえる。一覧の最後の 3 行が R、T、R）。TCP z がすべて 58 mm 以上（`pose_selection.py` の `TCP_Z_MIN` = 0.058 m）。脚の数は、選んだ点で変わる（例（S5）: 32 脚））を見てから Enter（1 回）。
 
 | 終わったことの確かめ方 | 止める条件 |
 |---|---|
@@ -349,7 +349,7 @@ python3 -u tools/camera_auto_run.py rlast --session $D 2>&1 | tee -i $D/s6b_rlas
 diff $D/SHA256SUMS_before_rlast.txt $D/SHA256SUMS.txt
 ```
 
-ログは `$D` へ直接書いてよい（`tee -i $D/s6b_rlast.log`）: 道具の `SHA256SUMS.txt` は、道具が書くファイルだけを数える（`auto_session.py:766-768`）。S5 の実施では、まだ全ファイルを数える版だったので、`/tmp` に書いてから `cp -n` した（12d7c58）。
+ログは `$D` へ直接書いてよい（`tee -i $D/s6b_rlast.log`）: 道具の `SHA256SUMS.txt` は、道具が書くファイルだけを数える（`auto_session.py` の `SUMS_FILES`）。S5 の実施では、まだ全ファイルを数える版だったので、`/tmp` に書いてから `cp -n` した。
 
 **実行中（約 10 秒。`Measuring R3 (about 10 seconds): do not touch the arm or the desk.` が出ている間）は、腕と机に触れない**（手を近づけない。台紙も、R の近くの物も動かさない）。
 
@@ -466,7 +466,7 @@ ls $D/SHA256SUMS_all.txt
 
 S5（2026-11-25、家）の `events.log`（UTC）と、ログのファイルの時刻から出した。**これは S5 の実測で、次の実施の目安**（段ごとの時刻とそのときの版は `docs/records/camera_c4_s5_results.md` の 2 節。**この章の時刻（時:分:秒）は UTC**。JST は +9 時間）。計算は `~/so_arm101_check/c4_s5_20261125/analysis/stage_times.py`（出力 `stage_times_out.txt`）。**開始がログに残らない段は「未測定」。待ち（コードや手順書を直していた時間）は、作業の時間に入れない。**
 
-| 段 | 実測 | 出典（`events.log` の行） | 備考 |
+| 段 | 実測 | 出典（凍結した S5 の `events.log` の行。この手順書の行ではない） | 備考 |
 |---|---|---|---|
 | 準備と段 1 | 約 6 分 53 秒（上限） | A の launch の最初の行 09:56:01 → `:1` 10:02:55 | launch・T へ・段 1 を含み、分けられない |
 | 2 coarse | 動作 1 分 9 秒 | `:2` 承認 → `s2_coarse.log` の時刻 | 承認の前に一覧を読んだ時間が 2 分 9 秒（`:1` → `:2`）。別に数える |
@@ -486,7 +486,7 @@ S5（2026-11-25、家）の `events.log`（UTC）と、ログのファイルの�
 **段 6 の注**
 
 - S5 の段 6 の数字（脚の数、一覧の点、記録した点と飛ばした点、`STOP`・拒否・`session INVALID`・再開の回数）は、`docs/records/camera_c4_s5_results.md` の 4 節・4.1 節。
-- auto が最後の確認（ID 1 の 2 か所目と R の撮り直し）で ID 1 または R を見失って止まると、`events.log` に `the last look at ID 1 / R failed: stop` の行が出て、`state.json` の reason が `ID 1 or R was not seen at the end` になる（`auto_session.py:78`）。何が見えなかったかは記録に残らない。段 6b の `rlast` は、その後に R3 だけを撮る。S5 の例と終了コードは records の 4.2 節。
+- auto が最後の確認（ID 1 の 2 か所目と R の撮り直し）で ID 1 または R を見失って止まると、`events.log` に `the last look at ID 1 / R failed: stop` の行が出て、`state.json` の reason が `ID 1 or R was not seen at the end` になる（`auto_session.py` の `LAST_LOOK_REASON`）。何が見えなかったかは記録に残らない。段 6b の `rlast` は、その後に R3 だけを撮る。S5 の例と終了コードは records の 4.2 節。
 
 ## 6. 家の実機の確認
 

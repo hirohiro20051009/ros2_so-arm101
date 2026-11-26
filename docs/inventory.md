@@ -4608,3 +4608,22 @@ dc64091 で、`docs/records/camera_c4_s5_results.md`（新規。S5 のデータ 
 - `vr_follow`（ノード）は Ctrl-C で終了コード 0 を返す。確かめたもの: `src/so_arm101_ik/so_arm101_ik/vr_follow_node.py` の `main`（HEAD 7161c3c）は、`except KeyboardInterrupt: pass` で捕まえ、`exit_code` が 0 のままなので `sys.exit` を呼ばずに戻る（`RuntimeError`・`ValueError` だけ 2）。`exit_codes.md` の 3 章・6 章の「`vr_follow` は 0」と同じ。ノードを実際に動かして確かめてはいない（`rclpy.spin` の SIGINT の扱いは rclpy 側）。
 - 決定 P（段 7 の `scale` が 1 ± 0.005）を実装した定数は、`src/` にも `tools/` にも無い。S5 の `scale` 0.9863 は決定 P の外（1 − 0.9863 = 0.0137）だが、コードでは `SCALE_WARN`（0.01）の警告にしか掛からない（`SCALE_FAIL` 0.05 の内なので、`accepted` と WARNING）。
 - S5 手順書 1.3 節の「`WARNING` のような行」「`WARNING` が無いこと」は、tags の警告の実際の形（接頭辞なし、INFO の行の後ろ）と合わない。`apriltag sides … ` の行に `% from nominal x scale` が付いていないことを見る、に直す候補。
+
+## S5 手順書: 行番号の参照を外し、1.3 節の WARNING を実際の形に合わせた（2026-11-26。コミット 1）
+
+変更前の手順書は HEAD 1743c2b から取り出せる（`git show 1743c2b:docs/manual/camera_c4_s5_real_check.md`）。変更前の行（手順書の行 → 参照）と、置き換えた言葉:
+
+- 180 行: `auto_session.py` の `:803-805`・`:797-802`・`:806-810`・`:814-817`、`record.py:365-369` → `load_state`（sha256 の照合、読めない・schema・`invalid`・段）、`record.py` の meta の照合（`the meta file differs from the present files`）、`log_event`（追記だけ）。**変更前の行番号は、書いた時点でも HEAD の `load_state`（790 行台）とずれていた**（`log_event` は 814 行で、`:814-817` は `drift_lines` の手前）。
+- 206 行: `ik_move.py:605-608`・`:671`・`:702` → 確認の質問の文言（`Start from this state?` / `Send this trajectory?`）。`step_runner.CONFIRM_TIMEOUT` は残した。
+- 320 行: `auto_session.py:64-65` → `PICK_MAIN_N`・`PICK_TOTAL_N`（定数名だけ）。`pose_selection.py:60` → `TCP_Z_MIN`（定数名だけ）。
+- 352 行: `auto_session.py:766-768` → `SUMS_FILES`。コミットの SHA（12d7c58）は手順書から外した（S5 の実施で、全ファイルを数える版だったことは言葉で残した）。手順書にあった 12d7c58 は、`git log -S` で確かめると、決定 S の変更で、SUMS_FILES の変更ではなかった（手順書の引き方が違っていた）。`SUMS_FILES` を入れたのは bb17aab（`git log -S'SUMS_FILES'`）。
+- 489 行: `auto_session.py:78` → `LAST_LOOK_REASON`。
+- 5 章の表の見出し（出典の `events.log` の行）: 変えない（凍結した S5 のログの行）。見出しに「凍結した S5 の `events.log` の行。この手順書の行ではない」と足した。
+- 1.3 節の本文（B のログの `apriltag sides …`）と「会場でタグを印刷し直したとき」の 4: `WARNING` の文字で探す書き方 → 行の最後の ` | the mean of measured …` を見る書き方。`WARNING` の文字は付かないと明記し、意味は `warnings.md` の 2 章を引いた。
+- 終了コード・警告の説明を、参照に替えた: 止め方の行（15 行の `終了コード 2`・`130` を外し、`exit_codes.md` を引いた）、ログの最後の行 `exit=N`（22 行）、`CAMERA_TOO_*` の説明（42 行。`CAMERA_TOO_FAR` の注と `R の候補` の説明を外した）、`EOFError` の説明（124 行）、ID 1 の 5 つの警告の前置き（286 行）。判断に要る行（止める条件の表、`ARRIVAL SHORT` の ±0.06 rad、`WARNING camera noise` の行、5 章の止まったときの表）は残した。行は消していない（手順書の行数は 493 のまま）。
+
+範囲の外で気づいたこと（今は直さない）:
+
+- 5 章の表の 472〜480 行の `:1`・`:2` … は、凍結した S5 の `events.log` の行なので CLAUDE.md の規則では行で引いてよいが、手順書の行と読み違えやすい。
+- 手順書の本文の `auto_session.py` の定数・関数名（`PICK_MAIN_N`・`SUMS_FILES`・`LAST_LOOK_REASON` など）が、src の改名で古くなっても気づく仕組みが無い（`check_exit_codes.py` のような照合は、この手順書には無い）。
+- 手順書の「後の候補」にあった 1.3 節の `WARNING`（上の「後の候補」の最後の行）は、この段階で直した。
