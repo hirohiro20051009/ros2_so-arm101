@@ -14,7 +14,7 @@ docs を「今も正しいように保守する文書」と「書いた時点の
 ## 今の状態（正直な注記）
 
 - manual の文書は、場所を分けただけで、内容はまだコードに合わせて直していない。直す予定の箇所は、文書ごとに下の備考に書く。
-- reference には、今は出典の文書（third_party.md）だけがある。終了コード一覧などは、これから書く。
+- reference には、出典の文書（third_party.md）と終了コード一覧（exit_codes.md）がある。
 - records の文書は、冒頭の注記（今の手順への 1 行）がまだ無いものがある。
 - design・records の本文のうち、`docs/<名前>.md` の形のパスは、新しい場所に直してある。名前だけで書いた参照（例: `servo_real_check.md`）はそのままなので、この索引か `ls` で探す。
 
@@ -33,6 +33,7 @@ docs を「今も正しいように保守する文書」と「書いた時点の
 
 | ファイル | 題 |
 |---|---|
+| [exit_codes.md](reference/exit_codes.md) | 道具の終了コード（定数・意味・出典。S5 の手順書で `exit=` を記録する道具が先） |
 | [third_party.md](reference/third_party.md) | 第三者ソフトウェアの利用と出典 |
 
 ## design（計画書と決定）
