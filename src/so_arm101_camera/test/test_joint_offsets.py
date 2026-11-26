@@ -660,3 +660,84 @@ def test_the_reference_does_not_write_and_the_threshold_is_a_constant(tmp_path, 
     before = listing(tmp_path)
     run_tool(csv0, csv1)
     assert listing(tmp_path) == before
+
+
+# ----------------------------------------------------------------------------- the tag side
+
+def with_tag(meta, sha, side, role='arm'):
+    """Return the meta file with a tag block (side) and tags_yaml_sha256 (built in the test)."""
+    meta['identity']['tags_yaml_sha256'] = sha
+    meta['tag'] = {'role': role, 'id': 0 if role == 'arm' else 1, 'frame': 'tag36h11_0',
+                   'nominal_size_m': 0.060, 'scale': round(side / 0.060, 9), 'size_m': side}
+    return meta
+
+
+def run_with_metas(tmp_path, clean, meta0, meta1):
+    csv0, csv1 = write_session(tmp_path, clean)
+    write_meta(tmp_path / 'id0.csv.meta.yaml', meta0)
+    write_meta(tmp_path / 'id1.csv.meta.yaml', meta1)
+    return run_tool(csv0, csv1)
+
+
+def test_the_same_tags_yaml_in_both_meta_files_passes(tmp_path, capsys, clean):
+    code = run_with_metas(tmp_path, clean, with_tag(tool_meta(0), 'a' * 64, 0.059598),
+                          with_tag(tool_meta(1), 'a' * 64, 0.059598, 'ground'))
+    out = capsys.readouterr().out
+    assert code == 0, out
+    assert 'tag side ID 0: 0.0596 m (tag block)' in out
+    assert 'tag side ID 1: 0.0596 m (tag block)' in out
+
+
+def test_different_tags_yaml_in_the_meta_files_is_refused_with_the_exit_code_of_the_session_check(
+        tmp_path, capsys, clean):
+    code = run_with_metas(tmp_path, clean, with_tag(tool_meta(0), 'a' * 64, 0.06),
+                          with_tag(tool_meta(1), 'b' * 64, 0.059598, 'ground'))
+    out = capsys.readouterr().out
+    assert code == 2  # the same path and value as check_same_session (InputError -> EXIT_FAIL)
+    assert code == tool.EXIT_FAIL
+    assert 'refused: the ID 0 and ID 1 meta files were recorded with different tags.yaml' in out
+    assert 'ID 0 aaaaaaaa, ID 1 bbbbbbbb' in out and '0.0600 m, ID 1 0.0596 m' in out
+    # the session check (different zero offsets) gives the same code
+    other = dict(RECORDED, elbow_flex=-6.0)
+    assert run_with_metas(tmp_path, clean, tool_meta(0), tool_meta(1, other)) == code
+
+
+def test_meta_files_without_tags_yaml_record_pass_as_60_mm(tmp_path, capsys, clean):
+    code = run_with_metas(tmp_path, clean, tool_meta(0), tool_meta(1))  # the form of S4 and S5
+    out = capsys.readouterr().out
+    assert code == 0, out
+    assert 'tag side ID 0: 0.0600 m (no tag block: assumed legacy 60 mm)' in out
+    assert 'tag side ID 1: 0.0600 m (no tag block: assumed legacy 60 mm)' in out
+
+
+def test_only_one_meta_file_with_the_record_is_checked_against_60_mm(tmp_path, capsys, clean):
+    code = run_with_metas(tmp_path, clean, tool_meta(0),
+                          with_tag(tool_meta(1), 'b' * 64, 0.059598, 'ground'))
+    out = capsys.readouterr().out
+    assert code == 2 and 'ID 0 none, ID 1 bbbbbbbb' in out
+    assert 'ID 0 0.0600 m, ID 1 0.0596 m' in out
+    code = run_with_metas(tmp_path, clean, with_tag(tool_meta(0), 'b' * 64, 0.06),
+                          tool_meta(1))
+    assert code == 0, capsys.readouterr().out
+    # the same for a tag block of 60 mm within 1e-6 m, and not beyond it
+    meta = with_tag(tool_meta(0), 'b' * 64, 0.0600005)
+    jo.check_same_tags_yaml(meta, tool_meta(1))
+    with pytest.raises(ex.InputError):
+        jo.check_same_tags_yaml(with_tag(tool_meta(0), 'b' * 64, 0.060002), tool_meta(1))
+
+
+def test_the_scale_condition_of_decision_p_is_one_line_and_changes_nothing(
+        tmp_path, capsys, clean):
+    for scale, text in ((0.9967, 'met'), (0.9863, 'NOT met'), (0.995, 'met'), (1.005, 'met'),
+                        (0.9949, 'NOT met'), (1.0051, 'NOT met'),
+                        (0.99496, 'NOT met'), (1.00504, 'NOT met')):
+        line = ex.scale_condition_line(scale)
+        assert line == (f'scale {scale:.4f}: |scale - 1| <= 0.005 (decision P, scale condition of '
+                        f'this session only: {text})'), line
+    assert ex.scale_condition_line(math.nan) is None
+    csv0, csv1 = write_session(tmp_path, clean)
+    code = run_tool(csv0, csv1)
+    out = capsys.readouterr().out
+    lines = [x for x in out.splitlines() if 'decision P' in x]
+    assert code == 0 and len(lines) == 1 and lines[0].startswith('scale 1.0017: ')
+    assert lines[0].endswith('this session only: met)')

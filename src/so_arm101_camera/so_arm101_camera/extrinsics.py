@@ -57,6 +57,8 @@ RMS_MAX_M = 0.005  # the old warning of cal_to_tf.py:169 (推測)
 LOO_MAX_M = 0.008  # (推測)
 SCALE_WARN = 0.01  # |scale - 1| over this is a warning, the result is still accepted
 SCALE_FAIL = 0.05  # |scale - 1| over this fails (user decision of 2026-11-17)
+SCALE_APPLY_MAX = 0.005  # decision P: a session counts for an apply only within 1 +- this
+SCALE_APPLY_TOL = 1e-9  # float slack: 1 - 0.995 is 0.0050000000000000044, not 0.005
 S_MIN_MIN_M = 0.025  # docs/design/camera_pose_study.md 3.3 (推測)
 
 EXIT_OK = 0
@@ -257,6 +259,23 @@ def scale_warning(scale):
     return (f'the scale {scale:.4f} is outside 1 +- {SCALE_WARN} (warning only; it is a failure '
             f'outside 1 +- {SCALE_FAIL}): check the tag size, the intrinsics and the joint '
             f'zero offsets')
+
+
+def scale_condition_line(scale):
+    """
+    Return the line that says if the scale of THIS session is within 1 +- SCALE_APPLY_MAX.
+
+    Decision P (scale condition only; the number of sessions is counted by a person). Met if
+    abs(scale - 1) <= SCALE_APPLY_MAX + SCALE_APPLY_TOL: the boundary is included. The tolerance
+    is only for the float error of 1 - 0.995 (0.0050000000000000044); it is far under the 4
+    decimals that are shown. The scale itself is judged, not the rounded text. Returns None if the
+    scale is not finite. It stops nothing and changes no exit code.
+    """
+    if not math.isfinite(scale):
+        return None
+    met = abs(scale - 1.0) <= SCALE_APPLY_MAX + SCALE_APPLY_TOL
+    return (f'scale {scale:.4f}: |scale - 1| <= {SCALE_APPLY_MAX} (decision P, scale condition of '
+            f'this session only: {"met" if met else "NOT met"})')
 
 
 # ----------------------------------------------------------------------------- the input

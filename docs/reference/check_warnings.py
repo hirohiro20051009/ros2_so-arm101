@@ -13,6 +13,7 @@ cam = 'src/so_arm101_camera/so_arm101_camera/'
 constants = [
     (cam+'extrinsics.py', 'SCALE_WARN', '0.01'),
     (cam+'extrinsics.py', 'SCALE_FAIL', '0.05'),
+    (cam+'extrinsics.py', 'SCALE_APPLY_MAX', '0.005'),
     (cam+'tags.py', 'MEASURED_DISAGREE', '0.005'),
     (cam+'pose_selection.py', 'CAMERA_MIN_DISTANCE_M', '0.63'),
     (cam+'pose_selection.py', 'CAMERA_MAX_DISTANCE_M', '0.82'),

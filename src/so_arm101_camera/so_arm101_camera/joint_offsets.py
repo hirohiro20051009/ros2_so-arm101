@@ -192,6 +192,64 @@ def check_same_session(metas):
                 'before and after an apply must not be mixed)')
 
 
+LEGACY_TAG_SIDE_M = 0.060  # the side of a meta file without a tag block (before decision T)
+TAG_SIDE_TOL_M = 1e-6  # two sides that differ by no more than this are the same side
+
+
+def tag_side_of_meta(meta, role):
+    """
+    Return (side [m], how it is known) of the tag of a meta file.
+
+    role: 'arm' (the ID 0 meta file) or 'ground' (the ID 1 meta file). The side is tag.size_m of
+    the tag block (decision T, one tag: the one the CSV is about). Without a tag block the file is
+    from before decision T: the arm uses tag_mount.tag_size_m, the ground uses
+    LEGACY_TAG_SIDE_M. How it is known: 'tag block' or 'no tag block: assumed legacy 60 mm'.
+    """
+    block = meta.get('tag') if isinstance(meta, dict) else None
+    size = block.get('size_m') if isinstance(block, dict) else None
+    if isinstance(size, (int, float)) and not isinstance(size, bool) and math.isfinite(size):
+        return float(size), 'tag block'
+    legacy = LEGACY_TAG_SIDE_M
+    mount = meta.get('tag_mount') if isinstance(meta, dict) else None
+    mounted = mount.get('tag_size_m') if isinstance(mount, dict) else None
+    if (role == 'arm' and isinstance(mounted, (int, float)) and not isinstance(mounted, bool)
+            and math.isfinite(mounted)):
+        legacy = float(mounted)
+    return legacy, 'no tag block: assumed legacy 60 mm'
+
+
+def _sha_of_meta(meta):
+    identity = meta.get('identity') if isinstance(meta, dict) else None
+    sha = identity.get('tags_yaml_sha256') if isinstance(identity, dict) else None
+    return sha if isinstance(sha, str) and sha else None
+
+
+def check_same_tags_yaml(meta0, meta1):
+    """
+    Raise InputError unless the ID 0 and the ID 1 meta files used the same tags.yaml.
+
+    Both have identity.tags_yaml_sha256: they must be equal (the same rule as the points of one
+    CSV, record.check_session). Neither has it (before decision T): accepted (both 60 mm). Only one
+    has it: accepted only if tag.size_m of that one is LEGACY_TAG_SIDE_M within TAG_SIDE_TOL_M.
+    """
+    sha0, sha1 = _sha_of_meta(meta0), _sha_of_meta(meta1)
+    if sha0 is None and sha1 is None:
+        return
+    side0, _ = tag_side_of_meta(meta0, 'arm')
+    side1, _ = tag_side_of_meta(meta1, 'ground')
+    if sha0 is not None and sha1 is not None:
+        if sha0 == sha1:
+            return
+    else:
+        recorded = side0 if sha0 is not None else side1
+        if abs(recorded - LEGACY_TAG_SIDE_M) <= TAG_SIDE_TOL_M:
+            return
+    raise ex.InputError(
+        'the ID 0 and ID 1 meta files were recorded with different tags.yaml (tags_yaml_sha256 '
+        f'ID 0 {(sha0 or "none")[:8]}, ID 1 {(sha1 or "none")[:8]}; tag side ID 0 '
+        f'{side0:.4f} m, ID 1 {side1:.4f} m): data from different tag sides must not be mixed')
+
+
 def pitch_deg(q):
     """Return the pitch of the gripper (negative downward): -(lift + elbow + wrist_flex)."""
     return -(q[1] + q[2] + q[3]) * DEG

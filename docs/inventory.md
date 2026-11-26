@@ -4652,3 +4652,11 @@ dc64091 で、`docs/records/camera_c4_s5_results.md`（新規。S5 のデータ 
 - **records に、腕の到達精度の「結果」の記録が無い。** `zero_offset_apply_real_check.md` は手順書。実測の値は、`design/analytic_diff_plan.md` の 7.16 や inventory の中にあるかもしれないが、この作業では開いていない。結果の記録を 1 つにまとめるのは、別の段階。
 - **`docs/README.md` の `records/` の行は、結果の記録と、実行した版の手順書が混ざっている**（`camera_c4_s5_results.md` だけが結果の記録）。
 - `follower_calibration.yaml` のコメントの `docs/f6_plan.md`（旧パス）は、上の記録のとおり、残している。integration.md は、そのコメントを根拠として引いている（パスは引いていない）。
+
+## fit: 一辺の違う記録の混在の拒否と、決定 P の scale の行（2026-11-26。HEAD 4d5f982 の作業ツリー）
+
+- **変えたもの**: `joint_offsets.py`（`tag_side_of_meta`・`check_same_tags_yaml`・`LEGACY_TAG_SIDE_M`・`TAG_SIDE_TOL_M`）、`extrinsics.py`（`SCALE_APPLY_MAX`・`scale_condition_line`）、`tools/camera_offsets_fit_run.py`（検査の呼び出し、`tag side ID 0/1` の行、scale の行）、試験 `test_joint_offsets.py`（5 つ）。docs: 計画書の決定 T、`exit_codes.md`（2 の項）、`warnings.md`（`scale` の行）、S5 手順書の段 7。
+- **tag ブロックは、その記録の役割 1 つだけ**（`record.build_meta` の `tag=`。呼び出しは `camera_auto_run`・`camera_record_run` の `tags.by_id(<その CSV の tag_id>)`）。ID 0 の meta は arm、ID 1 の meta は ground。そのため役割ごとの比較はできず、`tags_yaml_sha256` で比べる。どちらの道具の記録も `rec.identity_from_files` を通るので、新しい記録には必ず入る。
+- **S4・S5 の meta（凍結。読むだけ）**: `tag` ブロックも `tags_yaml_sha256` も無く、`tag_mount.tag_size_m: 0.06` だけ。両方なしは 60 mm として通る。
+- **scale の判定**: `abs(scale - 1) <= SCALE_APPLY_MAX + SCALE_APPLY_TOL`（1e-9。0.995 は浮動小数で 1 - 0.995 = 0.0050000000000000044 になり、許容幅が無いと境界が外れるため）。表示は 4 桁なので、0.99496 は `scale 0.9950: … NOT met` と出る。
+- **試験結果の消去（git 管理外）**: 全体試験の前に `build/*/test_results/` だけを消して流し直した（`build/` 全体・`install/`・`log/`・`Testing/` は消していない）。消す前の件数（xunit の testcase の数）: bringup 41、calibration 236、camera 821、hardware 149、ik 649、計 1896（基準 1891 + 足した 5）。`colcon test-result` の 1970 は、これに各パッケージの `Testing/<日時>/Test.xml`（ctest の要約。bringup 6・calibration 9・camera 26・description 2・hardware 6・ik 25、計 74）を足した数で、同じ試験を二重に数えている。

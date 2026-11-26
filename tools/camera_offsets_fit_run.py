@@ -12,7 +12,8 @@
 --id1-csv: ID 1 の記録（同じ列。meta の tag_id は 1。label は、置いた場所が S1・S2、2 か所目の
 撮り直しが S2b）。使うのは cam_tag_x・y・z と品質の列だけで、fk_tag の列は空でよい。
 記録の meta の zero_offset_deg は、記録のときにドライバが補正済みの値。ここで出す値は、その
-増分（記録の値に足して、新しい値にする）。meta に記録が無いもの、2 つの meta が食い違うものは拒否。
+増分（記録の値に足して、新しい値にする）。meta に記録が無いもの、2 つの meta が食い違うもの（零点・キャリブの yaml、tags.yaml の
+一辺）は拒否。
 終了コード: 0 合格（貼る行を表示）、2 不合格・無効なセッション・拒否（貼る行は出さない）、
 1 引数・読み込みの誤り。
 """
@@ -174,6 +175,9 @@ def report_lines(result, observations, spots, failures, undetermined, warnings, 
              f'rms {result.rms_m * 1000:.2f} mm (rigid fit without the offsets: '
              f'{result.fallback_rms_m * 1000:.2f} mm), leave-out max {result.loo_max_m * 1000:.2f} '
              f'mm, singular value ratio {result.sv_ratio:.1f}, scale {result.scale:.4f}']
+    condition = ex.scale_condition_line(result.scale)
+    if condition:
+        lines.append(condition)
     lines.append('increments of the zero offsets [deg] (standard deviation; target):')
     for name in jo.FIT_JOINTS:
         mark = 'NOT DETERMINED' if name in undetermined else 'ok'
@@ -241,6 +245,7 @@ def main(argv=None):
         return EXIT_ERROR
     try:
         jo.check_same_session([meta, meta1])
+        jo.check_same_tags_yaml(meta, meta1)
         recorded = jo.recorded_zero_offsets(meta)
         offset = jo.tag_offset_of_meta(meta)
         identity = meta.get('identity') or {}
@@ -259,6 +264,9 @@ def main(argv=None):
     except ex.InputError as exc:
         print(f'refused: {exc}')
         return EXIT_FAIL
+    for role, name, data in (('arm', 'ID 0', meta), ('ground', 'ID 1', meta1)):
+        side, how = jo.tag_side_of_meta(data, role)
+        print(f'tag side {name}: {side:.4f} m ({how})')
     for label, reason in rejected + rejected1:
         print(f'not used: {label}: {reason}')
     chain = rec.load_chain(urdf)

@@ -15,7 +15,7 @@
 
 | 文言（の頭） | 道具 | 確認 | 意味 | 読み手がすること |
 |---|---|---|---|---|
-| `WARNING: the scale 0.9863 is outside 1 +- 0.01 (warning only; …)` | `camera_offsets_fit_run`（段 7。実体は `extrinsics.scale_warning`） | (b) `s7_fit.log`・`s7_fit_2.log`（2 本とも 0.9863）、(c) | 段 7 の `scale` が 1 ± `SCALE_WARN`（0.01）の外で、`SCALE_FAIL`（0.05）の内。**結果は受け入れられる（警告だけ）**。0.05 の外は FAILED になる（`joint_offsets` も `ex.SCALE_FAIL` で同じ判定） | タグの一辺・内部パラメータ・関節のゼロ点を疑って報告する。止まらない |
+| `WARNING: the scale 0.9863 is outside 1 +- 0.01 (warning only; …)` | `camera_offsets_fit_run`（段 7。実体は `extrinsics.scale_warning`） | (b) `s7_fit.log`・`s7_fit_2.log`（2 本とも 0.9863）、(c) | 段 7 の `scale` が 1 ± `SCALE_WARN`（0.01）の外で、`SCALE_FAIL`（0.05）の内。**結果は受け入れられる（警告だけ）**。0.05 の外は FAILED になる（`joint_offsets` も `ex.SCALE_FAIL` で同じ判定）。**決定 P の条件（1 ± `SCALE_APPLY_MAX` = 0.005）は警告ではなく、別の情報の行**（`scale 0.9967: |scale - 1| <= 0.005 (decision P, scale condition of this session only: met)`。`extrinsics.scale_condition_line`。この 1 セッションの `scale` だけで、3 セッションを数えるのは人） | タグの一辺・内部パラメータ・関節のゼロ点を疑って報告する。止まらない |
 | `WARNING camera noise: the median cam_std_z of the coarse points is …` ※ | `camera_auto_run`（段 2 の粗い 4 点の後。`auto_session` の `cam_std_z` の警告の関数） | (a)(c)、S5 ログ 無 | 奥行きのばらつきの中央値が、基準（粗い点 0.14 mm。`CAM_STD_Z_REF_M`）の `CAM_STD_Z_WARN_FACTOR`（1.5）倍を超えた。基準は S4（昼、1 セッション）の暫定値 | 止まらない。照明・露出を報告に書く。無ければ正常 |
 | `WARNING camera noise: … of the rstill points is …` ※ | 同上（段 4 の `rstill` の後） | (a)(c)、S5 ログ 無 | 同上（基準は 0.08 mm） | 同上 |
 | `WARNING CAMERA_TOO_CLOSE: …` | `camera_auto_run`（段 2 の `coarse` の最後。`pose_selection.camera_warnings`） | (a)(c)、S5 ログ 無 | 作業域の中心から光学中心まで `CAMERA_MIN_DISTANCE_M`（0.63 m）未満。R の候補が見つからない見込みが高い | **続けるか置き直すかを、ユーザーが決めて記録する**。カメラを引いて置き直すことを勧める文が出る。止まらない |
