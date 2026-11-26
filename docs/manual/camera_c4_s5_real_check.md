@@ -12,8 +12,8 @@ S5 を実施した版（0690d72〜8f52353 の間。途中で 3 回書き換わ�
 |---|---|
 | 実行 | dry-run と実行は**別のコマンド**。腕を支える。**動いている間は、片手を 12 V の電源の近くに置く**。硬いものを掴んだまま長く置かない |
 | 向きの言葉 | 道具の警告の向きは、**台座から腕の前を向いて**: 前 = +x（腕の先端の向き）、後ろ = −x（台座寄り）、**左 = +y、右 = −y**。画像の左右（カメラから見て）ではない |
-| 止め方 | **止め方は `large_move_real_check.md` の「止め方（先に読む）」と同じ。** 確認の画面では `n` と Enter（何も送らずに終わる。終了コード 2）。**道具の Ctrl-C は、次の移動を送らないだけで、送った後のゴールは止めない**（最後まで進む。終了コード 130）。**動いている最中に止める**: **S5** = 端末 A（launch）で Ctrl-C を 1 回（トルク OFF で腕が落ちるので、**腕を支える**）、**S6** = 12 V を切る（最後の手段。切った後は USB をつなぎ直して、起動し直す）。**止めるだけが目的のときは、腕を支えることだけをする。出発点へ戻す段は入れない** |
-| COMMUNICATION LOST・FAULT | 12 V を切り、USB をつなぎ直して、起動し直す（`camera_c2_real_check.md` と同じ） |
+| 止め方 | **止め方は `docs/manual/stop_procedures.md`（0 章の表）と同じ。** 確認の画面では `n` と Enter（何も送らずに終わる。終了コード 2）。**道具の Ctrl-C は、次の移動を送らないだけで、送った後のゴールは止めない**（最後まで進む。終了コード 130）。**動いている最中に止める**: **「launch を止める」**（`stop_procedures.md` の 2 章）= 端末 A（launch）で Ctrl-C を 1 回（トルク OFF で腕が落ちるので、**腕を支える**）、**「12 V を切る」**（同 0 章・6 章）= 最後の手段（切った後は USB をつなぎ直して、起動し直す）。**2 回目の Ctrl-C は打たない**（同 3 章）。**止めるだけが目的のときは、腕を支えることだけをする。出発点へ戻す段は入れない** |
+| COMMUNICATION LOST・FAULT | **腕を支えて**12 V を切り、USB をつなぎ直して、起動し直す（`stop_procedures.md` の 0 章。`COMMUNICATION LOST` は常に 12 V） |
 | ID 1 の置き直しの間 | **腕に触れない・押さない**（R の関節角が変わり、「カメラが動いていない」の確認が崩れる） |
 | 名前・パターンで止めない | `pkill`・`killall`・`kill -9` は使わない。止めるのは Ctrl-C だけ |
 | 止めた後 | `ps` と `ros2 node list --no-daemon` の**両方**で残りが無いことを確認する。`ros2 daemon` には触らない（stop・start をしない） |
@@ -22,7 +22,7 @@ S5 を実施した版（0690d72〜8f52353 の間。途中で 3 回書き換わ�
 | 同名のファイル | **書く前に `ls` で同名が無いことを確かめる**（`No such file or directory` が出るのが正常）。`tee -i` は上書きする（前のログの `exit=` の行も消える。同名で撮り直す段は別名にする: `s2_coarse_2.log` のように）。**ログの最後の行は `exit=N`**（コマンドの終了コード。端末にも出る。`rc=` に控えて、`tee -ia` で同じログへ追記している） |
 | コードと設定 | **この手順では何も変えない。** 気になることは報告だけ。**反映（`zero_offset_deg` と外部パラメータの書き込み）はこの手順の外**（計画 7 章・7.1 節。別の承認） |
 
-**止め方の根拠**: `docs/manual/large_move_real_check.md` の「止め方（先に読む）」（確認の画面・計画の最中・送った後・腕を止めたいとき = S5・S6）、`docs/records/zero_offset_apply_real_check.md`（「止める前にも支える（Ctrl-C でトルクが OFF になり、腕は落ちる）」）、`docs/records/camera_c4_real_check.md`（「道具の Ctrl-C は動き出した腕を止めない」）。
+**止め方の根拠**: `docs/manual/stop_procedures.md`（出典は各節の末尾。元は `docs/manual/large_move_real_check.md` の「止め方（先に読む）」、`docs/records/zero_offset_apply_real_check.md`、`docs/records/camera_c4_real_check.md`）。
 
 ## 1. 準備
 
@@ -45,7 +45,7 @@ S5 を実施した版（0690d72〜8f52353 の間。途中で 3 回書き換わ�
 ### 1.2 そのほか
 
 1. **記録の置き場所**: `$HOME/so_arm101_check/c4_s5_<日付>/`（以下 `$D`。`<日付>` は実行する日。例 `20261126`。全部のコマンドで同じに置き換える）。**作る前に `ls`**（`No such file or directory` が正常）。
-2. **腕を T へ**（T = shoulder_pan 0、shoulder_lift −22、elbow_flex +30、wrist_flex +83、wrist_roll 0 度。gripper は触らない）。**折りたたみ姿勢からは、`ik_move` が `START_FLOOR_MEASURED` で拒否する**ので、**RViz で T へ**移す: `zero_offset_apply_real_check.md` の段 c（「T へ（RViz）」）と同じ。要点: **その前に腕が止まっていることを確かめる**（端末 D で `ros2 topic echo --once --no-daemon --field position /joint_states` を 10 秒あけて 2 回読み、差が 0.005 rad 以内）。MotionPlanning で Planner は OMPL、Velocity Scaling・Acceleration Scaling は 0.1 のまま。Start State・Goal State を `<current>` に選び直し、Joints タブで整数の度に設定（**gripper は触らない**。**elbow は +91° 以下**）。Plan してアニメーションを見てから Execute。**動いている間は 12 V の近くに片手、もう片手で腕を支える。**
+2. **腕を T へ**（T = shoulder_pan 0、shoulder_lift −22、elbow_flex +30、wrist_flex +83、wrist_roll 0 度。gripper は触らない）。**折りたたみ姿勢からは、`ik_move` が `START_FLOOR_MEASURED` で拒否する**ので、**RViz で T へ**移す: `docs/records/zero_offset_apply_real_check.md` の段 c（「T へ（RViz）」）と同じ。要点: **その前に腕が止まっていることを確かめる**（端末 D で `ros2 topic echo --once --no-daemon --field position /joint_states` を 10 秒あけて 2 回読み、差が 0.005 rad 以内）。MotionPlanning で Planner は OMPL、Velocity Scaling・Acceleration Scaling は 0.1 のまま。Start State・Goal State を `<current>` に選び直し、Joints タブで整数の度に設定（**gripper は触らない**。**elbow は +91° 以下**）。Plan してアニメーションを見てから Execute。**動いている間は 12 V の近くに片手、もう片手で腕を支える。**
 3. **ID 1 の台紙**（最大 70 mm の正方形、厚み 2.8 mm）。**置く位置を測らない。印に合わせない。**
 
 ### 1.3 タグの一辺（決定 T。計画 8.1 節）
@@ -80,7 +80,7 @@ export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
 | C | `tools/camera_auto_run.py` と `tools/ik_move_run.py`（**同時に 2 つ起動しない**。両方が確認の入力を受ける） |
 | D | 確認のコマンド（`ls`・`ps`・`ros2 topic echo`・`sha256sum`・`tools/camera_offsets_fit_run.py`） |
 
-A と B の起動（`tee` でログを残す。`camera_c2_real_check.md` と同じ）:
+A と B の起動（`tee` でログを残す。`docs/records/camera_c2_real_check.md` と同じ）:
 
 ```bash
 ls $D/a_arm_launch.log   # 無いことを確かめる
@@ -96,7 +96,7 @@ ros2 launch so_arm101_camera camera.launch.py use_apriltag:=true 2>&1 \
 
 （`$D` は端末ごとに `D=~/so_arm101_check/c4_s5_<日付>` と設定する。`mkdir -p $D` は、最初に 1 回。）
 
-**止める条件（A のログ）**: `COMMUNICATION LOST`、`FAULT:`、`read failed`、`clamp: '`。出たら 12 V を切る（S6）。
+**止める条件（A のログ）**: `COMMUNICATION LOST`、`FAULT:`、`read failed`、`clamp: '`。出たら、腕を支えて 12 V を切る（`stop_procedures.md` の「12 V を切る」）。
 
 ## 2. 段ごとの手順
 
@@ -334,7 +334,7 @@ python3 -u tools/camera_auto_run.py auto --session $D 2>&1 | tee -i $D/s6_auto.l
   4. **承認の一覧には、記録済みの点（とそのための via）は出ない。腕は記録済みの点へ動かない**（決定 N）。残りの点だけを R から回る。**14 点がすべて記録済みなら、一覧は `via_end`（T）、`home_end`（R）の 2 脚だけ**（腕はすでに R にいるので、`home` の脚は無い）。記録済みの点の関節角が、選び直した点と 0.06 rad を超えて違うと `refused: P… was recorded at other joint angles …`（何も動かない。報告）。
   5. 検出できず飛ばした点は、一覧に残り、もう一度撮る。`id0.csv` には記録済みのラベルを書き足さない（同じラベルを 2 回書かない）。R1 は最初のものを使い、R3 と比べる。
   6. 時間は短くなる（記録済みの点の分は動かない）。
-- **動いている最中に止めたいとき**: 道具の Ctrl-C は**止めない**（実行中のゴールは最後まで進む）。**S5**（端末 A で Ctrl-C を 1 回。**腕を支える**）か **S6**（12 V を切る）。止めた後に出発点へ戻す段は入れない。
+- **動いている最中に止めたいとき**: 道具の Ctrl-C は**止めない**（実行中のゴールは最後まで進む）。「launch を止める」（端末 A で Ctrl-C を 1 回。**腕を支える**）か「12 V を切る」（`stop_procedures.md`）。止めた後に出発点へ戻す段は入れない。
 
 ### 段 6b. 最後の確認が失敗したとき: R3 を ID 0 だけで見る（`rlast`。決定 S）
 
@@ -388,9 +388,9 @@ python3 -u tools/camera_offsets_fit_run.py --csv $D/id0.csv --id1-csv $D/id1.csv
 
 ### 段 8. 停止
 
-1. **腕を支える**（R にいる。**出発点へ戻す段は入れない**）。端末 A で **Ctrl-C を 1 回**（S5。トルク OFF で腕が落ちる）。
+1. **腕を支える**（R にいる。**出発点へ戻す段は入れない**）。端末 A で **Ctrl-C を 1 回**（`stop_procedures.md` の「launch を止める」。トルク OFF で腕が落ちる）。
 2. A の最後の行 `exit=…`（`exit=0` が期待。A のログ `a_arm_launch.log` の最後の行にも残る）を貼る。**貼ってから、ps を実行する**。
-3. A のログに `[deactivate] torque OFF and Lock=1 confirmed (read back) on all joints` と `deactivated. reads=…` の 2 行。`grep -c "clamp: '" $D/a_arm_launch.log` が 0。無ければ、腕を支えて 12 V を切る（S6）。
+3. A のログに `[deactivate] torque OFF and Lock=1 confirmed (read back) on all joints` と `deactivated. reads=…` の 2 行。`grep -c "clamp: '" $D/a_arm_launch.log` が 0。無ければ、腕を支えて 12 V を切る（`stop_procedures.md` の「12 V を切る」）。
 4. 端末 B を Ctrl-C で止める（10 秒待って止まらなければ報告。`kill -9`・`pkill`・`killall` はしない）。
 5. 数秒待ってから、端末 D（`--no-daemon` を付ける）:
 
@@ -415,7 +415,7 @@ ls $D/SHA256SUMS_all.txt
 
 ## 3. 止まったときの表（段ごと。第三者が次にすること）
 
-出たら、その場で止める。**動いている最中は S5 か S6。** 原因を報告してから再開する。「次」は、**やり直す**（同じ段をもう一度）、**飛ばす**（その点・その段を使わずに先へ）、**終える**（そこで終わり。報告）の 3 つのどれか。
+出たら、その場で止める。**動いている最中は、「launch を止める」か「12 V を切る」（`stop_procedures.md`）。** 原因を報告してから再開する。「次」は、**やり直す**（同じ段をもう一度）、**飛ばす**（その点・その段を使わずに先へ）、**終える**（そこで終わり。報告）の 3 つのどれか。
 
 | 段 | 止まり方（出たもの） | 次 |
 |---|---|---|

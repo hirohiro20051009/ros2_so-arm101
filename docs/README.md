@@ -26,6 +26,7 @@ docs を「今も正しいように保守する文書」と「書いた時点の
 | [camera_c4_s5_real_check.md](manual/camera_c4_s5_real_check.md) | C4 の S5 の手順書（会場・家。S4 の手順書をもとにした二回目） | 校正（カメラ C4）の今の手順。「状態」欄と S5 のセッションだけの記述は、まだ直していない。 |
 | [feetech_write_check.md](manual/feetech_write_check.md) | 実機確認手順: 書き込みモード（トルク ON、Goal_Position）（段階2b-3c） | 書き込みモード（トルク ON）の起動。 |
 | [large_move_real_check.md](manual/large_move_real_check.md) | 実機確認手順: 大きな移動の道具（`tools/ik_move_run.py`） | 大きな移動の道具（ik_move_run.py）。「止め方（先に読む）」を他の手順書が参照している。 |
+| [stop_procedures.md](manual/stop_procedures.md) | 止め方の手順（実機。腕のある launch と、動かす道具） | 散らばっていた止め方を 1 か所に集めた要約（出典つき）。緊急時の表、launch を止める、12 V を切る、止めた後の確認。node list にだけ残るときの扱いは確認中。 |
 | [vr_follow_quickstart.md](manual/vr_follow_quickstart.md) | VR 追従（vr_follow）簡易説明書 P6d | VR 追従。実際の VR での確認は未了の部分がある（本文の「状態」を見る）。 |
 
 ## reference（定義・出典）

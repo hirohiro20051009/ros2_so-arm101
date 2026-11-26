@@ -4481,3 +4481,13 @@ dc64091 で、`docs/records/camera_c4_s5_results.md`（新規。S5 のデータ 
 ## S5 の結果の記録: 8 節の注の言い方を直した（2026-11-26）
 
 `docs/records/camera_c4_s5_results.md` の 152 行の注が「151 行の文が誤り」と読めたので、「151 行の文の趣旨（理由は `$D`・`events.log` に書かない）は正しい。誤りは、根拠に引いている `auto_session.py:794-804` の読み方」に直した。元の言い方は直前のコミット（1fad4d4）から取り出せる。
+
+## 止め方の手順書を 1 か所に集めた（段 3。2026-11-26）
+
+新しい文書: `docs/manual/stop_procedures.md`（索引は `docs/README.md`）。直前のコミット（A1 の直しのコミット）から、この段の前の `camera_c4_s5_real_check.md` を取り出せる。変えたのは、新文書・README・inventory・`docs/manual/camera_c4_s5_real_check.md`（15・16・25・48・83・99・337・391・393・418 行付近の参照と、「S5」「S6」の止め方の番号）。records は動かしていない。
+
+- **集めなかったもの**: Servo の S1〜S4（Servo は削除済み）、`servo_real_check.md` の R3・W2・W4・W5・終了時の segfault、`camera_c4_s5_real_check.md` の段ごとの「止まったときの表」、`camera_c4_relative_real_check.md` の「止める条件（まとめ）」、p6 の段に固有の条件、終了コード一覧（後で `docs/reference/` へ）。手で腕を戻してから止める手順（`p6_real_check.md:412-443`、`feetech_write_check.md` の W4）は、手間を少なくする方針で採っていない（W4 の試験は例外）。
+- **食い違いの決め方**: (1) 2 回目の Ctrl-C は打たない（launch のソースで、2 回目は無視されること、10 秒で SIGKILL が送られることを確かめた）。(2) 12 V を切る条件は 2 層。`COMMUNICATION LOST` は常に支えて 12 V。(3) ps を正とする。(4)(5) kill の理由と ps の式は 1 か所に集めた。ps の式は、`servo_node_main` を除き、`ik_move_run`・`diff_mode_run`・`send_joint_delta`・`vr_follow`・`camera_auto_run`・`apriltag`・`realsense` を足した。
+- **未確認**: 2 回目の Ctrl-C のときの子プロセスの動き、`deactivate` の実機の所要時間、ps の式の `spawner`・`rviz2` の名前（リポジトリの launch には直に書かれていない）、node list（`--no-daemon`）にだけ残るときの扱い（文書に「確認中」と書いた）。
+- **自動で折りたたみ姿勢へ戻る道具**: 今は無い（`ik_move_run`・`diff_mode_run`・`send_joint_delta`・`vr_follow`・`camera_auto_run`・校正の道具。表は新文書の 5 章）。新しく作っていない。
+- **後で直す候補**: `docs/manual/feetech_write_check.md:20` の `ros2 daemon stop; start`（CLAUDE.md:16 と衝突）、`docs/manual/calibration_new_arm_remote.md:201` の `ros2 node list`（`--no-daemon` が無い）。`tools/ik_move_run.py:21`・`tools/diff_mode_run.py:19` のコメントの向け直しは、別のコミット（colcon test つき）。
