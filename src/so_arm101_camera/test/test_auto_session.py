@@ -466,6 +466,30 @@ def test_the_state_round_trips_with_the_sha256_of_the_files(tmp_path):
     assert 'id0.csv' in sums and 'state.json' in sums and 'SHA256SUMS' not in sums
 
 
+def test_the_sums_list_only_the_files_that_the_tool_writes(tmp_path):
+    paths = make_files(tmp_path)
+    session = paths['dir']
+    for name in ('s2_coarse.log', 'a_arm_launch.log', 'SHA256SUMS_before_rlast.txt',
+                 's3_r2_move.csv'):
+        (session / name).write_text('a log that is still being written\n', encoding='utf-8')
+    (session / 'id0.csv.meta.yaml').write_text('schema: 1\n', encoding='utf-8')
+    (session / 'events.log').write_text('a line\n', encoding='utf-8')
+    state = au.new_state('now')
+    state.update(stage='coarse', rough={'rotation': np.eye(3), 'translation': np.zeros(3)})
+    au.save_state(paths, state)
+    names = [line.split('  ')[1] for line in paths['sums'].read_text(encoding='utf-8').split('\n')
+             if line]
+    assert names == sorted(n for n in names)
+    assert set(names) <= set(au.SUMS_FILES)
+    assert {'state.json', 'events.log', 'id0.csv', 'id0.csv.meta.yaml'} <= set(names)
+    assert not {'s2_coarse.log', 'a_arm_launch.log', 'SHA256SUMS_before_rlast.txt',
+                's3_r2_move.csv'} & set(names)
+    # a log that grows afterwards does not make the sums wrong
+    (session / 's2_coarse.log').write_text('more\n', encoding='utf-8')
+    au.save_state(paths, state)
+    assert 's2_coarse.log' not in paths['sums'].read_text(encoding='utf-8')
+
+
 def test_a_changed_data_file_is_refused(tmp_path):
     paths = make_files(tmp_path)
     au.save_state(paths, dict(au.new_state('now'), stage='coarse'))

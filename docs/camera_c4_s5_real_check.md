@@ -174,7 +174,7 @@ python3 -u tools/camera_auto_run.py rechoose --session $D 2>&1 | tee -i $D/s2b_r
 
 - **R の順位はツールのまま。手で選ばない。** 新しい 4 つ（2026-11-25 の S5 の rough で）: ① (−22.9, −25.7, 19.4, 56.3)（余裕度 5.79°）② (−28.6, −31.4, 24.9, 56.5)（5.53°）③ (−22.9, −31.4, 24.9, 56.5)（5.12°）④ (−22.9, −37.1, 36.0, 41.2)（5.10°）。
 - ① の T → R は、箱での先端移動が 149.8 mm（余裕 0.2 mm。名目 138.0 mm）。実測の T（2026-11-25）からは 142.7 mm。**① で拒否されたら、再試行しない。報告する。**
-- **書き換えるのは `state.json` と `events.log`（1 行）だけ**。`SHA256SUMS.txt` は、書き換え前のものが `SHA256SUMS_before_rechoose.txt` に残り、新しい `SHA256SUMS.txt` は全ファイルの行を作り直す。**起動中の launch のログ（`a_arm_launch.log`・`b_camera_launch.log`）は、増え続けるので、行が変わる**（`diff SHA256SUMS_before_rechoose.txt SHA256SUMS.txt` で、変わったのは `state.json`・`events.log`・launch のログ・新しいログだけであることを確かめる）。
+- **書き換えるのは `state.json` と `events.log`（1 行）だけ**。`SHA256SUMS.txt` は、書き換え前のものが `SHA256SUMS_before_rechoose.txt` に残り、新しい `SHA256SUMS.txt` は**道具が書くファイルの行だけ**を作り直す（`state.json`・`events.log`・`*.csv`・`*.csv.meta.yaml`。ログ（`s*.log`・launch のログ）は入らない。全部のファイルは、段 8 の `SHA256SUMS_all.txt`）。`diff SHA256SUMS_before_rechoose.txt SHA256SUMS.txt` で、変わったのは `state.json`・`events.log`（と、あれば `id0.csv` など道具が書くファイル）の行だけであることを確かめる）。
 
 ### 段 3. R へ移し、R で ID 0 が見えることを確かめる（約 5 分）
 
@@ -187,7 +187,9 @@ python3 -u tools/ik_move_run.py --joints-deg <表示された 5 つの値> --dry
 
 | 終わったことの確かめ方（dry-run） | 止める条件 |
 |---|---|
-| `DRY_RUN`、`exit=0`。計画の先端の最低の z が 0.045 m 以上 | `PLAN_REFUSED`・`START_FLOOR_MEASURED`（T にいない） |
+| `DRY_RUN`、`exit=0`（`DRY-RUN: the goal passes every check. Nothing was planned or sent.`）。**dry-run は計画を作らないので、先端の最低の z は出ない**（床の検査は、目標と T の実測の姿勢に対して通っている） | `START_REFUSED`（`START_FLOOR_MEASURED`・`MOVE_TIP_TOO_FAR` など。T にいない、または移動が大きすぎる） |
+
+**先端の最低の z（0.045 m 以上）は、本番の 1 回目の確認（`Start from this state? Plan the move …`）に Enter を押した後、計画ができたときの `PLAN OK …` の次の行 `lowest z of the path=… m (… points checked)` で見る。**（0.045 m 未満なら、`PLAN_REFUSED` で何も送られない。）
 
 ```bash
 ls $D/s3_r_move.log $D/s3_r_move.csv
@@ -352,7 +354,7 @@ diff $D/SHA256SUMS_before_rlast.txt $D/SHA256SUMS.txt
   - **毎回の記録**: 書いた回も書かなかった回も、`events.log` と `state.json`（`last_looks`）に 1 行残る（回の番号、`r_drift R3 / R1` の生の値、使えるか（理由）、書いたか）。
   - **上限**: `rlast` は **3 回まで**（`state.json` の `rlast_runs`）。4 回目は `refused: rlast was run 3 times … Report and wait`（`exit=2`）。**報告して待つ。**
   - **2 mm を超えた回**: ある回の `r_drift R3 / R1` が 2 mm を超えたら、**使えるかどうかに関係なく、それ以上の撮り直しを拒否する**（`state.json` の `last_look_blocked`）。使える回なら、これまでどおり `CAMERA_MOVED` で無効。**使えない回なら、何も書かないが記録と拒否は残る**（無効にするかは人が判断する。`report and wait`）。
-- **書くのは** `id0.csv` に `R3` の 1 行（使える回だけ）、`state.json`、`events.log`、`SHA256SUMS.txt`。**`id1.csv` には書かない**（S2b は無い）。書き換え前の `SHA256SUMS.txt` は `SHA256SUMS_before_rlast.txt` に残る（最初の 1 回だけ）。`SHA256SUMS.txt` は全ファイルの行を作り直す（launch のログは増え続けるので行が変わる）。
+- **書くのは** `id0.csv` に `R3` の 1 行（使える回だけ）、`state.json`、`events.log`、`SHA256SUMS.txt`。**`id1.csv` には書かない**（S2b は無い）。書き換え前の `SHA256SUMS.txt` は `SHA256SUMS_before_rlast.txt` に残る（最初の 1 回だけ）。`SHA256SUMS.txt` は道具が書くファイルの行だけを作り直す（ログは入らない。`diff` で変わるのは `state.json`・`events.log`・`id0.csv` の行と、新しい `*.csv` の行）。
 - **ID 1 の高さの比較は「未検査」で、無効とは数えない**（`r_drift` の未検査と同じ扱い）。カメラが動いていないことは、R3 と R1 の `r_drift`（ID 0 だけ）で確かめる。
 - **台紙を戻して確認を通す手順は無い**（戻しても、比較の意味が無くなる）。
 - 次の段 7 は、S2b が無いので `result: FAILED (nothing to paste)`（`exit=2`）のままになる。**参考の行（低い点だけの増分）は FAILED でも出る。S5 は反映しない（決定 P）ので、比較はその行で行う。**
@@ -402,7 +404,7 @@ ls $D/SHA256SUMS_all.txt
 (cd $D && sha256sum * > SHA256SUMS_all.txt) && cat $D/SHA256SUMS_all.txt
 ```
 
-（道具が `$D/SHA256SUMS.txt` を別に書くことがある。上書きしないよう、名前を分けた。）
+（道具の `$D/SHA256SUMS.txt` は、**道具が書くファイル（`state.json`・`events.log`・`*.csv`・`*.csv.meta.yaml`）の行だけ**。ログは入らない。上書きしないよう、名前を分けた。全部のファイルは、この `SHA256SUMS_all.txt`。）
 
 ## 3. 止まったときの表（段ごと。第三者が次にすること）
 

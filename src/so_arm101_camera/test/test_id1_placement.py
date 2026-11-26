@@ -467,3 +467,17 @@ def test_id1_with_no_place_stops_before_the_guidance(monkeypatch, tmp_path):
     monkeypatch.setattr(tool, 'open_tty', lambda: None)
     assert tool.cmd_id1(ctx, None) == tool.EXIT_STOP
     assert ctx.cam.polls == 0 and ctx.events[-1].startswith('no place for ID 1: every one of')
+
+
+def test_the_words_after_enter_say_the_way_to_the_place_and_not_a_place():
+    # S5 (2026-11-25): the place y -0.120, the sheet y -0.135: the sheet has to go left 1.5 cm
+    assert ip.direction_text((0.170, -0.120), (0.175, -0.135)) == 'back 0.5 cm, left 1.5 cm'
+    feed, log = Feed([(0.175, -0.135), (0.170, -0.120)], [True, True]), []
+    status, _ = ip.guide((0.170, -0.120), feed.sample, feed.enter, ip.LiveLine(None), log.append,
+                         radius=0.01)
+    assert status == 'ok' and log == [
+        'not recorded: the sheet is 1.6 cm from the place (over 1 cm); to reach the place: '
+        'back 0.5 cm, left 1.5 cm']
+    text = (ROOT / 'tools' / 'camera_auto_run.py').read_text(encoding='utf-8')
+    assert 'from the place)' not in text
+    assert text.count('to reach the place: ') == 2

@@ -733,16 +733,26 @@ def new_state(created):
     return {'schema': SCHEMA, 'created': created, 'stage': 'new', 'invalid': [], 'files': {}}
 
 
+# The files that the tool writes. SHA256SUMS.txt lists these only: a log that `tee` is still
+# writing (s2_coarse.log) or a launch log that grows would get a hash that is wrong at once. The
+# sums of every file of the session are made at the end by hand (SHA256SUMS_all.txt, step 8).
+SUMS_FILES = ('state.json', 'events.log', 'id0.csv', 'id0.csv.meta.yaml', 'id1.csv',
+              'id1.csv.meta.yaml', 'rstill.csv', 'rstill.csv.meta.yaml', 'moves.csv')
+
+
 def save_state(paths, state, files=('id0', 'id1', 'rstill', 'moves')):
-    """Write state.json (a temporary file, then a replace) with the sha256 of the data files."""
+    """
+    Write state.json (a temporary file, then a replace) with the sha256 of the data files.
+
+    SHA256SUMS.txt is written again: the files that the tool writes (SUMS_FILES), no others.
+    """
     state = _plain(state)
     state['files'] = {name: sha256_of(paths[name]) for name in files if paths[name].exists()}
     tmp = paths['state'].with_suffix('.json.tmp')
     tmp.write_text(json.dumps(state, indent=1, sort_keys=True), encoding='utf-8')
     os.replace(tmp, paths['state'])
-    lines = [f'{sha256_of(p)}  {p.name}' for p in sorted(
-        q for q in paths['dir'].iterdir()
-        if q.is_file() and q.name not in ('SHA256SUMS.txt', 'state.json.tmp'))]
+    lines = [f'{sha256_of(paths["dir"] / name)}  {name}' for name in sorted(SUMS_FILES)
+             if (paths['dir'] / name).is_file()]
     paths['sums'].write_text('\n'.join(lines) + '\n', encoding='utf-8')
 
 

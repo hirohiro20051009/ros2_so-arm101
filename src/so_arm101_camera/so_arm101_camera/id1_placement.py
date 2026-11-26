@@ -258,7 +258,7 @@ def plan_spots(camera, r_tip, r_tag, shadow_fn, n=2, radius=CIRCLE_RADIUS_M, **k
 # ------------------------------------------------------------------------------ guidance
 
 def direction_text(target, current):
-    """Return how far to move the sheet: 'forward 3.2 cm, left 1.5 cm' (+x forward, +y left)."""
+    """Return the move of the sheet to the target, e.g. 'forward 3.2 cm, left 1.5 cm'."""
     dx, dy = target[0] - current[0], target[1] - current[1]
     parts = [f'{"forward" if dx >= 0 else "back"} {abs(dx) * 100:.1f} cm',
              f'{"left" if dy >= 0 else "right"} {abs(dy) * 100:.1f} cm']
@@ -334,4 +334,5 @@ def guide(target, sample, enter, live, say, radius=CIRCLE_RADIUS_M):
         if is_ok(target, current, radius):
             return 'ok', current
         say(f'not recorded: the sheet is {distance_m(target, current) * 100:.1f} cm from the '
-            f'place (over {radius * 100:.0f} cm): {direction_text(target, current)}')
+            f'place (over {radius * 100:.0f} cm); to reach the place: '
+            f'{direction_text(target, current)}')

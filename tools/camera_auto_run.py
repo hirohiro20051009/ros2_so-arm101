@@ -575,8 +575,8 @@ def cmd_id1(ctx, mnode):
     if status == 'not_seen':
         ctx.event('ID 1 is not seen at Enter: nothing was written')
         return EXIT_NOT_SEEN
-    ctx.event(f'Enter at x {now[0]:.3f} y {now[1]:.3f} ({ip.direction_text(target, now)} from '
-              'the place)')
+    ctx.event(f'Enter at x {now[0]:.3f} y {now[1]:.3f} (to reach the place: '
+              f'{ip.direction_text(target, now)})')
     id1 = ctx.measure(ID1_TAG, au.FRAMES_ID1)
     if not ctx.seen(id1, ID1_TAG):
         ctx.event('ID 1 is not seen (or the incidence is over 50 deg): nothing was written')
@@ -595,7 +595,7 @@ def cmd_id1(ctx, mnode):
     ctx.event(f'ID 1 spot {spot}: x {p[0]:.3f} y {p[1]:.3f} z {p[2]:.4f} (base_link, rough)')
     away = ip.distance_m(target, p) * 100
     ctx.event(f'ID 1 recorded value (the mean of the frames after Enter): {away:.1f} cm from the '
-              f'place ({ip.direction_text(target, p)}); the live line at Enter said '
+              f'place (to reach the place: {ip.direction_text(target, p)}); the live line at Enter said '
               f'x {now[0]:.3f} y {now[1]:.3f}, {ip.distance_m(now, p) * 100:.1f} cm from the '
               'recorded value. Recorded in any case')
     if advices:
