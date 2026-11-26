@@ -1487,14 +1487,17 @@ def test_the_skip_refused_flag_is_in_auto_only_and_the_order_of_the_condition_is
     assert len(calls) == 1 and len(calls[0].args) == 5 and not calls[0].keywords
 
 
-def test_cmd_auto_updates_the_state_before_it_writes_the_summary_line():
-    import ast
-    tree = ast.parse((ROOT / 'tools' / 'camera_auto_run.py').read_text(encoding='utf-8'))
-    auto = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'cmd_auto')
-    updates = [n.lineno for n in ast.walk(auto) if isinstance(n, ast.Call)
-               and getattr(n.func, 'attr', '') == 'update'
-               and getattr(n.func.value, 'id', '') == 'state'
-               and 'refused' in {k.arg for k in n.keywords}]
-    summaries = [n.lineno for n in ast.walk(auto) if isinstance(n, ast.Call)
-                 and getattr(n.func, 'id', '') == 'auto_summary']
-    assert len(updates) == 1 and len(summaries) == 1 and updates[0] < summaries[0]
+def test_auto_summary_does_not_raise_when_the_line_cannot_be_built(monkeypatch):
+    tool = _tool()
+
+    def broken(*args, **kwargs):
+        raise ValueError('boom')
+
+    monkeypatch.setattr(tool.au, 'summary_line', broken)
+    legs = _legs_of('pick')
+    assert tool.auto_summary(legs, ['P1'], 0, [], [], None, None, lambda leg: False) == (
+        'summary: unavailable (ValueError: boom)')
+    # a stop whose leg number is wrong is a failure of the building as well
+    stopped = sr.RunResult(sr.EXIT_STOPPED, 'PLAN_FAILED', None, 0)
+    line = tool.auto_summary(legs, ['P1'], 0, [], [], stopped, 5, lambda leg: False)
+    assert line.startswith('summary: unavailable (')

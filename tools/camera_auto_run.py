@@ -800,17 +800,25 @@ def auto_last_look(ctx, state, rotation, translation, picked):
 
 
 def auto_summary(legs, picked, before, skipped, refused, stopped, stop_index, skip):
-    """Return the summary line of the moves of auto (written whether the run stopped or not)."""
-    if stopped is None:
-        stop, not_tried = None, 0
-    else:
-        stop = (stopped.reason, legs[stop_index].label)
-        # the legs of pick and extra after the one that stopped; an optional leg that is not
-        # needed now (enough points are recorded) is not counted
-        not_tried = sum(1 for leg in legs[stop_index + 1:]
-                        if leg.kind in ('pick', 'extra') and not (leg.optional and skip(leg)))
-    return au.summary_line(len(picked), len(picked) - before, skipped,
-                           [(r['label'], r['codes']) for r in refused], not_tried, stop)
+    """
+    Return the summary line of the moves of auto (written whether the run stopped or not).
+
+    Only the building of the line is guarded: if it raises, the line says so and the run goes on
+    (the points of the run are in state.json whatever this line does). Writing it is not guarded.
+    """
+    try:
+        if stopped is None:
+            stop, not_tried = None, 0
+        else:
+            stop = (stopped.reason, legs[stop_index].label)
+            # the legs of pick and extra after the one that stopped; an optional leg that is not
+            # needed now (enough points are recorded) is not counted
+            not_tried = sum(1 for leg in legs[stop_index + 1:]
+                            if leg.kind in ('pick', 'extra') and not (leg.optional and skip(leg)))
+        return au.summary_line(len(picked), len(picked) - before, skipped,
+                               [(r['label'], r['codes']) for r in refused], not_tried, stop)
+    except Exception as exc:  # noqa: B902 (a line of the report must not stop the run)
+        return f'summary: unavailable ({type(exc).__name__}: {exc})'
 
 
 def cmd_auto(ctx, mnode):
@@ -1141,8 +1149,8 @@ def parse_args(argv):
     pa = sub.add_parser('auto', parents=[common], help='自動撮影（R から R へ）')
     pa.add_argument('--skip-refused', action='store_true',
                     help='pick・extra の点が ik_move に拒否されたとき、腕を動かさずにその点を飛ばして'
-                         '次へ進む（START_REFUSED の BRANCH_SWITCH・MOVE_TIP_TOO_FAR・'
-                         'MOVE_JOINT_TOO_FAR、PLAN_REFUSED の PATH_RANGE・PATH_FLOOR・DURATION '
+                         '次へ進む（START_REFUSED の BRANCH_SWITCH, MOVE_TIP_TOO_FAR, '
+                         'MOVE_JOINT_TOO_FAR、PLAN_REFUSED の PATH_RANGE, PATH_FLOOR, DURATION '
                          'だけ）。via・mid・home の拒否と、ほかの拒否は今までどおり止まる。'
                          '既定は止まる')
     args = ap.parse_args(argv)
