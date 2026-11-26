@@ -317,14 +317,28 @@ ls $D/s6_auto.log
 python3 -u tools/camera_auto_run.py auto --session $D 2>&1 | tee -i $D/s6_auto.log; rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia $D/s6_auto.log
 ```
 
+**`--skip-refused`（任意。既定は付けない = 今までどおり、どの拒否でも止まる）**: pick・extra の点が `ik_move` に拒否された（何も送られていない）とき、**拒否を記録して（`refused`。測定はしない）**、腕を動かさずにその点を飛ばし、次の点へ進む。付けるなら、コマンドの `auto` の後ろに `--skip-refused` を足す。**付けるかどうかは再開のたびに決める**（state には保存されない）。via・mid・home の拒否と、飛ばせる理由以外の拒否は、付けても止まる。`coarse` には効かない。**承認の画面の `--skip-refused: on` / `--skip-refused: off` の行を見て、意図どおりか確かめてから yes を押す。**
+
 承認の画面で、**一覧**（その場で選ぶ点 14 点 + 足りないときだけ使う 6 点（`auto_session.py` の `PICK_MAIN_N` = 14、`PICK_TOTAL_N` = 20）。**最後は R → T → R**（R3 も R1 と同じく T から近づき、近づく向きをそろえる。一覧の最後の 3 行が R、T、R）。TCP z がすべて 58 mm 以上（`pose_selection.py` の `TCP_Z_MIN` = 0.058 m）。脚の数は、選んだ点で変わる（例（S5）: 32 脚））を見てから Enter（1 回）。
 
 | 終わったことの確かめ方 | 止める条件 |
 |---|---|
-| `move to P1 (pick)` … `P1: recorded` の行が点ごとに出る。検出できなかった点は `the tag is not seen (skipped)` で飛ばす（予備の点が使われる）。**`P1: SHORT 11.2 mm accepted (every joint within 0.06 rad of the goal, …)` の行は正常**（決定 M。`SHORT` でも各関節が目標から 0.06 rad 以内なら撮影に進む。何回出てもよい。数を控える） | `STOP at …`（**その場で止まる。次へ飛ばさない**。`ik_move` の検査が拒否した。**`SHORT` は、0.06 rad を超える関節があるときだけ**）、`ARM_MOVED`、`NOT_IN_LIST` |
+| `move to P1 (pick)` … `P1: recorded` の行が点ごとに出る。検出できなかった点は `the tag is not seen (skipped)` で飛ばす（予備の点が使われる）。**`P1: SHORT 11.2 mm accepted (every joint within 0.06 rad of the goal, …)` の行は正常**（決定 M。`SHORT` でも各関節が目標から 0.06 rad 以内なら撮影に進む。何回出てもよい。数を控える）。**`--skip-refused` を付けたときだけ、`P7: REFUSED (skipped): START_REFUSED MOVE_TIP_TOO_FAR; detail …; nothing was sent` の行が出てよい**（止まりではない。何も送られていない。`moves.csv` には拒否の 1 行が残る。数と理由を控える）。点の移動が終わると（止まったときも）、まとめの行が 1 行出る（下の表） | `STOP at …`（**その場で止まる。次へ飛ばさない**。`ik_move` の検査が拒否した。**`SHORT` は、0.06 rad を超える関節があるときだけ**。`--skip-refused` で飛ばせるのは、pick・extra の `START_REFUSED`（`BRANCH_SWITCH`・`MOVE_TIP_TOO_FAR`・`MOVE_JOINT_TOO_FAR`）と `PLAN_REFUSED`（`PATH_RANGE`・`PATH_FLOOR`・`DURATION`）だけ。ほかは付けても止まる）、`ARM_MOVED`、`NOT_IN_LIST` |
 | 最後に R → T → R と動き、`r_drift R3 / R1: … mm (ok)`（**R1 と R3 の関節角が 0.0075 rad を超えて違うと `未検査`**。そのときは無効とは数えない。報告）、`ID 1 height drift: … mm (ok)`。**`未検査` ではない** | `session INVALID: CAMERA_MOVED`（R がずれた）または `ID1_MOVED`（2 か所目の ID 1 の高さが 2 mm 超変わった）。**どちらかが出たら推定しない。報告して、新しい `--session` で段 2 から** |
 | `done: N points picked. Next: tools/camera_offsets_fit_run.py --csv … --id1-csv …`、`exit=0`。**N が 7 以上、粗い点を含めて ID 0 が 11 点以上** | `only N poses can be chosen`・`not enough points`（終了コード 3。点が足りない。推定しない。報告） |
 
+- **まとめの行**（`--skip-refused` の有無によらず、点の移動が終わった直後に毎回出る。止まったときも出る。events.log にも書かれる）: `summary: 12 recorded (5 this run), 2 not seen (P3 P4), 1 refused (P7: MOVE_TIP_TOO_FAR), 3 not tried, stop START_REFUSED at P9`（形の例。止まらなければ末尾が `stop none`）。各欄の読み方:
+
+  | 欄 | 読み方 |
+  |---|---|
+  | `recorded (N this run)` | セッションに記録した点の総数（再開なら前の分も含む）。`this run` は今回の分 |
+  | `not seen` | 今回、検出できず飛ばした点のラベル（`the tag is not seen (skipped)` と同じ） |
+  | `refused` | 今回、`--skip-refused` で拒否を記録して飛ばした点とコード（複数は `; ` 区切り、コードは `,` 区切り）。**フラグなしでは常に 0** |
+  | `not tried` | 止まった脚より後の pick・extra の数（止まらなければ 0。不要になった予備は数えない） |
+  | `stop` | `none`、または `<理由> at <ラベル>` |
+
+- **`summary: unavailable (<例外の型>: <メッセージ>)` の行**: まとめの行の組み立てだけが失敗した印。**止まりではない**（run は続き、点は `state.json` に残る）。報告に書く。
+- **終了コード 3 の見分け方**: `stop START_REFUSED at …` なら、`ik_move` の開始の拒否が止めた（3）。`stop none` で `not enough points …` なら、飛ばした点や見えなかった点が多くて点が足りない（3。`--skip-refused` で飛ばして最後まで行けば、点が足りていれば 0）。`stop none` で最後の確認が見えなかったときも 3（段 6b）。**同じ 3 でも意味が違うので、`stop` の欄と、その後の行で見分ける**。`only N poses can be chosen`（3）は移動の前なので、まとめの行は出ない。
 - **`the arm is not at R (over 0.06 rad from the nominal R)` の行が出たら**、腕が名目の R から 0.06 rad を超えてずれている。**報告**（表示だけ。道具は止まらない。未検査かどうかは、R1 との比較 0.0075 rad だけで決まる）。
 - **`STOP at …` の後に、同じ `--session` で auto をやり直す**（決定 M・N。条件: `session INVALID` が出ていない。ID 1 の 2 か所と R1・R2 が記録済み）:
   0. **腕が R にいるとき**（例: 全部記録済みで、`via_end` の前に止まった、など）は、**T を経由して戻す段（1・2）は要らない**。auto の入口は、腕が R から 0.06 rad 以内かを確かめるだけ（`REFUSED: the arm is not at R` が出なければ、3 へ進む）。
@@ -333,6 +347,7 @@ python3 -u tools/camera_auto_run.py auto --session $D 2>&1 | tee -i $D/s6_auto.l
   3. **台紙に触れない。** 同じコマンドをもう一度（ログは `s6_auto_2.log` のように別名。書く前に `ls`）: `python3 -u tools/camera_auto_run.py auto --session $D 2>&1 | tee -i $D/s6_auto_2.log; rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia $D/s6_auto_2.log`。最初に `auto goes on after a stop (…); already recorded: [...]` の行が出る。
   4. **承認の一覧には、記録済みの点（とそのための via）は出ない。腕は記録済みの点へ動かない**（決定 N）。残りの点だけを R から回る。**14 点がすべて記録済みなら、一覧は `via_end`（T）、`home_end`（R）の 2 脚だけ**（腕はすでに R にいるので、`home` の脚は無い）。記録済みの点の関節角が、選び直した点と 0.06 rad を超えて違うと `refused: P… was recorded at other joint angles …`（何も動かない。報告）。
   5. 検出できず飛ばした点は、一覧に残り、もう一度撮る。`id0.csv` には記録済みのラベルを書き足さない（同じラベルを 2 回書かない）。R1 は最初のものを使い、R3 と比べる。
+  5b. **`--skip-refused` で拒否を記録して飛ばした点（`refused`）は、記録済みではない**ので、再開の一覧に残り、**もう一度試される**（見えなかった点と同じ）。付けるかどうかは、再開のたびに決める。`state.json` の `refused` は、実行ごとに置き換わる。
   6. 時間は短くなる（記録済みの点の分は動かない）。
 - **動いている最中に止めたいとき**: 道具の Ctrl-C は**止めない**（実行中のゴールは最後まで進む）。「launch を止める」（端末 A で Ctrl-C を 1 回。**腕を支える**）か「12 V を切る」（`stop_procedures.md`）。止めた後に出発点へ戻す段は入れない。
 
@@ -447,9 +462,11 @@ ls $D/SHA256SUMS_all.txt
 | 5b | `session INVALID: CAMERA_MOVED` | **終える**: 新しい `--session` で段 2 から |
 | 5b | `r_drift … 未検査` | **終える**: 報告して、段 5a から撮り直すか指示を待つ（無効とは数えない） |
 | 6 | `the tag is not seen (skipped)` | **飛ばす**: 予備の点が使われる |
-| 6 | `STOP at …`（0.06 rad を超える `SHORT`・`PLAN_REFUSED`・`ARM_MOVED`・`NOT_IN_LIST`） | **やり直す**（条件を満たすとき）: 段 6 の「同じ `--session` で auto をやり直す」。**条件**: `session INVALID` が出ていない。それ以外は **終える** |
+| 6 | `P7: REFUSED (skipped): … nothing was sent`（`--skip-refused` を付けたときだけ。止まりではない） | **続ける**: 失敗ではない。数と理由を報告に書く。承認の画面の `--skip-refused: on` を見て始めたことを確かめる |
+| 6 | `STOP at …`（0.06 rad を超える `SHORT`・`PLAN_REFUSED`・`ARM_MOVED`・`NOT_IN_LIST`。`--skip-refused` を付けても、飛ばせない拒否はここに来る） | **やり直す**（条件を満たすとき）: 段 6 の「同じ `--session` で auto をやり直す」。**条件**: `session INVALID` が出ていない。それ以外は **終える** |
+| 6 | `summary: unavailable (…)` | **続ける**: 止まりではない。報告に書く |
 | 6 | `session INVALID: CAMERA_MOVED`・`ID1_MOVED` | **終える**: 推定しない。新しい `--session` で段 2 から |
-| 6 | `only N poses can be chosen`・`not enough points`（終了コード 3） | **終える**: 推定しない。報告 |
+| 6 | `only N poses can be chosen`・`not enough points`（終了コード 3。`not enough points` は、飛ばした点や見えなかった点が多いときにも出る） | **終える**: 推定しない。報告 |
 | 6 | `r_drift … 未検査` | **飛ばす**: その比較はしていない。報告に書く（無効とは数えない） |
 | 7 | `result: FAILED`（exit=2） | **終える**: 報告。参考の行も貼る |
 | 7 | `session INVALID: …` | **終える**: 推定しない。新しい `--session` で段 2 から |
@@ -459,10 +476,10 @@ ls $D/SHA256SUMS_all.txt
 ## 4. 記録
 
 - **置き場所**: `$HOME/so_arm101_check/c4_s5_<日付>/`（`$D`）。ログは `tee -i` で残し、終了コードは最後の行 `exit=N` として同じログに追記する（`rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia …`。上のコマンドのとおり）。`exit=` の行は、段の終わりに 1 行ずつ。**Ctrl-C で止めた段 7 のログには、`exit=` の行が残らない**（`camera_offsets_fit_run` は Ctrl-C を捕まえず、1 行の後半が実行されない。意味は `docs/reference/exit_codes.md` の 6 章）。最後の行が `exit=` でなければ、止めた、または途中で終わった印なので、報告に書く（原因は決めつけない）。
-- **道具が残すもの**: `state.json`（段、粗い外部パラメータ、R の候補と選んだもの、ID 1 の位置、R の観測、選んだ点と飛ばした点）、`events.log`、`id0.csv`・`id1.csv`・`rstill.csv`（と `.meta.yaml`。C2 の CSV の形式。`rstill.csv` は推定に使われない）、`moves.csv`（`ik_move` の 1 回 1 行）、`SHA256SUMS.txt`。
+- **道具が残すもの**: `state.json`（段、粗い外部パラメータ、R の候補と選んだもの、ID 1 の位置、R の観測、選んだ点、飛ばした点（見えなかった `skipped`）、拒否されて飛ばした点（`refused`。`--skip-refused` のとき。実行ごとに置き換わる））、`events.log`、`id0.csv`・`id1.csv`・`rstill.csv`（と `.meta.yaml`。C2 の CSV の形式。`rstill.csv` は推定に使われない）、`moves.csv`（`ik_move` の 1 回 1 行）、`SHA256SUMS.txt`。
 - **最後に sha256**（段 8 の 6）。値は報告に貼る。
 - **反映は、この手順の外。**
-- **報告に書くもの**: 段 2-c の校正値の確認の結果（違ったときは理由）／段 4 の rstill の結果（閾値 2 mm に対して）／段 5 の置き直しの回数と警告の数（ID 1 の警告の数字、たとえば `DEPTH_DIFF_SMALL` の 0.08 m が妥当だったか）／粗い点と選んだ点の検出の成功率（`recorded` と `not seen` の数。予備の点がどれだけ使われたか）／カメラの置き方が 1.1 の 3 つの条件で足りたか（`coarse` の警告）／各段の所要時間（5 章と比べる）。
+- **報告に書くもの**: 段 2-c の校正値の確認の結果（違ったときは理由）／段 4 の rstill の結果（閾値 2 mm に対して）／段 5 の置き直しの回数と警告の数（ID 1 の警告の数字、たとえば `DEPTH_DIFF_SMALL` の 0.08 m が妥当だったか）／粗い点と選んだ点の検出の成功率（`recorded`・`not seen`・`refused` の数。予備の点がどれだけ使われたか）／カメラの置き方が 1.1 の 3 つの条件で足りたか（`coarse` の警告）／各段の所要時間（5 章と比べる）。
 
 ## 5. 所要時間（S5 の実測。目安）
 

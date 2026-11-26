@@ -65,6 +65,9 @@ need(mv, "CONTROLLER_STATE = '/arm_controller/controller_state'", '`CONTROLLER_S
 need(vr, 'TRAJECTORY_TOPIC', '`TRAJECTORY_TOPIC`')
 need(vr, 'GRIPPER_ACTION', '`GRIPPER_ACTION`')
 
+# the option of the tool table (chapter 6): auto only
+need('tools/camera_auto_run.py', "pa.add_argument('--skip-refused'", '`--skip-refused`')
+
 # the controllers
 for name in ('arm_controller', 'gripper_controller', 'joint_state_broadcaster', 'open_loop_control: true'):
     need('src/so_arm101_bringup/config/controllers.yaml', name, name)

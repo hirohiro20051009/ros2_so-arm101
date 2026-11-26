@@ -359,7 +359,7 @@
   - **S4 との比較**: **R2 でも、選ばれる点は S4 と同じにならない**（ID 1 の場所が決定 O で変わり、粗い点も違うため。20 点のうち、関節角が同じ点は 9 点で、ラベルと関節角が同じ点は 0 点。S4 の入力を使うと 20/20 が再現するので、規則は同じ）。**決定 P の比較（低い点だけの増分）は、点の組が違っても行う。**
   - **箱は今のまま（2026-11-26。S5 の振り返り。ユーザーの決定。作り直さない）**: 箱は S4 25 回 + S5 6 回の到着の範囲。S5 の到着 38 回のうち **15 回は箱の外**だった（lift 最大 +0.0506、elbow 最大 +0.0433 など。いずれも受け入れの 0.06 rad の中）が、**実行時の拒否は 0 回**だった。作り直すと（S4 25 回 + S5 38 回）、S5 の R の候補は 26 → 22 通りで、1 番が (−28.6, −31.4, 24.9, 56.5) になり（今の 1 番 R2 は T → R の箱での先端移動が 150 mm を超える）、R2 の有効な点 2287 のうち通る（直接 + via）ものは 2078 → 1959（外れるものは 9.1% → 14.3%）。更新するかは、実測が増えてから決める（`pose_selection.START_OFFSET_*`）。
   - **`select_picks` の候補の集まりは広がった（前の報告の訂正）**: 「`select_picks` の規則は変えない」と書いたが、変わらないのは貪欲な選び方だけ。**候補の集まりは、「R から直接行ける」（名目）から「直接、または via 1 つで行ける（両方向）」に広がった**。R2 では、以前は入らなかった点が 264 点入り、以前入っていた 81 点が外れた（1895 − 81 + 264 = 2078）。選ばれる点が S4 の規則と違うのは、ID 1 の場所（決定 O）に加えて、これもある。
-  - **実行時の検査が拒否したとき**: `auto` は**その点を飛ばさずに止まる**（`tools/camera_auto_run.py` の `move_legs`。結果が `EXIT_OK` でも、受け入れる `SHORT`（決定 M）でもなければ、`STOP at <脚>: <理由>` を `events.log` に書き、その結果を返す。`cmd_auto` は stage を `aborted` にして、`reason` に理由を書く）。**同じ `--session` で再開できる**（決定 N。記録済みの点は訪れない）。飛ばすのは、タグが見えなかった点（`the tag is not seen (skipped)`）だけ。`coarse` は、止まると新しい `--session` で始め直す。
+  - **実行時の検査が拒否したとき**: `auto` は**その点を飛ばさずに止まる**（`tools/camera_auto_run.py` の `move_legs`。結果が `EXIT_OK` でも、受け入れる `SHORT`（決定 M）でもなければ、`STOP at <脚>: <理由>` を `events.log` に書き、その結果を返す。`cmd_auto` は stage を `aborted` にして、`reason` に理由を書く）。**同じ `--session` で再開できる**（決定 N。記録済みの点は訪れない）。飛ばすのは、タグが見えなかった点（`the tag is not seen (skipped)`）だけ。`coarse` は、止まると新しい `--session` で始め直す。（**決定 U で、`auto` だけに `--skip-refused` を足した。付けたときは、飛ばせる拒否の点も飛ばす。付けなければ、この段落のとおり**）
   - **やらないこと**: `ik_move`（`so_arm101_ik`）は触らない。段 6 の止まった点 → T の検査。余裕の上乗せ。
   - **選び直しの機能（`camera_auto_run.py rechoose`）**: 今の S5 のセッションのため。`rough` から R の候補を新しい規則で選び直し、`r_candidates` と `r_index = 0` を書く。条件は、stage が `coarse` で、ID 1・R・R の静止が未記録。`events.log` に 1 行（理由、古い一覧、新しい一覧）。書き換え前の `SHA256SUMS.txt` は `SHA256SUMS_before_rechoose.txt` に残し、`state.json`・`events.log` の行を含め、**セッションの全ファイルの行を作り直す**（`save_state` の動き。変わらないファイルの行は同じ値）。
 
@@ -382,6 +382,20 @@
   - **決定 P との関係（ユーザー）**: (1) **補正の後のセッションから、一辺は公称 × 倍率とする。S4・S5 は 60 mm のまま**（カメラ座標は 60 mm で計算済み。作り直さない・書き換えない）。(2) **P の「3 セッション以上、どのセッションも `scale` が 1 ± 0.005 以内」の 3 セッションは、同じ一辺で撮ったものだけを数える。** `scale` は、そのセッションで使った一辺に対するものになる。(3) **使った一辺は各セッションの meta の `tag`・`extra.apriltag_node` と `events.log` に残る**ので、混ぜたかどうかは meta で確かめる（S4・S5 の meta には `tag_mount.tag_size_m` = 0.06 だけがある）。**（2026-11-26 後半）`camera_offsets_fit_run.py` に、ID 0 と ID 1 の meta の `identity.tags_yaml_sha256` を比べる検査を入れた（`joint_offsets.check_same_tags_yaml`）。両方あり: 一致で通し、違えば拒否。両方なし（S4・S5 の形）: 60 mm として通す。片方だけあり: ある方の `tag.size_m` が 0.060 と 1e-6 m 以内なら通し、違えば拒否。拒否は `check_same_session` と同じ `InputError` → 終了コード 2。ID 0 と ID 1 の tags.yaml の一致は `tags_yaml_sha256` で見る（`extra.apriltag_node` は使わない。理由: `camera_record_run` の記録に無い）。fit は使った一辺（`tag side ID 0/1`）と、決定 P の `scale` の条件の 1 行（`extrinsics.scale_condition_line`。この 1 セッションだけ。0.005 ちょうどを含む。`SCALE_APPLY_MAX` + 1e-9 の許容幅で判定。0.99496 は NOT met。表示は 4 桁なので `scale 0.9950: … NOT met` と出ることがある）を出す。3 セッションを数えるのは人。**
   - **しないこと**: fit の「含意する一辺」の表示の追加。S4・S5 のセッションの書き換え。
   - **想定される結果（推測）**: 一辺を 0.67 % 小さくすると、カメラ座標の距離が同じ割合で縮む。S4（0.9967）・S5（0.9863）の `scale` が 1 に近づくかは、実機で見るまで分からない。
+
+- **U. `auto --skip-refused`（拒否された点を記録して飛ばす。2026-11-26。依頼）**
+  - **背景**: 会場向けの「記録して進む」モードの最初の項目。決定 Q のとおり、`auto` は `ik_move` が拒否した点で止まる。会場で、点ごとの拒否で止まらずに残りの点を撮れるようにする。
+  - **決定（ユーザー）**: `camera_auto_run.py` の `auto` にだけ `--skip-refused`（既定は付けない = 今までどおり止まる）。`coarse` は変えない（`move_legs` にフラグを渡さない）。フラグは state に保存しない（再開のたびに決める）。承認の画面に `--skip-refused: on/off` の行を出し、events.log にも on/off の 1 行を書く。
+  - **判定の場所と順**: `move_legs` の中で、`accepted_short`（決定 M）の後、`STOP at` の前。順は、フラグ → `auto_session.may_skip_refused(leg.kind, result)` → `ConfirmGate.skip(index)`。`gate.skip` が False なら、今までの `STOP at` の経路で止まる。
+  - **飛ばせるもの（`auto_session` の名簿の定数）**: kind が pick・extra の脚の、`START_REFUSED` の `BRANCH_SWITCH`・`MOVE_TIP_TOO_FAR`・`MOVE_JOINT_TOO_FAR`、`PLAN_REFUSED` の `PATH_RANGE`・`PATH_FLOOR`・`DURATION`。`result.reasons` の全部のコードが名簿にあるときだけ。via・mid・home・coarse・予備の脚、検査より前の拒否（コードが空）、名簿に無いコードは、止まる。
+  - **目標だけで決まる 7 つ**（`JOINT_LIMIT`・`JOINT_RANGE`・`GOAL_FLOOR`・`SINGULAR`・`RADIAL`・`UNREACHABLE`・`NO_BRANCH`）は、計画の段階で拒否されるので、実行時には届かないはず。**出たら想定外として止める**（名簿に無い）。
+  - **`ConfirmGate.skip` の働き**: 武装解除と記録だけ（`armed = 0`、`accepted` から `refused_legs` へ）。`begin` が最後に受けた番号の脚だけを、`armed > 0` の間だけ受ける。次の脚の `begin` の通り方は変わらない。
+  - **記録**: events.log に `<ラベル>: REFUSED (skipped): <理由> <コード>; detail …; nothing was sent`。state.json の `refused: [{label, reason, codes, detail}]`（実行ごとに置き換え。`skipped` は見えなかった点専用のまま）。`id0.csv` には書かない（測定していない）。点の移動の後に、まとめの行 `summary: …` を毎回出す（止まったときも。組み立てが失敗したら `summary: unavailable (…)`）。
+  - **終了コードは変えない**: 飛ばして最後まで行けば、点が足りていれば 0、足りなければ `not enough points` で 3。
+  - **連続で飛ばす回数の上限は付けない**: 腕は動かず、点が足りなければ最後に 3 で終わる。
+  - **再開**: 拒否で飛ばした点は記録済みではないので、再開の一覧に残り、**もう一度試される**（見えなかった点と同じ）。
+  - **見送ったもの**: 高い姿勢の点を最初から外す案。理由（ユーザーの判断）: (1) 根拠は S5 の 1 セッションだけ（fit に使った 14 点のうち、タグの高さが 0.19 m 以下の低い点 9、高い点 5。`s7_fit.log` の参考の行と `id0.csv` の `fk_tag_z`。高い点は C2・C3・P6・P7・P18）。(2) 残差が z に対して単調でない。(3) 外すと 12 点前後になり、`PICK_MAIN_N`（14）に届かない（S5 の記録は 17 点 = 粗い 4 + 選んだ 13。タグの高さが 0.19 m を超える点は、記録した 17 点では 6 点、fit に使った 14 点では 5 点。外すと 11〜12 点）。**見直すのは、会場で 3 セッションが溜まった後。そのときは、TCP z に一定の差を足した高さではなく、FK で出したタグの z（`fk_tag_z`）で切る。**
+  - **しないこと**: `ik_move` の判定の変更（`RunResult.reasons` を足しただけ。呼び出し側は変えていない）。`coarse` への適用。via・mid の拒否を飛ばすこと（会場で出たら見直す）。
 
 ## 9. 後で計画する項目（今は対策を書かない）
 
