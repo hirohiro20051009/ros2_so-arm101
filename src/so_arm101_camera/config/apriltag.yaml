@@ -1,10 +1,13 @@
 # Read by: apriltag_ros apriltag_node (ROS parameters, passed by camera.launch.py). Written by hand.
-# Values are those of the old apriltag_test (ids 0 and 1, side 0.06 m, family 36h11).
+# Values are those of the old apriltag_test (family 36h11) except the ids, frames and sides: they
+# are NOT here. camera.launch.py computes size, tag.ids, tag.frames and tag.sizes from tags.yaml
+# and passes them after this file, so tags.yaml is the only place to edit. A node that is started
+# from this file alone has size 1.0 m and no tags: the camera tools refuse to record then
+# (so_arm101_camera/tag_node.py).
 apriltag:
   ros__parameters:
     image_transport: raw
     family: 36h11
-    size: 0.06
     max_hamming: 0
     detector:
       threads: 2
@@ -12,7 +15,3 @@ apriltag:
       blur: 0.0
       refine: true
       sharpening: 0.25
-    tag:
-      ids: [0, 1]
-      frames: [tag36h11_0, tag36h11_1]
-      sizes: [0.06, 0.06]

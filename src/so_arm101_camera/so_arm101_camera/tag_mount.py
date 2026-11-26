@@ -35,16 +35,14 @@ from pathlib import Path
 import numpy as np
 
 from .camera_config import load_yaml_mapping
+from .tags import TagsError
 
-KEYS = ('tag_id', 'tag_size_m', 'reference_point_gripper_frame_m', 'reference_point_source',
+KEYS = ('tag_role', 'reference_point_gripper_frame_m', 'reference_point_source',
         'ref_to_tag_gripper_frame_m', 'measured_note')
 
 # Largest allowed length of each vector [m]. A guess: it only stops a value typed in the wrong unit
 # (mm instead of m); the real offset is about 0.07 m.
 VECTOR_NORM_MAX = 0.2
-
-# Two tag sizes (the file and apriltag.yaml) must agree to this many metres.
-TAG_SIZE_TOLERANCE = 1e-6
 
 # Axes of gripper_frame_link seen with the tip pointing straight down (the T pose of the manuals):
 # +x is back, +y is left, +z is down (computed from the URDF at all joints 0, see inventory.md).
@@ -54,7 +52,7 @@ T_POSE_LEFT = 1.0  # left = +y
 
 
 class TagMountError(ValueError):
-    """tag_mount.yaml (or the tag size in apriltag.yaml) is not usable."""
+    """tag_mount.yaml (or the tag it refers to in tags.yaml) is not usable."""
 
 
 @dataclass(frozen=True)
@@ -98,51 +96,13 @@ def _text(name, value):
     return value
 
 
-def check_tag_size(tag_size_m, tag_id, apriltag_yaml):
-    """Raise TagMountError unless apriltag.yaml has tag_id with the same size."""
-    try:
-        params = load_yaml_mapping(apriltag_yaml)['apriltag']['ros__parameters']['tag']
-        ids = list(params['ids'])
-        sizes = list(params['sizes'])
-    except (ValueError, KeyError, TypeError) as exc:
-        raise TagMountError(
-            f'cannot read the tag ids and sizes of {apriltag_yaml}: {exc}') from exc
-    if tag_id not in ids:
-        raise TagMountError(f'tag_id {tag_id} is not in the ids {ids} of {apriltag_yaml}')
-    in_file = sizes[ids.index(tag_id)]
-    if isinstance(in_file, bool) or not isinstance(in_file, (int, float)):
-        raise TagMountError(f'the size of tag {tag_id} in {apriltag_yaml} is not a number')
-    if abs(in_file - tag_size_m) > TAG_SIZE_TOLERANCE:
-        raise TagMountError(
-            f'tag_size_m {tag_size_m} differs from the size {in_file} of tag {tag_id} in '
-            f'{apriltag_yaml}')
-
-
-def tag_frame_name(apriltag_yaml, tag_id):
-    """Return the TF frame of tag_id in apriltag.yaml (the lists ids and frames are parallel)."""
-    try:
-        params = load_yaml_mapping(apriltag_yaml)['apriltag']['ros__parameters']['tag']
-        ids = list(params['ids'])
-        frames = list(params['frames'])
-    except (ValueError, KeyError, TypeError) as exc:
-        raise TagMountError(
-            f'cannot read the tag ids and frames of {apriltag_yaml}: {exc}') from exc
-    if len(ids) != len(frames):
-        raise TagMountError(f'{apriltag_yaml}: ids and frames have different lengths')
-    if tag_id not in ids:
-        raise TagMountError(f'tag_id {tag_id} is not in the ids {ids} of {apriltag_yaml}')
-    name = frames[ids.index(tag_id)]
-    if not isinstance(name, str) or not name:
-        raise TagMountError(f'the frame of tag {tag_id} in {apriltag_yaml} is not a name')
-    return name
-
-
-def load_tag_mount(path, apriltag_yaml):
+def load_tag_mount(path, tags):
     """
-    Read and check tag_mount.yaml; apriltag_yaml is the file whose tag size must agree.
+    Read and check tag_mount.yaml; tags is the tags.Tags of tags.yaml (the id and the side).
 
-    The keys must be exactly KEYS. ref_to_tag_gripper_frame_m null means "not measured yet" and
-    is refused. Raises TagMountError if anything is not valid.
+    tag_role names the role (arm) whose id and side (nominal x scale) are used. The keys must be
+    exactly KEYS. ref_to_tag_gripper_frame_m null means "not measured yet" and is refused. Raises
+    TagMountError if anything is not valid.
     """
     try:
         data = load_yaml_mapping(path)
@@ -151,13 +111,13 @@ def load_tag_mount(path, apriltag_yaml):
     if set(data) != set(KEYS):
         raise TagMountError(
             f'{path}: the keys must be exactly {sorted(KEYS)}, got {sorted(map(str, data))}')
-    tag_id = data['tag_id']
-    if isinstance(tag_id, bool) or not isinstance(tag_id, int) or tag_id < 0:
-        raise TagMountError('tag_id must be an integer of 0 or more')
-    size = data['tag_size_m']
-    if (isinstance(size, bool) or not isinstance(size, (int, float))
-            or not math.isfinite(size) or size <= 0.0):
-        raise TagMountError('tag_size_m must be a positive number')
+    role = data['tag_role']
+    if not isinstance(role, str):
+        raise TagMountError('tag_role must be a role name of tags.yaml (arm)')
+    try:
+        tag = tags.role(role)
+    except TagsError as exc:
+        raise TagMountError(f'tag_role: {exc}') from exc
     reference = _vector('reference_point_gripper_frame_m', data['reference_point_gripper_frame_m'])
     if data['ref_to_tag_gripper_frame_m'] is None:
         raise TagMountError(
@@ -165,8 +125,7 @@ def load_tag_mount(path, apriltag_yaml):
     measured = _vector('ref_to_tag_gripper_frame_m', data['ref_to_tag_gripper_frame_m'])
     source = _text('reference_point_source', data['reference_point_source'])
     note = _text('measured_note', data['measured_note'])
-    check_tag_size(float(size), tag_id, apriltag_yaml)
-    return TagMount(tag_id, float(size), reference, source, measured, note, sha256_file(path))
+    return TagMount(tag.tag_id, tag.size_m, reference, source, measured, note, sha256_file(path))
 
 
 def t_pose_offset_mm(offset):

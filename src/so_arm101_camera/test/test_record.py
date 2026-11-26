@@ -33,14 +33,16 @@ import numpy as np
 import pytest
 from so_arm101_camera import record as rec
 from so_arm101_camera import tag_mount as tm
+from so_arm101_camera import tags
 from so_arm101_ik import step_runner as sr
 from so_arm101_ik.urdf_kinematics import UrdfChain
 import yaml
 
+TAGS_YAML = Path(__file__).resolve().parents[1] / 'config' / 'tags.yaml'
 MOUNT = tm.TagMount(0, 0.06, (0.0, 0.0, 0.0063), 'a test source', (-0.038, 0.0, -0.062),
                     'a test note', 'e' * 64)
 ZERO = {name: 0.0 for name in sr.JOINT_NAMES}
-IDENTITY = rec.make_identity('a' * 64, 'b' * 64, 'c' * 64, 'd' * 64, 0, 'f' * 64, ZERO)
+IDENTITY = rec.make_identity('a' * 64, 'b' * 64, 'c' * 64, 'd' * 64, 0, 'f' * 64, ZERO, 'g' * 64)
 Q_T = np.radians([0.0, -22.0, 30.0, 83.0, 0.0])
 IDENTITY_QUATERNION = (0.0, 0.0, 0.0, 1.0)
 
@@ -358,7 +360,7 @@ def test_the_same_label_is_refused_and_nothing_changes(tmp_path):
 @pytest.mark.parametrize('key, value', [
     ('tag_mount_sha256', 'x' * 64), ('urdf_sha256', 'x' * 64), ('apriltag_yaml_sha256', 'x' * 64),
     ('realsense_yaml_sha256', 'x' * 64), ('tag_id', 1),
-    ('follower_calibration_sha256', 'x' * 64),
+    ('follower_calibration_sha256', 'x' * 64), ('tags_yaml_sha256', 'x' * 64),
     ('zero_offset_deg', dict(ZERO, elbow_flex=-6.3))])
 def test_a_changed_identity_value_is_refused(tmp_path, key, value):
     path, row, meta = _first_point(tmp_path)
@@ -434,6 +436,21 @@ def test_the_meta_file_explains_where_the_values_come_from(tmp_path):
     assert mount['offset_base_link_at_zero_pose_m'] == pytest.approx([-0.055, 0.0, 0.035])
     assert content['thresholds']['settle_min_s'] == sr.SETTLE_MIN
     assert content['thresholds']['match_min'] == rec.MATCH_MIN
+    assert 'tag' not in content  # no tag was given: the old form
+
+
+def test_the_meta_file_records_the_side_that_was_used_for_each_tag(tmp_path):
+    for role in ('arm', 'ground'):
+        path, row, meta = _first_point(tmp_path)
+        tag = tags.load_tags(TAGS_YAML).role(role)
+        meta = rec.build_meta(IDENTITY, MOUNT, [-0.055, 0.0, 0.035], '2026-11-26T00:00:00Z',
+                              tag=tag)
+        out = tmp_path / (role + '.csv')
+        rec.write_point(out, 'P01', IDENTITY, meta, row)
+        content = yaml.safe_load(rec.meta_path_for(out).read_text())
+        assert content['tag'] == {
+            'role': role, 'id': 0 if role == 'arm' else 1, 'frame': f'tag36h11_{tag.tag_id}',
+            'nominal_size_m': 0.06, 'scale': 0.9933, 'size_m': 0.059598}
 
 
 def test_the_columns_have_the_prefixes_and_no_goal():
@@ -596,7 +613,9 @@ def test_the_identity_is_made_from_the_sha256_of_the_files(tmp_path):
         path.write_text(name)
         paths.append(path)
     calibration = _calibration(tmp_path, elbow=-6.3)
-    identity = rec.identity_from_files(*paths, 0, calibration)
+    tags_yaml = tmp_path / 'tags.txt'
+    tags_yaml.write_text('tags')
+    identity = rec.identity_from_files(*paths, 0, calibration, tags_yaml)
     assert identity == {
         'tag_mount_sha256': hashlib.sha256(b'tag_mount').hexdigest(),
         'urdf_sha256': hashlib.sha256(b'urdf').hexdigest(),
@@ -604,7 +623,8 @@ def test_the_identity_is_made_from_the_sha256_of_the_files(tmp_path):
         'realsense_yaml_sha256': hashlib.sha256(b'realsense').hexdigest(),
         'tag_id': 0,
         'follower_calibration_sha256': hashlib.sha256(calibration.read_bytes()).hexdigest(),
-        'zero_offset_deg': dict(ZERO, elbow_flex=-6.3)}
+        'zero_offset_deg': dict(ZERO, elbow_flex=-6.3),
+        'tags_yaml_sha256': hashlib.sha256(b'tags').hexdigest()}
     assert tuple(identity) == rec.IDENTITY_KEYS
 
 
@@ -615,12 +635,18 @@ def test_the_identity_changes_with_the_file_it_comes_from(tmp_path):
         path.write_text(name)
         paths.append(path)
     calibration = _calibration(tmp_path)
-    before = rec.identity_from_files(*paths, 0, calibration)
+    tags_yaml = tmp_path / 'tags.yaml'
+    tags_yaml.write_text('scale: 0.9933')
+    before = rec.identity_from_files(*paths, 0, calibration, tags_yaml)
     paths[3].write_text('changed')
-    after = rec.identity_from_files(*paths, 0, calibration)
+    after = rec.identity_from_files(*paths, 0, calibration, tags_yaml)
     assert [k for k in before if before[k] != after[k]] == ['realsense_yaml_sha256']
     with pytest.raises(OSError):
-        rec.identity_from_files(*paths[:3], tmp_path / 'missing', 0, calibration)
+        rec.identity_from_files(*paths[:3], tmp_path / 'missing', 0, calibration, tags_yaml)
+    # a new scale in tags.yaml is a new identity: the points of a session cannot be mixed with it
+    tags_yaml.write_text('scale: 1.0')
+    changed = rec.identity_from_files(*paths, 0, calibration, tags_yaml)
+    assert [k for k in after if after[k] != changed[k]] == ['tags_yaml_sha256']
 
 
 def test_a_changed_calibration_yaml_changes_the_sha256_and_the_offset(tmp_path):
@@ -629,8 +655,11 @@ def test_a_changed_calibration_yaml_changes_the_sha256_and_the_offset(tmp_path):
         path = tmp_path / name
         path.write_text(name)
         paths.append(path)
-    before = rec.identity_from_files(*paths, 0, _calibration(tmp_path))
-    after = rec.identity_from_files(*paths, 0, _calibration(tmp_path, elbow=-6.3, name='b.yaml'))
+    tags_yaml = tmp_path / 'tags.yaml'
+    tags_yaml.write_text('tags')
+    before = rec.identity_from_files(*paths, 0, _calibration(tmp_path), tags_yaml)
+    after = rec.identity_from_files(*paths, 0, _calibration(tmp_path, elbow=-6.3, name='b.yaml'),
+                                    tags_yaml)
     assert [k for k in before if before[k] != after[k]] == [
         'follower_calibration_sha256', 'zero_offset_deg']
 
@@ -977,7 +1006,7 @@ VERIFY_ARGUMENTS = {
     '--verify-plan', '--verify-survey', '--verify-record', '--verify-report', '--mark-rear',
     '--desk-minus-mount', '--thickness', '--offset', '--pitch-deg', '--roll-deg', '--start-deg',
     '--csv', '--label', '--move-csv', '--ruler', '--ruler-mm', '--common-mm', '--tag-mount',
-    '--apriltag-yaml', '--urdf', '--calibration-yaml'}
+    '--apriltag-yaml', '--tags-yaml', '--urdf', '--calibration-yaml'}
 
 
 def _verify_tree():

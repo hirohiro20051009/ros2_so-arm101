@@ -66,6 +66,12 @@ class Tag:
         """Return the side that is used [m]: nominal x scale (rounded to 1e-9 m)."""
         return round(self.nominal_size_m * self.scale, 9)
 
+    def as_dict(self):
+        """Return what the meta file records of the tag: the role, id, frame and the side used."""
+        return {'role': self.role, 'id': self.tag_id, 'frame': self.frame,
+                'nominal_size_m': self.nominal_size_m, 'scale': self.scale,
+                'size_m': self.size_m}
+
 
 @dataclass(frozen=True)
 class Tags:

@@ -47,6 +47,8 @@ from so_arm101_camera import joint_offsets as jo
 from so_arm101_camera import pose_selection as ps
 from so_arm101_camera import record as rec
 from so_arm101_camera import tag_mount as tm
+from so_arm101_camera import tag_node as tn
+from so_arm101_camera import tags as tg
 from so_arm101_ik import ik_move
 from so_arm101_ik import step_runner as sr
 from tf2_msgs.msg import TFMessage
@@ -62,11 +64,11 @@ CAMERA_LINK = 'camera_link'
 OPTICAL_FRAME = 'camera_color_optical_frame'
 EXTRA_TIMEOUT = 5.0
 EXPOSURE_TIMEOUT = 3.0  # s, for the parameters of the camera node (not readable: one line, go on)
+TAG_NODE_TIMEOUT = 3.0  # s, for the parameters of the apriltag node (not readable: stop)
 FLUSH_SECONDS = 0.3
 JOINTS_WAIT_SECONDS = 1.0  # read_joints waits at most this long for a fresh /joint_states
 TF_DEPTH = 100
 APPROVE_TIMEOUT = 120.0  # s, the approval of a whole list
-ID1_TAG = 1
 
 EXIT_OK = 0
 EXIT_STOP = 2
@@ -170,6 +172,10 @@ class CamNode(Node):
         """Return ({parameter: value}, '') of the camera node, or (None, why)."""
         return cx.read_exposure(self, timeout)
 
+    def fetch_tag_node(self, tags, timeout):
+        """Return (reason, found, line) of the apriltag node against tags.yaml (tag_node.check)."""
+        return tn.check(self, tags, timeout)
+
     def fetch_camera_extra(self, timeout):
         """Wait for camera_info and camera_link to the optical frame; None if not found."""
         buffer = Buffer()
@@ -209,6 +215,23 @@ def fetch_extra(ctx):
     return extra, f'camera exposure: not readable ({why}); the session goes on'
 
 
+def check_tag_node(ctx):
+    """
+    Return (code, line): code is EXIT_STOP if the apriltag node does not have the ids, frames and
+    sides of tags.yaml (or cannot be read), else None and the line for events.log.
+
+    A node that was started without the sides uses 1.0 m: every distance would be wrong, so this
+    is a stop (nothing was moved or written), not a warning. What the node has goes into
+    extra['apriltag_node'] of the meta files.
+    """
+    reason, found, line = ctx.cam.fetch_tag_node(ctx.tags, TAG_NODE_TIMEOUT)
+    if reason:
+        print(f'refused: {reason}')
+        return EXIT_STOP, ''
+    ctx.extra = dict(ctx.extra, apriltag_node=found)
+    return None, line
+
+
 # ------------------------------------------------------------------------------ the context
 
 class Context:
@@ -218,14 +241,17 @@ class Context:
         self.args = args
         self.cam = cam
         self.paths = au.session_paths(args.session)
-        self.mount = tm.load_tag_mount(args.tag_mount, args.apriltag_yaml)
-        self.frames = {self.mount.tag_id: tm.tag_frame_name(args.apriltag_yaml, self.mount.tag_id),
-                       ID1_TAG: tm.tag_frame_name(args.apriltag_yaml, ID1_TAG)}
+        self.tags = tg.load_tags(args.tags_yaml)
+        self.mount = tm.load_tag_mount(args.tag_mount, self.tags)
+        self.id1 = self.tags.role('ground').tag_id
+        self.frames = {self.mount.tag_id: self.tags.frame_of(self.mount.tag_id),
+                       self.id1: self.tags.frame_of(self.id1)}
         self.chain = rec.load_chain(args.urdf)
         self.identity = {
             tag: rec.identity_from_files(args.tag_mount, args.urdf, args.apriltag_yaml,
-                                         args.realsense_yaml, tag, args.calibration_yaml)
-            for tag in (self.mount.tag_id, ID1_TAG)}
+                                         args.realsense_yaml, tag, args.calibration_yaml,
+                                         args.tags_yaml)
+            for tag in (self.mount.tag_id, self.id1)}
         self.extra = None
 
     def stamp(self):
@@ -251,7 +277,7 @@ class Context:
     def seen(self, found, tag_id=None):
         if found is None or found.window is None or not rec.is_seen(found.match):
             return False
-        if tag_id == ID1_TAG:
+        if tag_id == self.id1:
             incidence = rec.incidence_deg(found.window.position, found.window.normal)
             return incidence <= ip.INCIDENCE_MAX_DEG
         return True
@@ -262,7 +288,7 @@ class Context:
         tag = tm.fk_tag(self.chain, q, self.mount.offset)
         row = rec.build_row(label, self.cam.wall_time(), q, found.q_span, tcp, tag, found.match,
                             found.window, found.still)
-        if tag_id == ID1_TAG:
+        if tag_id == self.id1:
             for axis in 'xyz':
                 row['fk_tag_' + axis] = ''
         return row
@@ -273,7 +299,7 @@ class Context:
         extra = dict(self.extra, frames_wanted=frames)
         meta = rec.build_meta(self.identity[tag_id], self.mount,
                               tm.offset_in_base_at_zero(self.chain, self.mount.offset),
-                              self.stamp(), extra)
+                              self.stamp(), extra, tag=self.tags.by_id(tag_id))
         rec.write_point(self.paths[csv_key], label, self.identity[tag_id], meta, row)
 
     def camera_of(self, found):
@@ -398,8 +424,12 @@ def cmd_coarse(ctx, mnode):
     if ctx.extra is None:
         print('no camera_info or no camera_link TF: nothing was done')
         return EXIT_NO_INPUT
+    code, tags_line = check_tag_node(ctx)
+    if code is not None:
+        return code
     paths['dir'].mkdir(parents=True, exist_ok=True)
     ctx.event(exposure_line)
+    ctx.event(tags_line)
     for label, why in left_out:
         ctx.event(f'{label}: not used, counted as not seen ({why})')
     if not approve(ctx, mnode, legs, ['The spare points (marked) are used only if fewer than '
@@ -570,6 +600,10 @@ def cmd_id1(ctx, mnode):
     if ctx.extra is None:
         print('no camera_info or no camera_link TF: nothing was done')
         return EXIT_NO_INPUT
+    code, tags_line = check_tag_node(ctx)
+    if code is not None:
+        return code
+    ctx.event(tags_line)
     placed, _ = place_plan(ctx, state)
     if not placed.points:
         ctx.event(placed.reason or 'no place for ID 1')
@@ -583,7 +617,7 @@ def cmd_id1(ctx, mnode):
     live = ip.LiveLine(tty)
 
     def sample():
-        ctx.cam.select_tag(ID1_TAG, ctx.frames[ID1_TAG])
+        ctx.cam.select_tag(ctx.id1, ctx.frames[ctx.id1])
         window = rec.average_matches(rec.match_frames(*ctx.cam.poll(1.0 / ip.POLL_HZ)))
         if window is None or rec.incidence_deg(window.position,
                                                window.normal) > ip.INCIDENCE_MAX_DEG:
@@ -605,8 +639,8 @@ def cmd_id1(ctx, mnode):
         return EXIT_NOT_SEEN
     ctx.event(f'Enter at x {now[0]:.3f} y {now[1]:.3f} (to reach the place: '
               f'{ip.direction_text(target, now)})')
-    id1 = ctx.measure(ID1_TAG, au.FRAMES_ID1)
-    if not ctx.seen(id1, ID1_TAG):
+    id1 = ctx.measure(ctx.id1, au.FRAMES_ID1)
+    if not ctx.seen(id1, ctx.id1):
         ctx.event('ID 1 is not seen (or the incidence is over 50 deg): nothing was written')
         return EXIT_NOT_SEEN
     camera = ctx.camera_of(id1)
@@ -646,7 +680,7 @@ def cmd_id1(ctx, mnode):
                        rotation)
         ctx.event(au.drift_lines(label, first['label'], d))
         reasons = jo.session_verdict([d], True)
-    ctx.write('id1', ID1_TAG, f'S{spot}', id1, au.FRAMES_ID1)
+    ctx.write('id1', ctx.id1, f'S{spot}', id1, au.FRAMES_ID1)
     ctx.write('id0', ctx.mount.tag_id, label, r_found, au.FRAMES_R)
     state['spots'].append({'label': f'S{spot}', 'x': float(p[0]), 'y': float(p[1]),
                            'z': float(p[2]), 'camera': camera})
@@ -697,9 +731,9 @@ def auto_last_look(ctx, state, rotation, translation, picked):
         # display only: "not checked" is decided by jo.r_drift (measured R1 against measured R3)
         ctx.event(f'the arm is not at R (over {au.AT_POSE_TOL_RAD} rad from the nominal R): '
                   'the R comparison will probably say "not checked"')
-    s2b = ctx.measure(ID1_TAG, au.FRAMES_ID1)
+    s2b = ctx.measure(ctx.id1, au.FRAMES_ID1)
     r3 = ctx.measure(ctx.mount.tag_id, au.FRAMES_R)
-    id1_seen, r3_seen = ctx.seen(s2b, ID1_TAG), ctx.seen(r3)
+    id1_seen, r3_seen = ctx.seen(s2b, ctx.id1), ctx.seen(r3)
     unusable, drifts, r3_cam, r3_q = None, None, None, None
     if r3_seen:
         r3_cam, r3_q = ctx.camera_of(r3), [float(v) for v in r3.q_mean]
@@ -731,7 +765,7 @@ def auto_last_look(ctx, state, rotation, translation, picked):
         ctx.event(line)
     ctx.event(au.last_look_round(state, 'auto', au.drift_lines('R3', 'R1', drifts[1][2]), True,
                                  '', True))
-    ctx.write('id1', ID1_TAG, 'S2b', s2b, au.FRAMES_ID1)
+    ctx.write('id1', ctx.id1, 'S2b', s2b, au.FRAMES_ID1)
     ctx.write('id0', ctx.mount.tag_id, 'R3', r3, au.FRAMES_R)
     state['r_obs'].append({'label': 'R3', 'q': r3_q, 'camera': r3_cam})
     state['stage'] = 'auto'
@@ -802,7 +836,11 @@ def cmd_auto(ctx, mnode):
     if ctx.extra is None:
         print('no camera_info or no camera_link TF: nothing was done')
         return EXIT_NO_INPUT
+    code, tags_line = check_tag_node(ctx)
+    if code is not None:
+        return code
     ctx.event(exposure_line)
+    ctx.event(tags_line)
     for label, why in left_out:
         ctx.event(f'{label}: left out of the list ({why})')
     note = (f'The marked poses are used only if fewer than {au.PICK_MAIN_N} are seen. '
@@ -865,7 +903,11 @@ def cmd_rlast(ctx, mnode):
     if ctx.extra is None:
         print('no camera_info or no camera_link TF: nothing was done')
         return EXIT_NO_INPUT
+    code, tags_line = check_tag_node(ctx)
+    if code is not None:
+        return code
     ctx.event(exposure_line)
+    ctx.event(tags_line)
     print('Measuring R3 (about 10 seconds): do not touch the arm or the desk.', flush=True)
     r3 = ctx.measure(ctx.mount.tag_id, au.FRAMES_R)
     state['rlast_runs'] = state.get('rlast_runs', 0) + 1
@@ -982,7 +1024,11 @@ def cmd_rstill(ctx, mnode):
     if ctx.extra is None:
         print('no camera_info or no camera_link TF: nothing was done')
         return EXIT_NO_INPUT
+    code, tags_line = check_tag_node(ctx)
+    if code is not None:
+        return code
     ctx.event(exposure_line)
+    ctx.event(tags_line)
     positions, joint_diffs, joint_takes, noise = [], [], [], []
     for n in range(1, count + 1):
         q = ctx.joints()
@@ -1029,6 +1075,7 @@ def parse_args(argv):
                         help='このセッションのファイルを書くディレクトリ')
     common.add_argument('--tag-mount', default=os.path.join(config, 'tag_mount.yaml'))
     common.add_argument('--apriltag-yaml', default=os.path.join(config, 'apriltag.yaml'))
+    common.add_argument('--tags-yaml', default=os.path.join(config, 'tags.yaml'))
     common.add_argument('--realsense-yaml', default=os.path.join(config, 'realsense.yaml'))
     common.add_argument('--urdf', default=urdf)
     common.add_argument('--calibration-yaml', default=os.path.join(

@@ -30,6 +30,7 @@ from launch.actions import LogInfo, OpaqueFunction
 from launch_ros.actions import Node
 import pytest
 from so_arm101_camera import camera_config as cc
+from so_arm101_camera import tags
 import yaml
 
 PKG = Path(__file__).resolve().parents[1]
@@ -246,7 +247,7 @@ def _check_no_file_at_default_means_no_tf_and_one_log_line(tmp_path, monkeypatch
     empty_share = tmp_path / 'share'
     (empty_share / 'config').mkdir(parents=True)
     # Every other config file of the package is kept; only camera_extrinsics.yaml is absent.
-    for name in ('realsense.yaml', 'apriltag.yaml'):
+    for name in ('realsense.yaml', 'apriltag.yaml', 'tags.yaml'):
         (empty_share / 'config' / name).write_bytes(
             (Path(real('so_arm101_camera')) / 'config' / name).read_bytes())
     monkeypatch.setattr(
@@ -261,7 +262,59 @@ def _check_no_file_at_default_means_no_tf_and_one_log_line(tmp_path, monkeypatch
     for use_apriltag in ('false', 'true'):
         actions = start.execute(_context(default_path, use_apriltag))
         assert _tf_nodes(actions) == []
-        assert len([a for a in actions if isinstance(a, LogInfo)]) == 1
+        texts = [a.msg[0].text for a in actions if isinstance(a, LogInfo)]
+        # the one line about the missing extrinsics, and with apriltag one about the sides
+        assert len(texts) == (2 if use_apriltag == 'true' else 1)
+        assert sum('apriltag sides' in t for t in texts) == (1 if use_apriltag == 'true' else 0)
+
+
+def _apriltag_parameters(actions):
+    """Return {name: value} of the dictionary that the launch passes to apriltag_node."""
+    nodes = [a for a in actions if isinstance(a, Node) and a.node_package == 'apriltag_ros']
+    assert len(nodes) == 1
+    merged = {}
+    for item in nodes[0]._Node__parameters:
+        if isinstance(item, dict):
+            merged.update({key[0].text: value for key, value in item.items()})
+    return merged
+
+
+def test_launch_passes_the_ids_frames_and_sides_of_tags_yaml_to_apriltag_node(tmp_path):
+    module = _load_launch()
+    ld = module.generate_launch_description()
+    start = [e for e in ld.entities if isinstance(e, OpaqueFunction)][0]
+    default = [a for a in ld.get_launch_arguments() if a.name == 'extrinsics_file'][0]
+    context = _context(default.default_value[0].text, 'true')
+    params = _apriltag_parameters(start.execute(context))
+    assert params['size'] == 0.059598
+    assert tuple(params['tag.ids']) == (0, 1)
+    assert tuple(params['tag.sizes']) == (0.059598, 0.059598)
+    # launch hands a text to the node as a yaml scalar (the node reads 'tag36h11_0')
+    frames = [yaml.safe_load(part[0].text) for part in params['tag.frames']]
+    assert frames == ['tag36h11_0', 'tag36h11_1']
+    assert set(params) == {'size', 'tag.ids', 'tag.frames', 'tag.sizes'}
+    assert not [a for a in start.execute(_context(default.default_value[0].text, 'false'))
+                if isinstance(a, Node) and a.node_package == 'apriltag_ros']
+
+
+def test_launch_stops_before_anything_starts_if_tags_yaml_is_not_valid(tmp_path, monkeypatch):
+    module = _load_launch()
+    real = module.get_package_share_directory
+    share = tmp_path / 'share'
+    (share / 'config').mkdir(parents=True)
+    (share / 'config' / 'tags.yaml').write_text('arm: {id: 0}\n')
+    (share / 'config' / 'realsense.yaml').write_bytes(
+        (Path(real('so_arm101_camera')) / 'config' / 'realsense.yaml').read_bytes())
+    monkeypatch.setattr(
+        module, 'get_package_share_directory',
+        lambda name: str(share) if name == 'so_arm101_camera' else real(name))
+    ld = module.generate_launch_description()
+    start = [e for e in ld.entities if isinstance(e, OpaqueFunction)][0]
+    default = [a for a in ld.get_launch_arguments() if a.name == 'extrinsics_file'][0]
+    with pytest.raises(tags.TagsError):
+        start.execute(_context(default.default_value[0].text, 'true'))
+    # without apriltag the file is not read
+    assert start.execute(_context(default.default_value[0].text, 'false')) is not None
 
 
 def test_launch_declares_only_the_two_arguments_and_calls_the_check():
@@ -274,16 +327,15 @@ def test_launch_declares_only_the_two_arguments_and_calls_the_check():
     assert 'difflib' not in text  # the check is not copied into the launch file
 
 
-def test_apriltag_yaml_has_the_old_values():
+def test_apriltag_yaml_has_the_old_values_and_no_tag_side():
     node = yaml.safe_load(APRILTAG_YAML.read_text())['apriltag']['ros__parameters']
     assert node['family'] == '36h11'
-    assert node['size'] == 0.06
     assert node['max_hamming'] == 0
     assert node['image_transport'] == 'raw'
     assert node['detector'] == {
         'threads': 2, 'decimate': 2.0, 'blur': 0.0, 'refine': True, 'sharpening': 0.25}
-    assert node['tag'] == {
-        'ids': [0, 1], 'frames': ['tag36h11_0', 'tag36h11_1'], 'sizes': [0.06, 0.06]}
+    # the side, ids and frames are written in tags.yaml only (a second place would go wrong)
+    assert set(node) == {'image_transport', 'family', 'max_hamming', 'detector'}
     assert dict(cc.APRILTAG_REMAPPINGS) == {
         'image_rect': '/camera/camera/color/image_raw',
         'camera_info': '/camera/camera/color/camera_info',

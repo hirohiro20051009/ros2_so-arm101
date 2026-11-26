@@ -40,6 +40,7 @@ from rclpy.time import Time
 from sensor_msgs.msg import JointState
 from so_arm101_camera import record as rec
 from so_arm101_camera import tag_mount as tm
+from so_arm101_camera import tags as tg
 from so_arm101_ik import analytic_ik as ik
 from so_arm101_ik import ik_move as im
 from so_arm101_ik import step_runner as sr
@@ -48,7 +49,6 @@ from tf2_ros import Buffer, TransformException, TransformListener
 JOINT_STATES = '/joint_states'
 CONTROLLER_STATE = '/arm_controller/controller_state'
 BASE_LINK = 'base_link'
-TAG_ID = 1  # the tag on the desk
 JOINT_SECONDS = 1.0  # s, the joint states that are averaged (推測)
 JOINT_MIN = 5  # the least number of joint states in that time (推測)
 INPUT_WAIT = 3.0  # s, wait for the first inputs
@@ -92,6 +92,7 @@ def parse_args(argv):
                     metavar=('X', 'Y', 'Z'), help='全点に共通のずれ（x・y・z）[mm]')
     ap.add_argument('--tag-mount', default=os.path.join(config, 'tag_mount.yaml'))
     ap.add_argument('--apriltag-yaml', default=os.path.join(config, 'apriltag.yaml'))
+    ap.add_argument('--tags-yaml', default=os.path.join(config, 'tags.yaml'))
     ap.add_argument('--urdf', default=urdf)
     ap.add_argument('--calibration-yaml', default=os.path.join(
         get_package_share_directory('so_arm101_hardware'), 'config',
@@ -131,9 +132,14 @@ def check_args(args):
     return problems
 
 
+def ground_frame(args):
+    """Return the TF frame of the tag on the desk (the role ground of tags.yaml)."""
+    return tg.load_tags(args.tags_yaml).role('ground').frame
+
+
 def load_model(args):
     """Return (chain, reference point, zero offsets of the driver, mark in base_link)."""
-    mount = tm.load_tag_mount(args.tag_mount, args.apriltag_yaml)
+    mount = tm.load_tag_mount(args.tag_mount, tg.load_tags(args.tags_yaml))
     chain = rec.load_chain(args.urdf)
     zero = rec.read_zero_offsets(args.calibration_yaml)
     mark = None
@@ -253,7 +259,7 @@ class VerifyNode(Node):
 def run_survey(args):
     try:
         _, _, zero, mark = load_model(args)
-        frame = tm.tag_frame_name(args.apriltag_yaml, TAG_ID)
+        frame = ground_frame(args)
         if args.csv and os.path.exists(args.csv[0]):
             rec.read_verify_rows(args.csv[0])  # the header is checked before anything is read
     except (tm.TagMountError, rec.SessionError, OSError, ValueError) as error:
@@ -317,7 +323,7 @@ def run_survey(args):
 def run_record(args):
     try:
         chain, reference, zero, mark = load_model(args)
-        frame = tm.tag_frame_name(args.apriltag_yaml, TAG_ID)
+        frame = ground_frame(args)
         q_goal = rec.read_move_goal(args.move_csv) if args.move_csv else None
         if os.path.exists(args.csv[0]):
             rec.read_verify_rows(args.csv[0])

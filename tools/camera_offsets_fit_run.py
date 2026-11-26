@@ -29,6 +29,7 @@ from so_arm101_camera import id1_placement as ip
 from so_arm101_camera import joint_offsets as jo
 from so_arm101_camera import record as rec
 from so_arm101_camera import tag_mount as tm
+from so_arm101_camera import tags as tg
 
 EXIT_OK = 0
 EXIT_ERROR = 1
@@ -45,6 +46,12 @@ class Parser(argparse.ArgumentParser):
         self.print_usage(sys.stderr)
         print(f'{self.prog}: error: {message}', file=sys.stderr)
         sys.exit(EXIT_ERROR)
+
+
+def default_tags_path():
+    """Return config/tags.yaml of the camera package (the role ground says the id of ID 1)."""
+    from ament_index_python.packages import get_package_share_directory
+    return Path(get_package_share_directory('so_arm101_camera')) / 'config' / 'tags.yaml'
 
 
 def default_urdf_path():
@@ -64,6 +71,7 @@ def build_parser():
     ap.add_argument('--exclude', action='append', default=[], metavar='LABEL',
                     help='使わない点の label（ID 0 の CSV。複数可）')
     ap.add_argument('--urdf', help='fk_tag の計算に使う URDF（meta の urdf_sha256 と同じもの）')
+    ap.add_argument('--tags-yaml', help='ground の id を読む tags.yaml（既定はインストール済みのもの）')
     return ap
 
 
@@ -239,8 +247,13 @@ def main(argv=None):
         if identity.get('urdf_sha256') != sha:
             raise ex.InputError('the URDF is not the one of the meta file (urdf_sha256 differs)')
         id1_identity = meta1.get('identity') or {}
-        if id1_identity.get('tag_id') != 1:
-            raise ex.InputError('the ID 1 meta file does not say tag_id 1')
+        try:
+            ground_id = tg.load_tags(args.tags_yaml or default_tags_path()).role('ground').tag_id
+        except tg.TagsError as exc:
+            raise ex.InputError(str(exc)) from exc
+        if id1_identity.get('tag_id') != ground_id:
+            raise ex.InputError(f'the ID 1 meta file does not say tag_id {ground_id} (the role '
+                                'ground of tags.yaml)')
         observations, r_rows, rejected = read_id0(rows, args.exclude)
         spots, reshots, rejected1 = read_id1(rows1)
     except ex.InputError as exc:

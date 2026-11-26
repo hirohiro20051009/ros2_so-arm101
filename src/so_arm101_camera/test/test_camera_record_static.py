@@ -54,7 +54,7 @@ OS_PATTERNS = {'system': r'system', 'popen': r'popen', 'exec': r'exec.*', 'spawn
 IK_VALUES = ('STOP_TOL', 'STOP_INTERVAL', 'SETTLE_MIN', 'SETTLE_TIMEOUT', 'MAX_AGE')
 TOPICS = {'/joint_states', '/detections', '/tf', '/camera/camera/color/camera_info'}
 ARGUMENTS = {'--csv', '--label', '--investigate', '--tag-mount', '--apriltag-yaml',
-             '--realsense-yaml', '--urdf', '--calibration-yaml'}
+             '--tags-yaml', '--realsense-yaml', '--urdf', '--calibration-yaml'}
 IO_METHODS = {'now', 'wait', 'read_joints', 'flush', 'poll', 'say', 'confirm', 'wall_time',
               'date_text'}
 # Python module of each import and the package.xml name that provides it.
@@ -163,7 +163,7 @@ def test_every_check_that_needs_no_node_comes_before_rclpy_init():
             func = node.func
             name = func.attr if isinstance(func, ast.Attribute) else getattr(func, 'id', '')
             first[name] = min(first.get(name, node.lineno), node.lineno)
-    for name in ('load_tag_mount', 'tag_frame_name', 'load_chain', 'identity_from_files',
+    for name in ('load_tags', 'load_tag_mount', 'load_chain', 'identity_from_files',
                  'check_session', 'parse_args'):
         assert name in first and first[name] < first['init'], name
     assert first['init'] < first['RunNode']

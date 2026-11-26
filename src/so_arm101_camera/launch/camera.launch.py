@@ -21,6 +21,10 @@
 """
 Start the RealSense D415 (apt realsense2_camera) and, if wanted, the AprilTag detection.
 
+The ids, frames and sides of the tags are not in config/apriltag.yaml: they are computed from
+config/tags.yaml (id, frame, nominal side x scale of each role) and passed to apriltag_node after
+that file. A tags.yaml that is not valid stops the launch before anything starts.
+
 The logic (argument check, extrinsics check, conversion of config files) lives in
 so_arm101_camera/camera_config.py. This file only wires it to the launch actions.
 """
@@ -35,6 +39,7 @@ from launch.actions import (
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch_ros.actions import Node
 from so_arm101_camera import camera_config as cc
+from so_arm101_camera import tags as tg
 
 
 def _start(context, share):
@@ -43,6 +48,7 @@ def _start(context, share):
     use_apriltag = cc.parse_bool_argument(
         'use_apriltag', context.launch_configurations['use_apriltag'])
     extrinsics_file = context.launch_configurations['extrinsics_file']
+    tags = tg.load_tags(share / 'config' / 'tags.yaml') if use_apriltag else None
     # Raises if the file is not valid, or if a non-default path does not exist.
     tf_arguments = cc.plan_extrinsics_tf(
         extrinsics_file, share / 'config' / 'camera_extrinsics.yaml')
@@ -60,10 +66,12 @@ def _start(context, share):
             forwarding=False),
     ]
     if use_apriltag:
+        actions.append(LogInfo(msg='apriltag sides from config/tags.yaml: '
+                               + ' | '.join(tg.summary_lines(tags) + tg.warnings(tags))))
         actions.append(Node(
             package='apriltag_ros', executable='apriltag_node', name='apriltag',
             output='screen', remappings=list(cc.APRILTAG_REMAPPINGS),
-            parameters=[str(share / 'config' / 'apriltag.yaml')]))
+            parameters=[str(share / 'config' / 'apriltag.yaml'), tg.launch_parameters(tags)]))
     if tf_arguments is None:
         actions.append(LogInfo(msg=cc.no_extrinsics_message(extrinsics_file)))
     else:

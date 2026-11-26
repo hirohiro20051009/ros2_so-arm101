@@ -202,3 +202,9 @@ def test_the_module_reads_no_other_file_and_opens_no_ros():
     source = (PKG / 'so_arm101_camera' / 'tags.py').read_text()
     for word in ('rclpy', 'subprocess', 'socket', 'import os'):
         assert word not in source
+
+
+def test_the_meta_block_has_the_role_id_frame_nominal_scale_and_the_side_used():
+    tag = tg.load_tags(SHIPPED).role('ground')
+    assert tag.as_dict() == {'role': 'ground', 'id': 1, 'frame': 'tag36h11_1',
+                             'nominal_size_m': 0.06, 'scale': 0.9933, 'size_m': 0.059598}

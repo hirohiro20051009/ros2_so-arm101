@@ -303,7 +303,7 @@ def test_the_tool_never_sends_the_live_line_to_the_event_log():
     text = inspect.getsource(tool.cmd_id1)
     assert 'ip.LiveLine(tty)' in text
     assert 'ip.guide(target, sample, EnterReader(), live, ctx.event)' in text
-    assert text.index('ip.guide(') < text.index('ctx.measure(ID1_TAG')  # measured after Enter
+    assert text.index('ip.guide(') < text.index('ctx.measure(ctx.id1')  # measured after Enter
     assert "ctx.event(f'Enter at x" in text
 
 
@@ -334,6 +334,9 @@ def test_plan_without_r_index_is_one_line_and_exit_2_not_a_traceback(tmp_path, c
 
 # ------------------------------------------------------------------------------ cmd_id1 end to end
 
+FAKE_TAG_LINE = 'apriltag node (read from the node, same as tags.yaml): a fake line'
+
+
 class FakeCam:
     """A camera node: poll() gives the frames of ID 1 for the scripted positions (base_link)."""
 
@@ -345,6 +348,9 @@ class FakeCam:
 
     def fetch_exposure(self, timeout):
         return {'rgb_camera.exposure': 166}, ''
+
+    def fetch_tag_node(self, tags, timeout):
+        return '', {'tag.sizes': [0.059598]}, FAKE_TAG_LINE
 
     def select_tag(self, tag_id, frame):
         self.tag = tag_id
@@ -371,6 +377,7 @@ class IdCtx(Ctx):
         super().__init__(paths)
         self.args = type('A', (), {'spot': spot, 'r_check_only': r_check_only})()
         self.cam = FakeCam(tool, script)
+        self.tags, self.id1 = None, 1
         self.frames = {0: 'tag36h11:0', 1: 'tag36h11:1'}
         self.mount = type('M', (), {'tag_id': 0, 'offset': None})()
         self.measured_at, self.written = measured_at, []
@@ -425,7 +432,8 @@ def test_id1_follows_the_sheet_and_records_after_an_enter_inside_the_circle(monk
                         measured_at=(0.312, -0.028))
     assert code == tool.EXIT_OK, ctx.events
     assert ctx.cam.polls == 3
-    assert ctx.events[1].startswith('place ID 1 at x 0.300 y -0.030 (1/2)')
+    placed = [e for e in ctx.events if e.startswith('place ID 1 at')]
+    assert placed[0].startswith('place ID 1 at x 0.300 y -0.030 (1/2)')
     assert any(e.startswith('ID 1 recorded value (the mean of the frames after Enter): ')
                and 'from the place' in e and 'the live line at Enter said x 0.310' in e
                for e in ctx.events)

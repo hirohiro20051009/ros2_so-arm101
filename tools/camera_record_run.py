@@ -29,6 +29,7 @@ from rclpy.time import Time
 from sensor_msgs.msg import CameraInfo, JointState
 from so_arm101_camera import record as rec
 from so_arm101_camera import tag_mount as tm
+from so_arm101_camera import tags as tg
 from so_arm101_ik import step_runner as sr
 from tf2_msgs.msg import TFMessage
 from tf2_ros import Buffer, TransformException, TransformListener
@@ -183,6 +184,7 @@ def parse_args(argv):
                     help='見え方の調査だけ（何も書かず、確認も求めない）')
     ap.add_argument('--tag-mount', default=os.path.join(config, 'tag_mount.yaml'))
     ap.add_argument('--apriltag-yaml', default=os.path.join(config, 'apriltag.yaml'))
+    ap.add_argument('--tags-yaml', default=os.path.join(config, 'tags.yaml'))
     ap.add_argument('--realsense-yaml', default=os.path.join(config, 'realsense.yaml'))
     ap.add_argument('--urdf', default=urdf)
     ap.add_argument('--calibration-yaml', default=os.path.join(
@@ -198,12 +200,13 @@ def parse_args(argv):
 def main(argv):
     args = parse_args(argv)
     try:  # every check that needs no node comes before rclpy.init
-        mount = tm.load_tag_mount(args.tag_mount, args.apriltag_yaml)
-        frame = tm.tag_frame_name(args.apriltag_yaml, mount.tag_id)
+        tags = tg.load_tags(args.tags_yaml)
+        mount = tm.load_tag_mount(args.tag_mount, tags)
+        frame = tags.frame_of(mount.tag_id)
         chain = rec.load_chain(args.urdf)
         identity = rec.identity_from_files(args.tag_mount, args.urdf, args.apriltag_yaml,
                                            args.realsense_yaml, mount.tag_id,
-                                           args.calibration_yaml)
+                                           args.calibration_yaml, args.tags_yaml)
         state = None
         if not args.investigate:
             state = rec.check_session(args.csv, args.label, identity)
@@ -221,7 +224,8 @@ def main(argv):
                 print('no camera_info or no camera_link to optical-frame TF within %.0f s: '
                       'nothing was written' % EXTRA_TIMEOUT, file=sys.stderr)
         if extra is not None:
-            loop = rec.RecordLoop(node, chain, mount, args.csv, identity, extra)
+            loop = rec.RecordLoop(node, chain, mount, args.csv, identity, extra,
+                                  tag=tags.by_id(mount.tag_id))
             code = loop.run(args.label or 'investigate', investigate_only=args.investigate)
     except KeyboardInterrupt:
         print('interrupted: nothing was sent by this tool')

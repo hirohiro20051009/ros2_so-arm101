@@ -69,14 +69,20 @@ def good_row(**changes):
     return row
 
 
+TAG_LINE = 'apriltag node (read from the node, same as tags.yaml): a fake line'
+
+
 class Ctx:
     def __init__(self, paths, matched=40, shift=0.0, joints_shift=0.0, id1_matched=40, **row):
         q = np.radians(R_DEG)
         self.paths, self.events, self.written = paths, [], []
         self.chain, self.extra = CHAIN, None
         self.mount = types.SimpleNamespace(offset=OFFSET, tag_id=0)
-        self.cam = types.SimpleNamespace(fetch_camera_extra=lambda timeout: {'camera_info': {}},
-                                         fetch_exposure=lambda timeout: (None, 'no service'))
+        self.tags, self.id1 = None, 1
+        self.cam = types.SimpleNamespace(
+            fetch_camera_extra=lambda timeout: {'camera_info': {}},
+            fetch_exposure=lambda timeout: (None, 'no service'),
+            fetch_tag_node=lambda tags, timeout: ('', {'tag.sizes': [0.059598]}, TAG_LINE))
         self.q_now = q + joints_shift
         self.row = row
 

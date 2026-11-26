@@ -63,7 +63,7 @@ EXIT_NO_INPUT = 5  # no fresh /joint_states
 LABEL_PATTERN = re.compile(r'[A-Za-z0-9_.-]+')  # used with fullmatch (a "$" would pass "P01\n")
 IDENTITY_KEYS = ('tag_mount_sha256', 'urdf_sha256', 'apriltag_yaml_sha256',
                  'realsense_yaml_sha256', 'tag_id', 'follower_calibration_sha256',
-                 'zero_offset_deg')
+                 'zero_offset_deg', 'tags_yaml_sha256')
 ZERO_OFFSET_MAX_DEG = 10.0  # the same upper limit as the driver (kMaxZeroOffsetDeg)
 
 COLUMNS = (
@@ -276,13 +276,13 @@ def meta_path_for(csv_path):
 
 
 def make_identity(tag_mount_sha256, urdf_sha256, apriltag_yaml_sha256, realsense_yaml_sha256,
-                  tag_id, follower_calibration_sha256, zero_offset_deg):
+                  tag_id, follower_calibration_sha256, zero_offset_deg, tags_yaml_sha256):
     """Return the values that must not change between the points of one CSV."""
     return {'tag_mount_sha256': tag_mount_sha256, 'urdf_sha256': urdf_sha256,
             'apriltag_yaml_sha256': apriltag_yaml_sha256,
             'realsense_yaml_sha256': realsense_yaml_sha256, 'tag_id': tag_id,
             'follower_calibration_sha256': follower_calibration_sha256,
-            'zero_offset_deg': dict(zero_offset_deg)}
+            'zero_offset_deg': dict(zero_offset_deg), 'tags_yaml_sha256': tags_yaml_sha256}
 
 
 def read_zero_offsets(calibration_yaml):
@@ -392,16 +392,18 @@ def load_chain(urdf_path):
 
 
 def identity_from_files(tag_mount_yaml, urdf, apriltag_yaml, realsense_yaml, tag_id,
-                        calibration_yaml):
+                        calibration_yaml, tags_yaml):
     """
     Return the identity of a session.
 
     The sha256 of the four files that were used, tag_id, and the sha256 and the zero_offset_deg of
-    the follower calibration yaml (the angles of the CSV are the ones the driver corrected by it).
+    the follower calibration yaml (the angles of the CSV are the ones the driver corrected by it),
+    and the sha256 of tags.yaml (the side of the tags: a new scale is a new session).
     """
     return make_identity(tm.sha256_file(tag_mount_yaml), tm.sha256_file(urdf),
                          tm.sha256_file(apriltag_yaml), tm.sha256_file(realsense_yaml), tag_id,
-                         tm.sha256_file(calibration_yaml), read_zero_offsets(calibration_yaml))
+                         tm.sha256_file(calibration_yaml), read_zero_offsets(calibration_yaml),
+                         tm.sha256_file(tags_yaml))
 
 
 def camera_extra(k, d, width, height, optical_translation, optical_quaternion):
@@ -424,8 +426,13 @@ def thresholds():
             'stop_tol_rad': sr.STOP_TOL, 'settle_timeout_s': sr.SETTLE_TIMEOUT}
 
 
-def build_meta(identity, mount, offset_base_at_zero, created, extra=None):
-    """Return the content of the meta file (the values that explain where the CSV comes from)."""
+def build_meta(identity, mount, offset_base_at_zero, created, extra=None, tag=None):
+    """
+    Return the content of the meta file (the values that explain where the CSV comes from).
+
+    tag: the tags.Tag that this CSV is about (its role, id, frame, nominal side, scale and the
+    side used). tag_mount.tag_size_m is the side of the ARM tag whichever CSV it is.
+    """
     front, up, left = tm.t_pose_offset_mm(mount.offset)
     return to_plain({
         'schema': 1,
@@ -442,6 +449,7 @@ def build_meta(identity, mount, offset_base_at_zero, created, extra=None):
             'offset_t_pose_mm': {'front': front, 'up': up, 'left': left},
             'measured_note': mount.note,
         },
+        **({'tag': tag.as_dict()} if tag is not None else {}),
         'thresholds': thresholds(),
         'extra': extra or {},
     })
@@ -507,7 +515,7 @@ class RecordLoop:
     with new data only, say(text), confirm(text) -> bool, wall_time() -> float, date_text() -> str.
     """
 
-    def __init__(self, io, chain, mount, csv_path, identity, extra=None, frames=None):
+    def __init__(self, io, chain, mount, csv_path, identity, extra=None, frames=None, tag=None):
         self.io = io
         self.chain = chain
         self.mount = mount
@@ -515,6 +523,7 @@ class RecordLoop:
         self.identity = identity
         self.extra = extra or {}
         self.frames = FRAMES_WANTED if frames is None else int(frames)
+        self.tag = tag  # the tags.Tag of the meta file (None: the meta has no tag block)
 
     def _joint_sample(self):
         q, received = self.io.read_joints()
@@ -601,7 +610,7 @@ class RecordLoop:
                         found.match, found.window, found.still)
         meta = build_meta(self.identity, self.mount,
                           tm.offset_in_base_at_zero(self.chain, self.mount.offset),
-                          self.io.date_text(), self.extra)
+                          self.io.date_text(), self.extra, tag=self.tag)
         try:
             idx = write_point(self.csv_path, label, self.identity, meta, row)
         except SessionError as exc:
