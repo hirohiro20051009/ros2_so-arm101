@@ -4636,3 +4636,19 @@ dc64091 で、`docs/records/camera_c4_s5_results.md`（新規。S5 のデータ 
 - **Ctrl-C の `exit=`（決定: 案 A。実験はしない）**: 4 章に、「Ctrl-C で止めた段 7 のログには `exit=` が残らない。最後の行が `exit=` でなければ報告に書く」を足した。5 章の「どの段でも Ctrl-C」の行にも 1 句。原因は決めつけない書き方にした。
 - **採らなかった案**: B（`trap '' INT`）は、SIGINT の無視が子のプロセスに引き継がれ、Ctrl-C で道具が止まらなくなる恐れがあるので採らない。
 - **一般リリースの整理の候補（今は直さない）**: C = `tools/camera_offsets_fit_run.py` に `except KeyboardInterrupt` を足して 130 を返す（(a) 化。段 7 でも `exit=130` が残る）。変えるかどうかは、ユーザーが決める。
+
+## docs/reference/integration.md を新しく書いた（2026-11-26。外から使う人向け。1 コミット: 本文・照合 `check_integration.py`・索引・この節）
+
+原稿は無く、新規（11-26 の計画はチャットの中だけ）。置き場所は `docs/reference/`（今も正しいように保守する文書）。ルートに出すかは、一般リリースの整理のときに決める。
+
+- **決めたこと**: 道具（`tools/`）は外と内に分けず、「手順で使う道具」の表 1 つ（手順書が無いものは「開発の確認用」）。launch の引数は、利用者向けと開発・診断用に分けた（根拠: manual で `引数:=` を使っている本数。`mock` 5・`read_only` 5・`torque_limit` 5・`use_rviz` 3・`serial_port` 2・`calibration_file` 2。`acceleration`・`probe_lock_sram` は `feetech_write_check.md` だけ、`apply_servo_config`・`db` は manual にも records にも無い）。`so_arm101_bridge` は載せない。
+- **性能の章は作らなかった**: 載せられる実測が無かった（S5 の fit は `FAILED` で反映なし、`ARRIVAL SHORT` の例は止まったときの例、「補正前の 3.6〜7.1 mm と同程度」は見込みで出典が無い）。到着の基準（10 mm・0.06 rad）は 7 章（守ること）へ、`elbow_flex` −6.3° の根拠は 5 章の yaml の行へ、カメラの値の確かめ方（meta の `extrinsics_sha256` と `sha256sum`）は 5 章の yaml の行へ、「腕の到達精度の実測の記録が無い」は 9 章（未確認）へ置いた。
+- **床・移動量の検査**（`ik_move.py` の `goal_checks`・`start_checks`・`check_plan`（中で `check_path`）・`recheck_before_send`）は、道具の `MoveLoop` の中だけで行う。ドライバ（`sts3215_system.cpp`）にあるのは 1 周期の関節の動きの上限（`max_joint_speed`・`limit_window_s`）で、床の検査は無い（`grep` で確かめた）。外から JTC へ直接送ると、検査を通らない。
+- **zero_offset の根拠の節**（本文を開いて確かめた）: `joint_offset_plan.md` の 5.4（決定。2026-11-16）と 9.1、`f6_plan.md` の 1 章、`zero_offset_calib_plan.md` の 6.1。
+- **`check_integration.py` の試験**: integration.md の名前を 1 つ壊すと `NG` と終了コード 1、道具名とパスを壊すと `NG` 3 件と終了コード 1、戻すと `OK` と 0（118 件）。**文書の側を壊す試験だけで、コード側を壊す試験はしていない**（src を変えないため）。sha256 の照合は入れていない（文書とコードの名前の照合だけ）。
+
+範囲の外で気づいたこと（今は直さない）:
+
+- **records に、腕の到達精度の「結果」の記録が無い。** `zero_offset_apply_real_check.md` は手順書。実測の値は、`design/analytic_diff_plan.md` の 7.16 や inventory の中にあるかもしれないが、この作業では開いていない。結果の記録を 1 つにまとめるのは、別の段階。
+- **`docs/README.md` の `records/` の行は、結果の記録と、実行した版の手順書が混ざっている**（`camera_c4_s5_results.md` だけが結果の記録）。
+- `follower_calibration.yaml` のコメントの `docs/f6_plan.md`（旧パス）は、上の記録のとおり、残している。integration.md は、そのコメントを根拠として引いている（パスは引いていない）。
