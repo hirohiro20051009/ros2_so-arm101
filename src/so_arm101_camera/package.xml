@@ -22,6 +22,7 @@
   <exec_depend>so_arm101_description</exec_depend>
   <exec_depend>so_arm101_hardware</exec_depend>
   <exec_depend>rclpy</exec_depend>
+  <exec_depend>rcl_interfaces</exec_depend>
   <exec_depend>sensor_msgs</exec_depend>
   <exec_depend>apriltag_msgs</exec_depend>
   <exec_depend>tf2_msgs</exec_depend>

@@ -154,6 +154,8 @@ python3 -u tools/camera_auto_run.py coarse --session $D 2>&1 | tee -i $D/s2_coar
 | `move to C1 (coarse)` … `C1: recorded (1 seen)` の行が点ごとに出る。**`recorded (3 seen)` 以上**（予備を使ったら `skip … (not needed)` の行が減る） | `STOP at …`（検査の拒否。**その場で止まる。次へ飛ばさない**）、`only N coarse points were seen`（3 点未満。終了コード 3） |
 | 最後に `move to home`（T へ戻る）。`rough camera position (base_link): [x, y, z]` の行 | 位置が、実際のカメラの置き場所と 20 cm 以上違う |
 | **`C1: SHORT 11.2 mm accepted (every joint within 0.06 rad of the goal, largest 0.0322 rad)`** のような行（点ごと。**正常**） | 決定 M: 到着の先端の誤差が 10 mm を超えて `SHORT` でも、**到着した各関節が目標から 0.06 rad 以内**なら「着いた」として撮影に進む（腕の制御の誤差は取り除けない。推定は測った関節角を使うので、到着の位置の誤差は入らない）。**0.06 rad を超えたときだけ** `STOP at …: SHORT`（その場で止まる）。`ARM_MOVED`・`NOT_CONFIRMED`・`PLAN_REFUSED` などは、これまでどおり止まる |
+| **`camera exposure (read from the camera node): color: auto exposure …, exposure …, gain …; depth: …`**（開始の直後。`meta.yaml` の `extra.camera_exposure` にも入る）。読めないときは `camera exposure: not readable (理由); the session goes on`（**止まらない。続ける**） | 読めない場合も続ける。S5 では露出が記録に残らず、カメラのばらつきが S4 の 2〜3 倍だった原因を追えなかったので、残す |
+| **`WARNING camera noise: the median cam_std_z of the coarse points is … mm, … times the reference … mm (S4, daytime, one session, provisional). …`**（粗い 4 点の後。**無ければ正常**）。奥行きのばらつき（`cam_std_z` の中央値）が S4 の基準（0.14 mm）の 1.5 倍を超えると出る | **警告だけで、止まらない**（段 7 は `cam_std_z` が 1 mm を超える点を使わない）。基準は S4（昼、1 セッション）の暫定値。出たら、照明（夜か）・露出の行を報告に書く |
 | **警告の行**（`WARNING CAMERA_TOO_CLOSE`（0.63 m 未満）/ `CAMERA_TOO_FAR`（0.82 m 超）/ `CAMERA_TOO_LOW`）が**無い**。あれば `The camera warnings above do not stop this tool…`（カメラを引いて置き直すことを勧める）。**続けるか置き直すかを、ユーザーが決めて記録する** | `no candidate for R … The camera is probably too near: move the camera farther away, put it again…`（終了コード 3）。**カメラを引いて、新しい `--session` で最初から** |
 | `R candidate 1/N: [..] deg, margin …` と、その下の `dry-run:` `run:` `then:` の 3 行（N は 1〜4）。`ls $D` に `state.json`・`id0.csv`・`id0.csv.meta.yaml` | |
 
@@ -229,6 +231,7 @@ python3 -u tools/camera_auto_run.py rstill --session $D 2>&1 | tee -i $D/s4_rsti
 | 終わったことの確かめ方 | 止める条件 |
 |---|---|
 | `take n/10: recorded Sn (joint difference from R 0.00xx rad)` の行が 10 回（括弧の中は**名目の R との差**で、参考。0.03〜0.05 rad は正常。**0.06 rad 以下**） | `REFUSED: the arm is not at R`（0.06 rad を超えて違う。終了コード 2。段 3 をやり直す）、`the ID 0 is not seen (skipped)` が多い（`only N takes were seen`、終了コード 3。報告） |
+| **`WARNING camera noise: the median cam_std_z of the rstill points is … mm, … times the reference … mm (…)`**（`rstill` の統計の後。基準は 0.08 mm。**無ければ正常**） | **警告だけ。止まらない**。出たら、粗い点の警告と同じく報告に書く |
 | 最後に表示 `rstill: N takes at R`、`standard deviation [mm]: x … y … z …`、`largest deviation from the mean [mm]: …`、`largest 3D deviation [mm]: …  (the threshold of r_drift now: 2.0 mm; it is not changed)`、`joint spread between the takes (largest max - min of a joint): …`、`for reference, largest joint difference from the nominal R: …`、`exit=0`。**関節角は「撮った回どうしの差」が主**: **0.0031 rad 以内**（2 段。1 段 = 2π/4096 = 0.00153 rad）が目安。名目の R との差は参考 | 3 次元の最大のずれが 2 mm に近い（0.5 mm を超える）、または撮った回どうしの差が 0.0031 rad を超える（静止していない。**報告**。道具は止まらない。閾値は変えない） |
 | `ls $D` に `rstill.csv`・`rstill.csv.meta.yaml`。**`id0.csv` の行数は変わらない**（`rstill.csv` は推定に使われない） | |
 

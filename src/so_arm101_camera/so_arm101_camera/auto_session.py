@@ -80,6 +80,15 @@ SHEET_LINE = ('Do not touch the ID 1 sheet until the last look (S2b) is done. It
               'the first look at spot 2.')
 HEIGHT_NOT_CHECKED = 'ID 1 の高さ: 未検査（最後の確認の前に台紙を外した）'
 RLAST_MAX_RUNS = 3  # how many times rlast may measure R3 (the rounds are all in state.json)
+# The scatter of the tag in depth (cam_std_z, optical z) of the points of S4. S5 had 2-3 times
+# that, and step 7 does not use a point with more than 1 mm (extrinsics.CAM_STD_MAX_M). The median
+# of the points of a session is compared with it; over WARN_FACTOR times it is one warning line.
+# The session is not stopped. Source of the numbers: S4 (2026-11-25, daytime, one session):
+# provisional until there are more sessions (update these two values together with the source).
+# S4: C1-C4 0.13-0.18 mm (median 0.14), rstill 0.07-0.09 mm (median 0.08)
+CAM_STD_Z_REF_M = {'coarse': 0.00014, 'rstill': 0.00008}
+CAM_STD_Z_REF_SOURCE = 'S4, daytime, one session, provisional'
+CAM_STD_Z_WARN_FACTOR = 1.5
 SCHEMA = 1
 
 
@@ -354,6 +363,27 @@ def last_look_state_check(state):
     if state.get('rlast_runs', 0) >= RLAST_MAX_RUNS:
         raise SessionFileError(f'rlast was run {RLAST_MAX_RUNS} times already (the rounds are in '
                                'events.log and state.json). Report and wait')
+
+
+def noise_warning(kind, std_z_values_m):
+    """
+    Return one warning line if the scatter of the tag in depth is much more than that of S4.
+
+    kind: 'coarse' (the points C1-C4) or 'rstill' (the takes at R). std_z_values_m: the cam_std_z
+    of the points that were seen. The median is compared with CAM_STD_Z_REF_M[kind]; None if it
+    is within CAM_STD_Z_WARN_FACTOR times, or there is no value. It only warns.
+    """
+    values = [float(v) for v in std_z_values_m]
+    if not values:
+        return None
+    median = float(np.median(values))
+    ref = CAM_STD_Z_REF_M[kind]
+    if not median > ref * CAM_STD_Z_WARN_FACTOR:
+        return None
+    return (f'WARNING camera noise: the median cam_std_z of the {kind} points is '
+            f'{median * 1000:.2f} mm, {median / ref:.1f} times the reference {ref * 1000:.2f} mm '
+            f'({CAM_STD_Z_REF_SOURCE}). Light? Exposure? The session goes on; step 7 does not use '
+            'a point over 1 mm.')
 
 
 def row_usable(row):

@@ -343,6 +343,9 @@ class FakeCam:
     def fetch_camera_extra(self, timeout):
         return {'camera_info': S4_INFO}
 
+    def fetch_exposure(self, timeout):
+        return {'rgb_camera.exposure': 166}, ''
+
     def select_tag(self, tag_id, frame):
         self.tag = tag_id
 

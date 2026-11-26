@@ -75,7 +75,8 @@ class Ctx:
         self.paths, self.events, self.written = paths, [], []
         self.chain, self.extra = CHAIN, None
         self.mount = types.SimpleNamespace(offset=OFFSET, tag_id=0)
-        self.cam = types.SimpleNamespace(fetch_camera_extra=lambda timeout: {'camera_info': {}})
+        self.cam = types.SimpleNamespace(fetch_camera_extra=lambda timeout: {'camera_info': {}},
+                                         fetch_exposure=lambda timeout: (None, 'no service'))
         self.q_now = q + joints_shift
         self.row = row
 

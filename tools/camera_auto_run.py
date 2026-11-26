@@ -40,6 +40,7 @@ from rclpy.qos import qos_profile_sensor_data
 from rclpy.time import Time
 from sensor_msgs.msg import CameraInfo, JointState
 from so_arm101_camera import auto_session as au
+from so_arm101_camera import camera_exposure as cx
 from so_arm101_camera import extrinsics as ex
 from so_arm101_camera import id1_placement as ip
 from so_arm101_camera import joint_offsets as jo
@@ -60,6 +61,7 @@ CAMERA_INFO = '/camera/camera/color/camera_info'
 CAMERA_LINK = 'camera_link'
 OPTICAL_FRAME = 'camera_color_optical_frame'
 EXTRA_TIMEOUT = 5.0
+EXPOSURE_TIMEOUT = 3.0  # s, for the parameters of the camera node (not readable: one line, go on)
 FLUSH_SECONDS = 0.3
 JOINTS_WAIT_SECONDS = 1.0  # read_joints waits at most this long for a fresh /joint_states
 TF_DEPTH = 100
@@ -164,6 +166,10 @@ class CamNode(Node):
     def date_text(self):
         return datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
 
+    def fetch_exposure(self, timeout):
+        """Return ({parameter: value}, '') of the camera node, or (None, why)."""
+        return cx.read_exposure(self, timeout)
+
     def fetch_camera_extra(self, timeout):
         """Wait for camera_info and camera_link to the optical frame; None if not found."""
         buffer = Buffer()
@@ -184,6 +190,23 @@ class CamNode(Node):
                                      (t.x, t.y, t.z), (q.x, q.y, q.z, q.w))
         del listener
         return extra
+
+
+def fetch_extra(ctx):
+    """
+    Return (extra, line): the camera extra for the meta file with the exposure, and one line.
+
+    extra is None if camera_info or the transform is not there (as fetch_camera_extra). The
+    exposure, the gain and the auto exposure of the camera node go into extra['camera_exposure'];
+    if they cannot be read the line says so and the session goes on (S5 follow-up 6).
+    """
+    extra = ctx.cam.fetch_camera_extra(EXTRA_TIMEOUT)
+    if extra is None:
+        return None, ''
+    found, why = ctx.cam.fetch_exposure(EXPOSURE_TIMEOUT)
+    if found:
+        return dict(extra, camera_exposure=found), cx.exposure_line(found)
+    return extra, f'camera exposure: not readable ({why}); the session goes on'
 
 
 # ------------------------------------------------------------------------------ the context
@@ -371,11 +394,12 @@ def cmd_coarse(ctx, mnode):
         print('refused: below the floor limit of the candidates (TCP z >= '
               f'{au.FLOOR_TCP_Z_M} m): ' + ', '.join(f'{n} {z * 1000:.1f} mm' for n, z in low))
         return EXIT_STOP
-    ctx.extra = ctx.cam.fetch_camera_extra(EXTRA_TIMEOUT)
+    ctx.extra, exposure_line = fetch_extra(ctx)
     if ctx.extra is None:
         print('no camera_info or no camera_link TF: nothing was done')
         return EXIT_NO_INPUT
     paths['dir'].mkdir(parents=True, exist_ok=True)
+    ctx.event(exposure_line)
     for label, why in left_out:
         ctx.event(f'{label}: not used, counted as not seen ({why})')
     if not approve(ctx, mnode, legs, ['The spare points (marked) are used only if fewer than '
@@ -383,7 +407,7 @@ def cmd_coarse(ctx, mnode):
         return EXIT_STOP
     state = au.new_state(ctx.stamp())
     state.update(dir=str(paths['dir']), coarse=[])
-    seen = []
+    seen, noise = [], []
 
     def handler(leg):
         if leg.kind not in ('coarse', 'spare'):
@@ -394,6 +418,7 @@ def cmd_coarse(ctx, mnode):
             return
         ctx.write('id0', ctx.mount.tag_id, leg.label, found, au.FRAMES_POINT)
         seen.append((found.q_mean, ctx.camera_of(found)))
+        noise.append(float(found.window.std[2]))
         state['coarse'].append({'label': leg.label, 'q': [float(v) for v in found.q_mean]})
         ctx.event(f'{leg.label}: recorded ({len(seen)} seen)')
 
@@ -406,6 +431,9 @@ def cmd_coarse(ctx, mnode):
         au.save_state(paths, state)
         print('stopped: nothing more is done. Use a new --session to start again.')
         return stopped.exit_code
+    warning = au.noise_warning('coarse', noise)
+    if warning:
+        ctx.event(warning)
     if len(seen) < au.COARSE_NEED:
         state.update(stage='aborted', reason='fewer than 3 coarse points were seen')
         au.save_state(paths, state)
@@ -538,7 +566,7 @@ def cmd_id1(ctx, mnode):
         if ctx.args.r_check_only:
             print('R is fine. Put ID 1 and run the same command without --r-check-only.')
             return EXIT_OK
-    ctx.extra = ctx.cam.fetch_camera_extra(EXTRA_TIMEOUT)
+    ctx.extra, exposure_line = fetch_extra(ctx)
     if ctx.extra is None:
         print('no camera_info or no camera_link TF: nothing was done')
         return EXIT_NO_INPUT
@@ -770,10 +798,11 @@ def cmd_auto(ctx, mnode):
         print('refused: below the floor limit (TCP z >= '
               f'{au.FLOOR_TCP_Z_M} m): ' + ', '.join(f'{n} {z * 1000:.1f} mm' for n, z in low))
         return EXIT_STOP
-    ctx.extra = ctx.cam.fetch_camera_extra(EXTRA_TIMEOUT)
+    ctx.extra, exposure_line = fetch_extra(ctx)
     if ctx.extra is None:
         print('no camera_info or no camera_link TF: nothing was done')
         return EXIT_NO_INPUT
+    ctx.event(exposure_line)
     for label, why in left_out:
         ctx.event(f'{label}: left out of the list ({why})')
     note = (f'The marked poses are used only if fewer than {au.PICK_MAIN_N} are seen. '
@@ -832,10 +861,11 @@ def cmd_rlast(ctx, mnode):
     code = require_at(ctx, cand['q_deg'], 'R')
     if code is not None:
         return code
-    ctx.extra = ctx.cam.fetch_camera_extra(EXTRA_TIMEOUT)
+    ctx.extra, exposure_line = fetch_extra(ctx)
     if ctx.extra is None:
         print('no camera_info or no camera_link TF: nothing was done')
         return EXIT_NO_INPUT
+    ctx.event(exposure_line)
     print('Measuring R3 (about 10 seconds): do not touch the arm or the desk.', flush=True)
     r3 = ctx.measure(ctx.mount.tag_id, au.FRAMES_R)
     state['rlast_runs'] = state.get('rlast_runs', 0) + 1
@@ -948,11 +978,12 @@ def cmd_rstill(ctx, mnode):
     code = require_at(ctx, cand['q_deg'], 'R')
     if code is not None:
         return code
-    ctx.extra = ctx.cam.fetch_camera_extra(EXTRA_TIMEOUT)
+    ctx.extra, exposure_line = fetch_extra(ctx)
     if ctx.extra is None:
         print('no camera_info or no camera_link TF: nothing was done')
         return EXIT_NO_INPUT
-    positions, joint_diffs, joint_takes = [], [], []
+    ctx.event(exposure_line)
+    positions, joint_diffs, joint_takes, noise = [], [], [], []
     for n in range(1, count + 1):
         q = ctx.joints()
         if q is None:
@@ -964,6 +995,7 @@ def cmd_rstill(ctx, mnode):
             if ctx.seen(found):
                 ctx.write('rstill', ctx.mount.tag_id, f'S{n}', found, au.FRAMES_R)
                 positions.append(ctx.camera_of(found))
+                noise.append(float(found.window.std[2]))
                 ctx.event(f'take {n}/{count}: recorded S{n} (joint difference from the '
                           f'nominal R {joint_diffs[-1]:.4f} rad)')
             else:
@@ -976,6 +1008,9 @@ def cmd_rstill(ctx, mnode):
     for line in au.still_lines(au.still_stats(positions), au.joint_spread(joint_takes),
                                max(joint_diffs)):
         ctx.event(line)
+    warning = au.noise_warning('rstill', noise)
+    if warning:
+        ctx.event(warning)
     state['rstill'] = {'count': count, 'interval_s': interval, 'seen': len(positions)}
     au.save_state(paths, state)
     print(f'rstill done. Next: id1 --spot 1 (the same {count} takes are in {paths["rstill"].name}, '
