@@ -1078,3 +1078,82 @@ def test_auto_does_not_write_a_label_of_the_stopped_run_again():
     assert 'targets = au.resume_targets(targets, recorded, rows)' in text
     assert 'picked = list(recorded)' in text
     assert 'if leg.label in done:' not in text  # the recorded points are not in the route
+
+
+# ------------------------------------------------------------------------ may_skip_refused
+
+def _refused(reason, reasons):
+    return sr.RunResult(sr.EXIT_START_REFUSED, reason, None, 0, '', tuple(reasons))
+
+
+SKIP_CASES = ([('START_REFUSED', c) for c in sorted(au.SKIPPABLE_START_REASONS)]
+              + [('PLAN_REFUSED', c) for c in sorted(au.SKIPPABLE_PLAN_REASONS)])
+
+
+def test_the_six_codes_are_skipped_for_pick_and_extra():
+    assert len(SKIP_CASES) == 6
+    for kind in ('pick', 'extra'):
+        for reason, code in SKIP_CASES:
+            assert au.may_skip_refused(kind, _refused(reason, [code])), (kind, reason, code)
+
+
+def test_several_skippable_codes_of_one_reason_are_skipped():
+    assert au.may_skip_refused('pick', _refused('PLAN_REFUSED', ['PATH_RANGE', 'PATH_FLOOR']))
+    every_start_code = sorted(au.SKIPPABLE_START_REASONS)
+    assert au.may_skip_refused('extra', _refused('START_REFUSED', every_start_code))
+
+
+def test_a_kind_other_than_pick_and_extra_is_a_stop():  # (a)
+    for kind in ('coarse', 'spare', 'via', 'mid', 'home', 'other', '', None):
+        for reason, code in SKIP_CASES:
+            assert not au.may_skip_refused(kind, _refused(reason, [code])), (kind, code)
+
+
+def test_a_reason_that_is_not_in_the_table_is_a_stop():  # (b)
+    for reason in sorted(au.STOP_REASONS) + ['SHORT', 'INTERRUPTED', 'DRY_RUN', 'OK', '', None]:
+        assert not au.may_skip_refused('pick', _refused(reason, ['PATH_RANGE'])), reason
+        assert not au.may_skip_refused('pick', _refused(reason, ['BRANCH_SWITCH'])), reason
+
+
+def test_empty_reasons_are_a_stop_even_for_a_reason_in_the_table():  # (c)
+    for reason in ('START_REFUSED', 'PLAN_REFUSED'):
+        assert not au.may_skip_refused('pick', _refused(reason, []))
+    # recheck_before_send (the check before the send) gives BRANCH_SWITCH as the reason, no codes
+    assert not au.may_skip_refused('pick', _refused('BRANCH_SWITCH', []))
+    assert not au.may_skip_refused('pick', _refused('MOVE_TIP_TOO_FAR', ['MOVE_TIP_TOO_FAR']))
+
+
+def test_one_code_outside_the_set_of_the_reason_is_a_stop():  # (d)
+    stops = (au.STOP_GOAL_ONLY_REASONS | au.STOP_START_OTHER_REASONS | au.STOP_PLAN_OTHER_REASONS)
+    for code in sorted(stops):
+        assert not au.may_skip_refused('pick', _refused('START_REFUSED', [code])), code
+        assert not au.may_skip_refused('pick', _refused('PLAN_REFUSED', [code])), code
+        assert not au.may_skip_refused('pick', _refused('START_REFUSED', ['BRANCH_SWITCH', code]))
+        assert not au.may_skip_refused('pick', _refused('PLAN_REFUSED', ['PATH_RANGE', code]))
+    # a skippable code of the other reason
+    assert not au.may_skip_refused('pick', _refused('START_REFUSED', ['PATH_RANGE']))
+    assert not au.may_skip_refused('pick', _refused('PLAN_REFUSED', ['BRANCH_SWITCH']))
+    mixed = ['DURATION', 'MOVE_TIP_TOO_FAR']
+    assert not au.may_skip_refused('pick', _refused('PLAN_REFUSED', mixed))
+
+
+def test_a_result_without_the_attributes_or_with_a_text_is_a_stop():
+    assert not au.may_skip_refused('pick', object())
+    assert not au.may_skip_refused('pick', None)
+
+    class Text:
+        reason = 'PLAN_REFUSED'
+        reasons = 'PATH_RANGE'  # a text, not a tuple of codes
+
+    assert not au.may_skip_refused('pick', Text())
+
+
+def test_the_names_of_the_skip_list_do_not_overlap_the_stop_names():
+    skip = au.SKIPPABLE_START_REASONS | au.SKIPPABLE_PLAN_REASONS
+    stop = (au.STOP_GOAL_ONLY_REASONS | au.STOP_START_OTHER_REASONS | au.STOP_PLAN_OTHER_REASONS
+            | au.STOP_REASONS)
+    assert not skip & stop
+    assert not au.SKIPPABLE_START_REASONS & au.SKIPPABLE_PLAN_REASONS
+    assert not au.STOP_GOAL_ONLY_REASONS & au.STOP_REASONS
+    assert not au.STOP_PLAN_OTHER_REASONS & au.STOP_REASONS
+    assert not set(au.SKIPPABLE_REASONS) & stop

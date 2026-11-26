@@ -4669,3 +4669,9 @@ dc64091 で、`docs/records/camera_c4_s5_results.md`（新規。S5 のデータ 
 - **後で直す候補**:
   - `PICK_MIN_N`・`TOTAL_MIN_N` は記録した点の数で判定するが、fit は `stable`・`cam_n`・`cam_std_z` でさらに外す（S5 は picks 13 点 → fit に 10 点）。今回は直さない。
   - 飛ばす処理の第 3 段で、via・mid の脚（`Leg.kind` が `via`・`mid`）の拒否は、飛ばせる理由でも止める（今の決定）。会場で実際に出たら見直す。
+
+## 「記録して進む」第 2 段: 飛ばせる拒否の名簿と判定の関数 `may_skip_refused`（2026-11-26。HEAD 96ad48e の作業ツリー）
+
+- **戻し先**: この段の直前のコミット 96ad48e から取り出せる（変えたのは `auto_session.py`・`test_auto_session.py`・`test_auto_session_static.py` の 3 ファイルだけ。削除なし）。
+- **変えたもの**: `auto_session.py` に名簿の定数（`SKIPPABLE_START_REASONS`・`SKIPPABLE_PLAN_REASONS`・`SKIPPABLE_REASONS`・`SKIP_KINDS`・止める側 4 組）と `may_skip_refused(kind, result)`。どこからも呼ばない（挙動は変わらない）。拒否の経路のコードを ast で集めて名簿と過不足なく照合する静的試験と、非定数の `_Stop` の第 1 引数（今は `bad[0]` の 1 か所）の数を固定する試験を足した。範囲は試験の docstring に書いた。
+- **試験**: 全体 1909 件（96ad48e の 1899 件から camera が +10: 821 → 831。bringup 41・calibration 236・hardware 149・ik 652 は同じ）。失敗 0。1 回目は flake8 の E501 が 3 件（試験の長い行）で落ち、直して流し直した。`build/*/test_results/` だけを消して流した（`build/`・`install/`・`log/` は消していない）。照合 3 本（`check_exit_codes.py` 25 定数 12 行・`check_warnings.py`・`check_integration.py`）OK。

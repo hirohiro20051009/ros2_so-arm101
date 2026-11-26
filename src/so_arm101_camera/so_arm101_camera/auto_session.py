@@ -320,6 +320,52 @@ def accepted_short(result, tol=AT_POSE_TOL_RAD):
     return largest if largest <= tol else None
 
 
+# The refusals that --skip-refused may skip (stage 2 of 4: the list and the judgement only;
+# nothing calls it yet).
+# The codes are those of so_arm101_ik.ik_move (goal_checks / check_path / check_plan). A refusal of
+# the run (START_REFUSED, PLAN_REFUSED) is skipped only if every code in result.reasons is of the
+# set of that refusal. Everything that is not named here is a stop: an unknown code is a stop.
+SKIPPABLE_START_REASONS = frozenset({'BRANCH_SWITCH', 'MOVE_TIP_TOO_FAR', 'MOVE_JOINT_TOO_FAR'})
+SKIPPABLE_PLAN_REASONS = frozenset({'PATH_RANGE', 'PATH_FLOOR', 'DURATION'})
+SKIPPABLE_REASONS = {
+    'START_REFUSED': SKIPPABLE_START_REASONS,
+    'PLAN_REFUSED': SKIPPABLE_PLAN_REASONS,
+}
+SKIP_KINDS = frozenset({'pick', 'extra'})  # via, mid, home, coarse, spare: always a stop
+# The stop side, named on purpose (a static test checks both sides against the source).
+# Decided by the goal alone: the planning refuses them, so one at run time is not expected.
+STOP_GOAL_ONLY_REASONS = frozenset({
+    'JOINT_LIMIT', 'JOINT_RANGE', 'GOAL_FLOOR', 'SINGULAR', 'RADIAL', 'UNREACHABLE', 'NO_BRANCH'})
+STOP_START_OTHER_REASONS = frozenset({'START_FLOOR_MEASURED', 'NOT_FINITE'})
+STOP_PLAN_OTHER_REASONS = frozenset({
+    'NAMES', 'EMPTY', 'LAST', 'FIRST_DESIRED', 'FIRST_MEASURED', 'SPEED', 'PATH_NOT_FINITE'})
+STOP_REASONS = frozenset({
+    'PLAN_FAILED', 'ARM_MOVED', 'STALE_INPUT', 'NOT_CONFIRMED', 'SEND_FAILED', 'NOT_SETTLED',
+    'RUN_TIMEOUT', 'PLAN_RECHECK', 'DESIRED_CHANGED', 'OTHER_GOAL', 'NOT_IN_LIST',
+    'ALREADY_AT_GOAL'})
+
+
+def may_skip_refused(kind, result):
+    """
+    Return True only if the refusal of a move of this Leg.kind may be skipped (all of a-d).
+
+    (a) kind is pick or extra, (b) result.reason is START_REFUSED or PLAN_REFUSED, (c)
+    result.reasons is not empty (a refusal of the check before the send, which has no codes, is
+    a stop), (d) every code of result.reasons is in the set of that reason. Anything else,
+    including a result without these attributes, is False (a stop).
+    """
+    if kind not in SKIP_KINDS:
+        return False
+    allowed = SKIPPABLE_REASONS.get(getattr(result, 'reason', None))
+    reasons = getattr(result, 'reasons', None)
+    if allowed is None or not reasons:
+        return False
+    try:
+        return all(code in allowed for code in reasons)
+    except TypeError:
+        return False
+
+
 def auto_start_kind(state):
     """
     Return 'new' (the stage spot2 is finished) or 'resume' (auto was stopped and can go on).

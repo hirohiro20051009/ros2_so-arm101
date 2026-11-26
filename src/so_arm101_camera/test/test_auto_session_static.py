@@ -179,3 +179,77 @@ def test_the_sheet_line_is_said_at_the_start_and_before_the_way_back_through_t()
     text = TOOL.read_text(encoding='utf-8')
     assert text.count('ctx.event(au.SHEET_LINE)') == 2
     assert "if leg.label == 'home':" in text and 'last_look_failed_lines(' in text
+
+
+# ------------------------------------------------------- the codes of the refusals (stage 2)
+
+STEP_RUNNER = IK_MOVE.parent / 'step_runner.py'
+CODE_CHARS = set('ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_')
+
+
+def _is_code(value):
+    return (isinstance(value, str) and len(value) >= 3 and value[0].isalpha()
+            and set(value) <= CODE_CHARS)
+
+
+def _codes_of(path, names):
+    tree = _tree(path)
+    found = set()
+    for name in names:
+        node = _function(tree, name)
+        body = node.body
+        if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant):
+            body = body[1:]  # the docstring is not a code
+        for statement in body:
+            for sub in ast.walk(statement):
+                if isinstance(sub, ast.Constant) and _is_code(sub.value):
+                    found.add(sub.value)
+    return found
+
+
+def _stop_first_arguments(path):
+    """Return (the set of constant first arguments, the number of the others) of _Stop(...)."""
+    constants, others = set(), 0
+    for node in ast.walk(_tree(path)):
+        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                and node.func.id == '_Stop'):
+            first = node.args[0]
+            if isinstance(first, ast.Constant):
+                constants.add(first.value)
+            else:
+                others += 1
+    return constants, others
+
+
+def test_the_skip_and_stop_lists_match_the_codes_of_the_refusal_paths_in_the_source():
+    """
+    Every code of the refusal paths of ik_move is named in the skip list or in the stop list.
+
+    The range is the refusal paths only: goal_checks, start_checks, solve_goal, check_path,
+    check_plan, recheck_before_send (ik_move.py), check_planned_trajectory (step_runner.py) and
+    the first argument of every _Stop(...) of ik_move.py. Only ik_move._Stop is read, because
+    tools/camera_auto_run.py uses ik_move.MoveLoop only (step_runner's own _Stop is not on its
+    path). A RunResult that is made directly (INTERRUPTED, DRY_RUN, the label of an arrival,
+    NOT_IN_LIST of camera_auto_run.py) is out of the range: may_skip_refused stops on a code that
+    it does not know. NOT_IN_LIST is in the stop list all the same, so it is not collected here.
+    A code that is made by an expression (not a literal) cannot be collected; the number of such
+    _Stop(...) is fixed in the next test.
+    """
+    from so_arm101_camera import auto_session as au
+    found = _codes_of(IK_MOVE, ['goal_checks', 'start_checks', 'solve_goal', 'check_path',
+                                'check_plan', 'recheck_before_send'])
+    found |= _codes_of(STEP_RUNNER, ['check_planned_trajectory'])
+    found |= _stop_first_arguments(IK_MOVE)[0]
+    named = (au.SKIPPABLE_START_REASONS | au.SKIPPABLE_PLAN_REASONS | au.STOP_GOAL_ONLY_REASONS
+             | au.STOP_START_OTHER_REASONS | au.STOP_PLAN_OTHER_REASONS | au.STOP_REASONS
+             | set(au.SKIPPABLE_REASONS))
+    expected = named - {'NOT_IN_LIST'}
+    assert found - expected == set(), 'a code of the source is in neither list'
+    assert expected - found == set(), 'a name of the lists is not in the source'
+    assert 'NOT_IN_LIST' in au.STOP_REASONS
+
+
+def test_the_number_of_stop_calls_with_a_code_that_is_not_a_literal_is_fixed():
+    # recheck_before_send's first code, raised as _Stop(bad[0], bad[1]); its codes are those of
+    # goal_checks / start_checks, which the test above covers. A new one must be looked at.
+    assert _stop_first_arguments(IK_MOVE)[1] == 1
