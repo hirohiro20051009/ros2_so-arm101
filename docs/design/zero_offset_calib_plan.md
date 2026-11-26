@@ -35,7 +35,7 @@
 
 | 現在の名前（本書） | 改名案 | 理由 |
 |---|---|---|
-| `docs/floor_touch_plan.md`、`docs/floor_touch_real_check.md` | `docs/design/zero_offset_calib_plan.md`、`docs/records/zero_offset_calib_real_check.md` | 題名で何のキャリブか分かる |
+| `docs/floor_touch_plan.md`、`docs/floor_touch_real_check.md` | `docs/zero_offset_calib_plan.md`、`docs/zero_offset_calib_real_check.md` | 題名で何のキャリブか分かる |
 | `tools/floor_touch_run.py`、`tools/floor_touch_fit.py` | `tools/zero_offset_record_run.py`、`tools/zero_offset_fit_run.py` | camera の `camera_record_run.py`・`camera_extrinsics_run.py` と同じ命名。center の `so_arm101_calib` と混ざらない |
 | `so_arm101_calibration/floor_touch.py` | `so_arm101_calibration/zero_offset.py`（と `zero_offset_record.py`） | モジュール名で zero_offset_deg と結びつく |
 | CSV `floor_touch_YYYYMMDD.csv`、材料の置き場 `~/so_arm101_check/floor_touch_YYYYMMDD/` | `zero_offset_YYYYMMDD.csv`、`~/so_arm101_check/zero_offset_YYYYMMDD/` | 同上 |
