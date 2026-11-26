@@ -1,6 +1,6 @@
 # C4 の新しい計画（ID 0 と ID 1 の観測だけで、外部パラメータと δ を求める）
 
-状態: **計画。8 章の決定は、2026-11-24 にユーザーがすべて承認した（8.1 節の A・B'・E・F を含む）。S2 の実装を始める。会場のカメラの置き方（腕の前方・上方。y は毎回違う）に合わせて、3 章の流れと 5.0 節の関門の結果を改めた（承認待ちは 8.1 節）。** 同日、次の修正を入れた（決まった姿勢 R でのセッション全体のカメラの移動の検出、ID 1 との干渉、粗い点が見えない場合、δ の反映で変わる決まり、中断のしかた）。S2 以降は未着手。実装・実機の操作はしていない。根拠の計算は `docs/inventory.md` の「C4 の S1」「S1b」（スクラッチ `$HOME/so_arm101_check/c4_s1_20261124/`。sha256 は inventory に記載）。経緯は `docs/camera_stage_plan.md` の 2026-11-24 の注記。
+状態: **計画。8 章の決定は、2026-11-24 にユーザーがすべて承認した（8.1 節の A・B'・E・F を含む）。S2 の実装を始める。会場のカメラの置き方（腕の前方・上方。y は毎回違う）に合わせて、3 章の流れと 5.0 節の関門の結果を改めた（承認待ちは 8.1 節）。** 同日、次の修正を入れた（決まった姿勢 R でのセッション全体のカメラの移動の検出、ID 1 との干渉、粗い点が見えない場合、δ の反映で変わる決まり、中断のしかた）。S2 以降は未着手。実装・実機の操作はしていない。根拠の計算は `docs/inventory.md` の「C4 の S1」「S1b」（スクラッチ `$HOME/so_arm101_check/c4_s1_20261124/`。sha256 は inventory に記載）。経緯は `docs/design/camera_stage_plan.md` の 2026-11-24 の注記。
 
 ## 1. 目的と、決まっていること（ユーザーの判断）
 
@@ -203,7 +203,7 @@
 
 ### 5.3 S4: 会場の手順書と実機の確認
 
-- `docs/camera_c4_relative_real_check.md`（案）。内容: **冒頭の約束**（dry-run と実行は別のコマンド、腕を支える、12 V の近くに手を置く、**動いている最中に止めるには S5（launch の端末で Ctrl-C。腕を支える）か S6（12 V を切る）。道具の Ctrl-C は実行中のゴールをキャンセルしない**、**ID 1 の置き直しの間は腕に触れない**）、準備（カメラ・ID 1 を置く領域の図・腕を T へ、さらに R へ）、R の静止の散らばりの測定（3.1 節。S4 の最初だけ）、ID 1 の 1 か所目、2 か所目、自動の撮影、推定と表示、合否、（承認の後）反映と確認。
+- `docs/records/camera_c4_relative_real_check.md`（案）。内容: **冒頭の約束**（dry-run と実行は別のコマンド、腕を支える、12 V の近くに手を置く、**動いている最中に止めるには S5（launch の端末で Ctrl-C。腕を支える）か S6（12 V を切る）。道具の Ctrl-C は実行中のゴールをキャンセルしない**、**ID 1 の置き直しの間は腕に触れない**）、準備（カメラ・ID 1 を置く領域の図・腕を T へ、さらに R へ）、R の静止の散らばりの測定（3.1 節。S4 の最初だけ）、ID 1 の 1 か所目、2 か所目、自動の撮影、推定と表示、合否、（承認の後）反映と確認。
 - **会場でユーザーがやること**（手順の形と所要時間の見込み。**推測**。**人手の作業は、ID 1 をだいたいの 2 か所に置くことだけ**。測らない。印に合わせない）:
   1. **粗い点**（1 コマンド。一覧の承認は 1 回。腕は T から固定の候補を回る。約 5〜8 分）。終わると、R のコマンド行と「置かないでほしい範囲」が表示される。
   2. **腕を R へ移す**（表示された `ik_move_run.py` の dry-run を見て、別に実行。約 2 分。コマンド 2 つ）。
@@ -237,13 +237,13 @@
 
 ### 7.1 δ を反映すると、ほかの決まりも変わる（反映の計画で、F6a と同じ方法で計算し直す）
 
-`zero_offset_deg` を変えると、次が変わる。**反映の計画で、これらを F6a（`docs/f6_plan.md`）のときと同じ方法で計算し直し、影響する手順書と設定を直す**（反映の前に、直す一覧を承認に出す）。今の時点（読み取りで分かる範囲）の影響:
+`zero_offset_deg` を変えると、次が変わる。**反映の計画で、これらを F6a（`docs/design/f6_plan.md`）のときと同じ方法で計算し直し、影響する手順書と設定を直す**（反映の前に、直す一覧を承認に出す）。今の時点（読み取りで分かる範囲）の影響:
 
 - **ドライバのクランプの許容**: `clamp_tolerance_ticks`（`calibration.cpp:181-185`）。s = −direction × zero_offset_deg × angle_ticks / 360 が正なら high = 基準 50 + ceil(s)、負なら low = 50 + ceil(−s)。elbow（−6.3°）は s ≈ +71.7 ticks で high = 122。**lift・wrist_flex に δ を入れると、それぞれの関節で許容が変わる**（今は 0 で、許容は 50 のまま）。
 - **補正後の真の上限と範囲**: elbow は今 +92.20°（補正後。`f6_plan.md`）。δ が変わると、**elbow の上限・下限、lift と wrist_flex の上限・下限**（補正後の範囲 = 読みの範囲 + δ）を計算し直す。URDF の関節の限界（Q_MAX: lift 1.745 rad、wrist_flex 1.658 rad など）との関係も見直す。
 - **`vr_follow` の `elbow_max_deg`**（`src/so_arm101_ik/config/vr_follow.yaml:21` と `follow_calc.py:209` の既定 91.0。上限 +92.20° との余裕）。lift・wrist_flex に同じ種類の数字があるかは、反映の計画で調べる（今の時点では、`vr_follow` の設定には elbow の数字だけ）。
 - **試験**: `src/so_arm101_hardware/test/test_conversion.cpp:186-189`（本番の yaml の `zero_offset_deg` の帯: elbow は 0 か −7.0〜−5.5°、**ほかの関節は 0 でなければならない**）。lift・wrist_flex に δ を入れると落ちるので、帯の定義を直す。
-- **手順書の数字**（「elbow は +91° より上にしない」「出発点の elbow の許容 +88.0〜+92.20°」など。`grep` で見つけた一覧）: `docs/camera_c4_real_check.md`、`docs/large_move_real_check.md`、`docs/camera_c2_real_check.md`、`docs/diff_mode_real_check.md`、`docs/gripper_stage1_real_check.md`、`docs/p6_mock_check.md`、`docs/f6_plan.md`、`docs/p6_real_check.md`、`docs/p6_plan.md`、`docs/zero_offset_apply_real_check.md`、`docs/joint_offset_plan.md`、`docs/vr_follow_quickstart.md`、`docs/inventory.md`。この一覧は、反映の計画で、lift・wrist_flex の数字も含めて取り直す。
+- **手順書の数字**（「elbow は +91° より上にしない」「出発点の elbow の許容 +88.0〜+92.20°」など。`grep` で見つけた一覧）: `docs/records/camera_c4_real_check.md`、`docs/manual/large_move_real_check.md`、`docs/records/camera_c2_real_check.md`、`docs/records/diff_mode_real_check.md`、`docs/records/gripper_stage1_real_check.md`、`docs/records/p6_mock_check.md`、`docs/design/f6_plan.md`、`docs/records/p6_real_check.md`、`docs/design/p6_plan.md`、`docs/records/zero_offset_apply_real_check.md`、`docs/design/joint_offset_plan.md`、`docs/manual/vr_follow_quickstart.md`、`docs/inventory.md`。この一覧は、反映の計画で、lift・wrist_flex の数字も含めて取り直す。
 - **記録の流儀**: 記録の meta の `zero_offset_deg` が変わるので、反映の前後のデータを混ぜない（`camera_extrinsics_run.py` の `--joint-offset` が、補正済みの記録に重ねて足すのを拒否するのと同じ理由）。
 - 今の C3-b の外部パラメータと δ は、反映の前に `docs/inventory.md` に控える（git 管理の yaml は `git` から戻せるが、sidecar の内容も控える）。
 
@@ -342,7 +342,7 @@
     - **3 セッション目以降は、会場などで行うセッションのデータを使う**（家での追加のセッションは組まない）。
     - **打ち切り**: 3 セッションで、ある関節の差（セッション間）が、`scale`・照明で説明できずに **0.5° を超える**なら、その関節は「アームの精度の範囲」として**補正しない**。
     - **S4・S5 の数字**: `scale` は S4 0.9967、S5 0.9863。`scale` を直したあとの、低い点だけの増分（lift / elbow / wrist_flex、度）は S4 +0.23 / +0.10 / −0.19、S5 +0.60 / −0.10 / −2.63。**lift の差は 0.37° で、`scale` でほぼ説明できた（直す前は 1.63°）。wrist_flex の差は −2.44° で、点の組・外れた点・`scale` のどれでも説明できなかった**（点の組の違いだけの幅は約 ±0.5°）。ツールの sd は 1 セッションの雑音の幅で、セッション間の系統誤差（`scale`、照明など）を含まない（セッション間の差は sd の 2〜3 倍）。
-  - **S5 の手順書**: `docs/camera_c4_s5_real_check.md`（データは `~/so_arm101_check/c4_s5_<日付>/`。段 5 の前に `plan`。段 7 は本体と参考の両方を記録。止まったときの表を段ごとに作り直した）。
+  - **S5 の手順書**: `docs/manual/camera_c4_s5_real_check.md`（データは `~/so_arm101_check/c4_s5_<日付>/`。段 5 の前に `plan`。段 7 は本体と参考の両方を記録。止まったときの表を段ごとに作り直した）。
 
 - **Q. 計画側の検査を、実行時と同じ関数にした（2026-11-25。S5 段 3a の `MOVE_TIP_TOO_FAR` の後。依頼）**
   - **何が起きたか**: S5 の段 3a で T → R の dry-run が `MOVE_TIP_TOO_FAR`（先端の移動 152.1 mm、上限 150 mm）で拒否された。計画側（R の候補、coarse・auto の一覧、`select_picks`）は出発点を**名目の姿勢**（147.8 mm）で検査し、実行時の `ik_move` は**実測の姿勢**で検査する。腕は目標の手前で止まる（各関節 0.06 rad 以内なら受け入れ）ので、次の脚の出発点は名目からずれる。R の候補 4 つは、4 つとも名目で上限の 0.5〜12 mm 手前だった（147.8 / 138.0 / 149.5 / 148.1 mm）。
@@ -385,4 +385,4 @@
 
 ## 9. 後で計画する項目（今は対策を書かない）
 
-- **VR のカメラの位置・姿勢で、`vr_follow` に入力が来ないことがある件**（`docs/inventory.md` の残課題 3、`docs/vr_follow_quickstart.md` の 8 章の 13）。ユーザーの判断で、**今の作業の最後に、計画の一つとして挙げる。**
+- **VR のカメラの位置・姿勢で、`vr_follow` に入力が来ないことがある件**（`docs/inventory.md` の残課題 3、`docs/manual/vr_follow_quickstart.md` の 8 章の 13）。ユーザーの判断で、**今の作業の最後に、計画の一つとして挙げる。**

@@ -1,12 +1,12 @@
 # 別の PC・別の腕の校正（遠隔作業者用のコマンド一覧）
 
 読み手: 遠隔地で、そのままコピーして順に実行する作業者。端末の画面は、依頼者から見えない。
-出どころ: `docs/so_arm101_calibration_check.md`（C0〜C3）、`docs/stage2c_plan.md`、`so_arm101_calibration` のソース（`src/so_arm101_calibration/src/main.cpp` ほか）。
+出どころ: `docs/records/so_arm101_calibration_check.md`（C0〜C3）、`docs/design/stage2c_plan.md`、`so_arm101_calibration` のソース（`src/so_arm101_calibration/src/main.cpp` ほか）。
 
 ## 前提と、この手順の約束
 - **別の PC で、別の腕**を校正する。腕の EEPROM には **LeRobot の校正値**が入っている。それを、このリポジトリの校正ツール（`so_arm101_calib`）で校正し直す。
 - **git 管理のファイル（`src/` の yaml を含む）は、この手順では一切変えない。** yaml は、その腕専用のコピー（`$D/follower_calibration_new_arm.yaml`）を作って、そのコピーだけを書き換える。
-- **リポジトリの yaml・手順書（`docs/so_arm101_calibration_check.md` など）にある、開発用の腕の値は、合否に使わない。** 次のものが該当する: `pan 135 / 743 / 3452…` などの EEPROM の期待値、測定中の表の「あと N」（前回の端まで）、`compare` の「今の yaml との差」「zero_shift」の表。別の腕では違って当然。
+- **リポジトリの yaml・手順書（`docs/records/so_arm101_calibration_check.md` など）にある、開発用の腕の値は、合否に使わない。** 次のものが該当する: `pan 135 / 743 / 3452…` などの EEPROM の期待値、測定中の表の「あと N」（前回の端まで）、`compare` の「今の yaml との差」「zero_shift」の表。別の腕では違って当然。
 - 実行するのは作業者だけ。**止め方は Ctrl-C だけ**（`kill -9`・`pkill`・`killall` は使わない）。`ros2 daemon` は触らない（stop も start もしない）。`ros2 node list` には必ず `--no-daemon` を付ける。
 - **引数のパスに `~` を使わない（`$HOME` か絶対パスを使う。`:=` の後ろの `~` は展開されない）。** `calibration_file:=~/…` と書くと、ドライバに `~` のまま渡り、`cannot read calibration '~/…'; bad file` で起動に失敗する。この手順のコマンドは `$D`・`$YAML` などの変数を使う（シェルが展開するので問題ない）。
 - 想定外の表示が出たら、そこで止めて、ログを貼って報告する。次の手順には進まない。
@@ -67,7 +67,7 @@ ros2 pkg executables so_arm101_calibration
 ```
 - `ps` と `ros2 node list --no-daemon` が**どちらも空**であること。`ros2 node list` だけに残り `ps` が空なら、数秒待ってもう一度確認する。それでも残るなら報告して待つ。
 - `ttyACM*` が無い、`dialout` が出ない、`conda: none` 以外、`ros2 pkg executables` が空、のどれかなら、先へ進まず報告する。
-- 出どころ: `docs/so_arm101_calibration_check.md:10-17`（共通の約束 1〜3）。
+- 出どころ: `docs/records/so_arm101_calibration_check.md:10-17`（共通の約束 1〜3）。
 
 ## 2. backup（読み取り専用。腕はトルク OFF）
 バックアップのファイルは `$D/eeprom_backup_lerobot_orig.json`（既定の保存先は `$HOME/so_arm101_check/eeprom_backup_<日時>.json`。`main.cpp:273-277`）。
@@ -124,7 +124,7 @@ ros2 run so_arm101_calibration so_arm101_calib compare --calibration $YAML \
   --a $D/measure_new_1.json --b $D/measure_new_2.json 2>&1 | tee -i $D/calib_new_compare.log; echo "exit=${PIPESTATUS[0]}"
 ```
 - 見る行は「最大の差（d_amin / d_amax / d_zero）」（`measure.cpp:618`）。
-- **合否の目安: 16 tick（約 1.4°）以内。** 出どころは `docs/so_arm101_calibration_check.md:232-233` の、開発用の腕での前回のばらつき。別の腕に使える保証はないので、目安としてだけ扱う。
+- **合否の目安: 16 tick（約 1.4°）以内。** 出どころは `docs/records/so_arm101_calibration_check.md:232-233` の、開発用の腕での前回のばらつき。別の腕に使える保証はないので、目安としてだけ扱う。
 - gripper は `d_amin`・`d_amax`・`d_span` だけを見る。`d_zero` と `d_cent` は見ない。
 - 16 tick を超えたら、`measure_new_3.json`（ログは `calib_new_measure_3.log`）で測り直し、報告する。**超えたまま `apply` に進まず、依頼者の判断を待つ。**
 - 「今の yaml との差」「zero_shift」の表は無視する（比べる相手が開発用の腕の値のため）。
@@ -137,7 +137,7 @@ sed -i 's/, zero_offset_deg: -6\.3//' $YAML
 grep -n "zero_offset_deg" $YAML
 ```
 - 1 回目の `grep` では、コメントの行（17 行目あたり）と、`elbow_flex` の行（`zero_offset_deg: -6.3`）が出るはず。
-- 2 回目の `grep` では、**コメントの行だけ**が残るはず。`elbow_flex` の行そのものは消さず、`, zero_offset_deg: -6.3` の部分だけを消す。省略した関節は 0 として読まれる（`docs/vr_follow_quickstart.md:41-43`）。
+- 2 回目の `grep` では、**コメントの行だけ**が残るはず。`elbow_flex` の行そのものは消さず、`, zero_offset_deg: -6.3` の部分だけを消す。省略した関節は 0 として読まれる（`docs/manual/vr_follow_quickstart.md:41-43`）。
 - 値がこれと違っていたら、手で `zero_offset_deg: 0` にする（またはその項目を消す）。
 - この変更は、元の yaml（`src/` 側）には及ばない。
 
@@ -204,7 +204,7 @@ ros2 node list --no-daemon
 
 ### この後、この腕で他の launch を使うとき（参考）
 - **`bringup.launch.py` は `calibration_file:=` を受け取れる**（`bringup.launch.py:92,107,134`）。**毎回付ける。**
-- `docs/vr_follow_quickstart.md:54` の実機の起動コマンドには、`calibration_file:=` が書かれていない。この腕では、次のように付け足して実行する:
+- `docs/manual/vr_follow_quickstart.md:54` の実機の起動コマンドには、`calibration_file:=` が書かれていない。この腕では、次のように付け足して実行する:
   ```bash
   ros2 launch so_arm101_bringup bringup.launch.py mock:=false read_only:=false torque_limit:=500 calibration_file:=$YAML
   ```

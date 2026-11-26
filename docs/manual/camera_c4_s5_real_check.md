@@ -1,6 +1,6 @@
 # C4 の S5 の手順書（会場・家。S4 の手順書をもとにした二回目）
 
-状態: **手順書（2026-11-25。実機では未確認）**。S4 の手順書（`docs/camera_c4_relative_real_check.md`）をもとに、S4 の結果を受けて変えた点だけを直した。計画は `docs/camera_c4_relative_plan.md`（決定 O・P は 8.1 節）。**実行するのはユーザーだけ。** 腕・カメラ・launch は Claude Code では一つも実行していない。書いた内容は、ファイルを読んで確かめた（確かめられなかったことは「見込み」「推測」と書く）。
+状態: **手順書（2026-11-25。実機では未確認）**。S4 の手順書（`docs/records/camera_c4_relative_real_check.md`）をもとに、S4 の結果を受けて変えた点だけを直した。計画は `docs/design/camera_c4_relative_plan.md`（決定 O・P は 8.1 節）。**実行するのはユーザーだけ。** 腕・カメラ・launch は Claude Code では一つも実行していない。書いた内容は、ファイルを読んで確かめた（確かめられなかったことは「見込み」「推測」と書く）。
 
 **S4 から変える点（これだけ）**
 
@@ -42,7 +42,7 @@ ID 1 は **2 か所・半径 3 cm のまま**（ツールは変えない。決�
 | 同名のファイル | **書く前に `ls` で同名が無いことを確かめる**（`No such file or directory` が出るのが正常）。`tee` は上書きする |
 | コードと設定 | **この手順では何も変えない。** 気になることは報告だけ。**反映（`zero_offset_deg` と外部パラメータの書き込み）はこの手順の外**（計画 7 章・7.1 節。別の承認） |
 
-**止め方の根拠**: `docs/large_move_real_check.md` の「止め方（先に読む）」（確認の画面・計画の最中・送った後・腕を止めたいとき = S5・S6）、`docs/zero_offset_apply_real_check.md`（「止める前にも支える（Ctrl-C でトルクが OFF になり、腕は落ちる）」）、`docs/camera_c4_real_check.md`（「道具の Ctrl-C は動き出した腕を止めない」）。
+**止め方の根拠**: `docs/manual/large_move_real_check.md` の「止め方（先に読む）」（確認の画面・計画の最中・送った後・腕を止めたいとき = S5・S6）、`docs/records/zero_offset_apply_real_check.md`（「止める前にも支える（Ctrl-C でトルクが OFF になり、腕は落ちる）」）、`docs/records/camera_c4_real_check.md`（「道具の Ctrl-C は動き出した腕を止めない」）。
 
 ## 1. 準備
 

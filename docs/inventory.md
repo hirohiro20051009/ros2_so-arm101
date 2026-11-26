@@ -410,7 +410,7 @@ SRDF、kinematics、joint_limits、`moveit_controllers.yaml`、`ros2_controllers
 
 # 段階2b-2: 読み取り専用ドライバ `Sts3215System`（2026-11-06）
 
-実機（サーボ）は動かしていない。実ポートも開いていない（結合確認は pty 上の偽サーボ）。実機比較はユーザーが `docs/feetech_readonly_check.md` に従って行う。
+実機（サーボ）は動かしていない。実ポートも開いていない（結合確認は pty 上の偽サーボ）。実機比較はユーザーが `docs/records/feetech_readonly_check.md` に従って行う。
 
 ## 追加・変更したファイル
 
@@ -429,8 +429,8 @@ SRDF、kinematics、joint_limits、`moveit_controllers.yaml`、`ros2_controllers
 | `tools/compare_joint_states.py` | 2 つの CSV を関節ごとに比較（平均・最大・標準偏差、rad と tick、合否） |
 | `tools/lerobot_readonly_state.py` | 【比較専用】LeRobot の bus を読み取り専用で開いて CSV 記録（実機ポートを開く。書き込みを不可能にしてある） |
 | `tools/fake_sts3215.py` | pty 上の偽サーボ（結合確認用） |
-| `docs/third_party.md` | LeRobot 0.4.2（Apache-2.0）等の出典とライセンス |
-| `docs/feetech_readonly_check.md` | ユーザー向け実機確認手順（コマンドつき） |
+| `docs/reference/third_party.md` | LeRobot 0.4.2（Apache-2.0）等の出典とライセンス |
+| `docs/records/feetech_readonly_check.md` | ユーザー向け実機確認手順（コマンドつき） |
 
 **変更**
 | ファイル | 変更 |
@@ -463,7 +463,7 @@ MoveIt の他の設定（SRDF、kinematics、joint_limits、moveit_controllers.y
 
 ## 変換の検証（ハード不要）
 
-LeRobot 0.4.2 `MotorsBus._normalize()` を**接続せずに**直接呼んで正解表を作った（`tools/gen_conversion_golden.py`。`PortHandler.openPort` を例外にしてシリアルを開けないようにしている）。出典: `lerobot/motors/motors_bus.py` の `MotorsBus._normalize()`（Apache-2.0、`docs/third_party.md`）。
+LeRobot 0.4.2 `MotorsBus._normalize()` を**接続せずに**直接呼んで正解表を作った（`tools/gen_conversion_golden.py`。`PortHandler.openPort` を例外にしてシリアルを開けないようにしている）。出典: `lerobot/motors/motors_bus.py` の `MotorsBus._normalize()`（Apache-2.0、`docs/reference/third_party.md`）。
 
 - **LeRobot の clamp をソースで確認した**（`motors_bus.py:783`）: `bounded_val = min(max_, max(min_, val))`。これは RANGE_M100_100 と RANGE_0_100 に使われ、**DEGREES は `val` をそのまま使う（clamp なし）**（790-793）。したがって C++ も gripper は `[min,max]` に clamp、angle 関節は clamp なし。
 - 正解表: 全 6 関節 × raw 0〜4095 の全値 + 範囲外 3 点（−100、4096、5000）= 各 4,099 点、計 24,594 点。
@@ -505,7 +505,7 @@ LeRobot 0.4.2 `MotorsBus._normalize()` を**接続せずに**直接呼んで正�
 ## 残課題（段階2b-2 以降）
 
 - Eye-to-Hand の TF（11/04）と ~/ros2_so101/test の数値は Tzili.json で変換した関節角が前提。新環境で取り直す（段階2e）
-- 実機での比較（`docs/feetech_readonly_check.md`）は未実施。サーボ EEPROM の Homing_Offset / limit が json と一致しているかは、実機で起動時診断を見るまで不明。
+- 実機での比較（`docs/records/feetech_readonly_check.md`）は未実施。サーボ EEPROM の Homing_Offset / limit が json と一致しているかは、実機で起動時診断を見るまで不明。
 - 角度の分母 `angle_ticks: 4095`（LeRobot 等価）は物理的には 4096 の可能性がある。誤差は最大でも 1500 tick で約 0.4 tick。段階2c で再検討。
 - 書き込みモード（トルク ON、Goal_Position）は段階2b-3（別途承認）。段階2c は Homing_Offset / Min/Max_Position_Limit の書き込み、MIN/MAX の記録手順、yaml への保存が必要（設計は「段階2b-1」）。
 - `hardware:=feetech` は 50 Hz の SYNC_READ を 1 サイクルで実行する。実機での往復時間（Return_Delay_Time の現在値を含む）は未測定。失敗が頻発する場合は `timeout_ms` を調整する。
@@ -517,7 +517,7 @@ LeRobot 0.4.2 `MotorsBus._normalize()` を**接続せずに**直接呼んで正�
 ## 追加した理由
 `hardware:=lerobot` の launch は、接続時に `configure()`（`so101_follower.py:149-171`）がトルクを一度 OFF にして設定を書き、**最後にトルクを ON にする**（`torque_disabled()`、`motors_bus.py:583-597`）。実行中は腕が保持され、手で姿勢を作れない。停止するとトルク OFF（脱力）。
 重力の影響を受けない関節（shoulder_pan、wrist_roll、gripper）を**手で動かした姿勢**で比較したいので、LeRobot 側の基準を「トルクに触れずに読むだけ」で取る手段が必要になった。それがこのツール（比較専用。ドライバは依存しない）。
-使い分け: P1（折りたたみ姿勢）は launch（基準の定義そのもの）、P2（手で動かした姿勢）はこのツール。詳細とトルクの表は `docs/feetech_readonly_check.md` の 0.5 節。P1 では launch の記録とツールの記録も比較し、ツールが bridge 経路と同じ値を返すことを確かめる手順にした。
+使い分け: P1（折りたたみ姿勢）は launch（基準の定義そのもの）、P2（手で動かした姿勢）はこのツール。詳細とトルクの表は `docs/records/feetech_readonly_check.md` の 0.5 節。P1 では launch の記録とツールの記録も比較し、ツールが bridge 経路と同じ値を返すことを確かめる手順にした。
 
 ## 書き込み禁止の方法（二重）
 1. **送信バイト列の検査**（最終防衛線）: `bus.port_handler.writePort` をラップし、送るパケット `FF FF <ID> <LEN> <INST> …` の `INST` が PING(0x01) / READ(0x02) / SYNC_READ(0x82) 以外なら `RuntimeError`（違反時は SDK の `is_using` フラグも戻す）。公開メソッド・低レベルメソッド・SDK 直呼びのどの経路でも、書き込み命令がシリアルに出ない。
@@ -578,9 +578,9 @@ LeRobot 0.4.2 `MotorsBus._normalize()` を**接続せずに**直接呼んで正�
 2. `publish_joint_states` の例外。NaN の経路としては弱い。
 3. ウォッチドッグ `_alive` が時間停止と判断して終了。
 4. 起動順の競合。bridge が出れば回復するので、「再起動まで NaN」とは合いにくい。
-再発時の確認と、launch ログを `tee` で保存する手順は `docs/feetech_readonly_check.md` の 1 と 3.5 に追記した。
+再発時の確認と、launch ログを `tee` で保存する手順は `docs/records/feetech_readonly_check.md` の 1 と 3.5 に追記した。
 
-## 手順書の修正（`docs/feetech_readonly_check.md`）
+## 手順書の修正（`docs/records/feetech_readonly_check.md`）
 - 手順6を **2.5** に移動（手順2の launch 中に行う必要があるため）。「報告してほしいもの」は 6 に繰り上げ。
 - 手順1の launch を `tee` で保存、3.5（NaN／固定されない場合の確認）を追加。
 - 手順4を P2a / P2b に合わせて修正（P2b の gripper は大きく開く、別時刻の読み取りによる 1 tick の揺らぎの注意）。
@@ -661,7 +661,7 @@ LeRobot 0.4.2 `MotorsBus._normalize()` を**接続せずに**直接呼んで正�
 ### 2b-3a: 読み取りだけの準備（書き込みなし）
 - 起動時診断に読み取りを追加: Operating_Mode、P/I/D、Return_Delay_Time、Max_Torque_Limit、Protection_Current、Overload_Torque、Acceleration、Torque_Limit、Goal_Velocity、Maximum_Acceleration、Torque_Enable、Lock、Status、電圧、温度。LeRobot の値との比較（MATCH／MISMATCH、`read_only` なら WARN）。
 - rad → raw の逆変換 `rad_to_raw()`（`calibration.cpp`）。LeRobot の `_unnormalize` と一致する正解表（`tools/gen_conversion_golden.py` を拡張）と試験。
-- 実機確認の手順を `docs/feetech_servo_config_check.md` に書く（サーボの電源を入れ直してから読み取り専用で起動し、診断を報告する）。
+- 実機確認の手順を `docs/records/feetech_servo_config_check.md` に書く（サーボの電源を入れ直してから読み取り専用で起動し、診断を報告する）。
 ### 2b-3b: 書き込み
 - `Sts3215WriteBus`（別クラス・別ヘッダ）に `Write`(0x03)、`SyncWrite`(0x83)。`Sts3215Bus` は読み取り専用のまま。`read_only` の時は生成しない。公開する書き込みは用途別の関数だけ（任意アドレスの汎用 write は出さない）。
 - 起動: 診断（Operating_Mode≠0 なら中止）→ 設定の検証（不一致なら中止）→ RAM の Acceleration／Torque_Limit → 現在位置を読む → Goal=現在位置 → Torque_Enable=1、Lock=1（読み戻し）。失敗したらトルクを ON にしない。
@@ -669,7 +669,7 @@ LeRobot 0.4.2 `MotorsBus._normalize()` を**接続せずに**直接呼んで正�
 - 終了: `on_deactivate` / `on_cleanup` / デストラクタからトルク OFF（読み戻して確認、3 回再試行、失敗は ERROR）。
 - 試験: バイト列を scservo_sdk と照合、符号付きエンコード、クランプ、変化量の制限（合成した 25 Hz のステップ指令が削られないこと）、設定ファイルの整合試験、異常ケース A〜D、`read_only:=true` で書き込み命令が 0 件。`tools/fake_sts3215.py` を WRITE 対応にする。
 ### 2b-3c: ドキュメント
-- `docs/feetech_write_check.md`（W0 保持のみ 10 秒 → W1 wrist_roll・gripper → W2 pan → W3 lift/elbow/wrist_flex（腕を支える）→ W4 MoveIt（スケーリング 0.1）。通信断の確認は最後に 1 回。各段階の終わりに「折りたたみ姿勢へ動かし、腕を支えて Ctrl-C」。強制終了したら電源を切る）、`docs/third_party.md`（LeRobot の出典と書いた値、STS3215 の仕様書は原本未確認と明記）。
+- `docs/manual/feetech_write_check.md`（W0 保持のみ 10 秒 → W1 wrist_roll・gripper → W2 pan → W3 lift/elbow/wrist_flex（腕を支える）→ W4 MoveIt（スケーリング 0.1）。通信断の確認は最後に 1 回。各段階の終わりに「折りたたみ姿勢へ動かし、腕を支えて Ctrl-C」。強制終了したら電源を切る）、`docs/reference/third_party.md`（LeRobot の出典と書いた値、STS3215 の仕様書は原本未確認と明記）。
 
 ## 未確認として残るもの
 EEPROM／SRAM の区分（2b-3a で確認）、電源投入時の Torque_Limit・Acceleration・Goal_Velocity の既定値と Acceleration の単位、通信断でサーボが最後の目標を保持し続けること、JTC が実際に 25 Hz で指令を更新していること（2b-3b の確認項目）、Maximum_Acceleration(85) の区分（書かない）。
@@ -691,7 +691,7 @@ EEPROM／SRAM の区分（2b-3a で確認）、電源投入時の Torque_Limit�
 - `tools/gen_conversion_golden.py`: `MotorsBus._unnormalize()` の正解表 `test/data/unnormalize_golden.csv`（6 関節 × 約 1070 行）を作る。`conversion_golden.csv` は変更なし。
 - `tools/fake_sts3215.py`: LeRobot の `configure()` 後の設定を返し、`--reg ID:ADDR:LEN=値` で上書きできる。
 - `test/test_servo_config.cpp`（新規 7 件）、`test/test_conversion.cpp`（逆変換 4 件を追加）。
-- `docs/feetech_servo_config_check.md`（実機確認の手順）、`docs/third_party.md`（出典の追記）。
+- `docs/records/feetech_servo_config_check.md`（実機確認の手順）、`docs/reference/third_party.md`（出典の追記）。
 
 ## 逆変換の仕様（LeRobot との差）
 式は LeRobot の `_unnormalize` と同じ（angle: `val·ticks/360 + center`、gripper: 0..100 に clamp して min..max）。**最後の丸めだけ四捨五入**（LeRobot は `int()` の切り捨て）。理由: raw→rad→raw が恒等になり、保持指令が 1 tick ずれない。切り捨てとの差は 0 か +1 tick（正の範囲）。angle は clamp しない（限界のクランプは 2b-3b の write()）。
@@ -703,7 +703,7 @@ EEPROM／SRAM の区分（2b-3a で確認）、電源投入時の Torque_Limit�
 - pty の偽サーボに `hardware:=feetech` を起動: 設定が LeRobot と同じ 4 関節は `MATCH (LeRobot)`、ID 2 の P を 32、gripper の Max_Torque_Limit を 1000 にした 2 関節は `DIFFERS from LeRobot values: P_Coefficient(servo 32, expected 16)` などの WARN を出して**起動を続けた**（`4/6 joints match`）。偽サーボが受けた命令は READ（0x02）と SYNC_READ（0x82）だけ（`UNEXPECTED INSTRUCTION` なし）。
 
 ## 未確認（実機）
-- EEPROM／SRAM の区分、電源投入時の `Torque_Limit`・`Acceleration`・`Goal_Velocity`・`Lock` の値、`Acceleration` の単位。手順は `docs/feetech_servo_config_check.md`（LeRobot 設定直後 A と電源再投入直後 B を読んで比べる）。
+- EEPROM／SRAM の区分、電源投入時の `Torque_Limit`・`Acceleration`・`Goal_Velocity`・`Lock` の値、`Acceleration` の単位。手順は `docs/records/feetech_servo_config_check.md`（LeRobot 設定直後 A と電源再投入直後 B を読んで比べる）。
 - 実機の診断で、全 17 レジスタの読み取りが 1 ms 前後で完了し、`on_configure` が長引かないこと（偽サーボでは 6 関節で約 8 ms）。
 - 診断に使う読み取りの追加でサーボが応答しなくなる、などの副作用が無いこと（読み取りのみ。LeRobot の `read` と同じ命令）。
 
@@ -819,8 +819,8 @@ URDF・関節リミット・planning_frame・IK solver・SRDF・`joint_limits.ya
 | `tools/fake_sts3215.py` | 書き込み対応・状態を持つ。電源投入直後の状態（Acceleration=0、Lock=1、Torque_Enable=0、Goal_Position=0）から始める。EEPROM は Lock=1 のとき書けない。`reset` ファイルでサーボの電源再投入を模擬。`--strict-readonly`。書き込みを `writes.jsonl` に記録 |
 | `tools/send_joint_delta.py` | 1 関節を現在位置からゆっくり動かす補助（実機用。**実行していない**。\|delta\|≤0.5 rad、≤0.1 rad/s を超える指定は拒否） |
 | `test/fake_servo.hpp`、`test_write_bus.cpp`、`test_sts3215_system.cpp`、`test_servo_config.cpp`（追記） | 下の試験 |
-| `docs/feetech_write_check.md` | 2b-3c の実機確認手順（W0〜W4、任意の W5）。各段階に「腕の支え方」「止め方」 |
-| `docs/third_party.md` | 書き込む値と順序の出典、LeRobot との違い（Acceleration=50、終了時 Lock=1） |
+| `docs/manual/feetech_write_check.md` | 2b-3c の実機確認手順（W0〜W4、任意の W5）。各段階に「腕の支え方」「止め方」 |
+| `docs/reference/third_party.md` | 書き込む値と順序の出典、LeRobot との違い（Acceleration=50、終了時 Lock=1） |
 
 ## 仕様の確定事項（v4 からの補足）
 - **起動**: v4 の手順 1〜8 のとおり。手順 1（読むだけ）で、Operating_Mode≠0、Goal_Velocity≠0、設定が LeRobot の値と違う（`apply_servo_config` なし）、`acceleration` が Maximum_Acceleration を超える、のいずれでも**何も書かずに中止**。Acceleration は毎回書き、読み戻しが 0 か不一致ならトルクを ON にしない。Torque_Enable がすでに 1 なら WARN（前回の異常終了の可能性）して手順を続ける。
@@ -851,7 +851,7 @@ URDF・関節リミット・planning_frame・IK solver・SRDF・`joint_limits.ya
 4. xacro の変更が 4 引数ぶん増えた（moveit_config の 2 ファイル。2b-1 の G・H と同じ種類の変更で、関節・リンク・limit は不変）。
 
 ## 未確認（実機）
-- 書き込み全般（トルク ON の瞬間に動かないこと、Acceleration=50 の効き方と単位、Lock=1 のまま SRAM に書けるか＝確認 1）。手順は `docs/feetech_write_check.md`。
+- 書き込み全般（トルク ON の瞬間に動かないこと、Acceleration=50 の効き方と単位、Lock=1 のまま SRAM に書けるか＝確認 1）。手順は `docs/manual/feetech_write_check.md`。
 - Acceleration=0 の意味（このドライバは 0 のままトルクを ON にしない）。
 - 通信断でサーボが最後の目標で保持し続けること（W5、任意）。
 - JTC が実際に 25 Hz で指令を更新していること（`controllers.yaml` の値からの設計）。W4 で `rate_limited=0` なら整合。
@@ -1030,7 +1030,7 @@ URDF・関節リミット・planning_frame・IK solver・SRDF・`joint_limits.ya
 - 推測（未確認）: 問題2の「衝突」は、関節リミットを超えた値（lift −1.749、elbow 1.700）が原因だった可能性がある。元の記録は「リミット超過は中止の原因ではない」としているが、上の結果はそれと食い違う。リミット内の値で再現するかは、問題2の実機での姿勢を再確認しないと断定できない。
 - 変更なし: URDF・SRDF のリミットや home の値は変えていない（変更が必要と考えたら計画を出して承認を取る）。
 
-## 段階2b-3c: W3.5 の最終案（2026-11-11 承認。手順書 `docs/feetech_write_check.md` に反映）
+## 段階2b-3c: W3.5 の最終案（2026-11-11 承認。手順書 `docs/manual/feetech_write_check.md` に反映）
 
 > **注（2026-11-11 追記。元の記録は書き換えていない）**: この節の関節の値（出発点・W3.5/W4 の elbow_flex など）は **旧校正の座標**（C3 の前）。C3 の後（新しい校正の座標）の出発点は pan −0.09820、lift −1.48295、elbow +1.69009、wrist_flex +0.50327、roll −0.04833、gripper +0.01523（「段階2c 実機確認: C3」）。
 - W3.5/W4 の出発点と W4 後の戻し先: 調整後の値（pan -0.08362、lift -1.51134、elbow +1.66938、wrist_flex +0.50941、roll -0.07135、gripper +0.01645。`~/so_arm101_check/start_pose.log`）。lift は +0.022 rad、wrist_flex は約 -0.43 rad 調整した（トルク OFF で手で動かした）。
@@ -1128,7 +1128,7 @@ URDF・関節リミット・planning_frame・IK solver・SRDF・`joint_limits.ya
 - 判定: **合格**（既定の `hardware:=feetech read_only:=true` で LeRobot を使わず読み取り専用で起動する）。
 - 同時に修正: `feetech_readonly_check.md` の launch の `tee` に `-i` を付けた（2 箇所）。後始末の確認（`ros2 node list` に残り `ps` が空なら daemon を再起動して再確認）を `feetech_write_check.md`（共通の約束 8）、`feetech_readonly_check.md`（5.5 節）、`CLAUDE.md` に追記。
 
-## 段階2c: 計画（2026-11-11 承認。全文は `docs/stage2c_plan.md`）
+## 段階2c: 計画（2026-11-11 承認。全文は `docs/design/stage2c_plan.md`）
 - 承認: 2c-1a（書き込みモードのときだけ EEPROM/yaml の不一致で起動拒否）、2c-1b（`so_arm101_hardware` の export。公開ヘッダが他パッケージのヘッダを include するなら `ament_export_dependencies` も同じコミット）、失敗時の動き・再試行・D1/D2/D3・C1 後の判断・0 rad の一覧。
 - ユーザー指摘で直した 3 点: (1) `calibrate` を「測定（EEPROM に書かない。測定ファイルに保存）」と「適用（測定ファイルから `--write`）」に分けた。C2 は gripper だけ適用して yaml は更新せず、バックアップへ戻す。C3 は**同じ測定ファイル**で 6 関節（gripper を含む）を 1 回で適用し、yaml はそのとき 1 回だけ更新する。適用の前に今の EEPROM がバックアップと一致していることを確認する。(2) Lock は電源投入時に 1（実機で確認済み、上の「確定した事実」の表）。Lock=1 を確認できなかったときの対処は「サーボの電源を入れ直す」。(3) C3 で新座標の出発点の姿勢を測るとき、URDF の関節リミットまでの余裕（rad）も出し、範囲の外や余裕が小さい関節は C4 の前に報告する。
 - C0.5 で `--eeprom-wait-ms 0` などで読み戻しが一致しないと、失敗扱いで戻す処理が走り、終了コード 1 になる。想定どおり（手順書の合格基準に明記）。
@@ -1153,13 +1153,13 @@ URDF・関節リミット・planning_frame・IK solver・SRDF・`joint_limits.ya
 ## 段階2c-1c: `so_arm101_calibration`（バックアップ・復元）と偽サーボの拡張（2026-11-11）
 - 新パッケージ `src/so_arm101_calibration`（C++。`so_arm101_hardware` のライブラリを再利用）。実行ファイル `so_arm101_calib`（`ros2 run so_arm101_calibration so_arm101_calib …`）:
   - `backup`: 読み取り専用。全関節の EEPROM（アドレス 0〜39 を 8 バイトずつ）を 2 回読んで一致を確認し、`~/so_arm101_check/eeprom_backup_<日時>.json` に保存し、読み直して一致を確認する。JSON はバイト列のチェックサム付き。保存できなければ先へ進まない（終了コード 3）。
-  - `restore`: バックアップから Homing_Offset・Min/Max_Position_Limit だけを戻す。既定は dry-run。`--write` と確認文字列 `WRITE-EEPROM` の手入力の両方が必要。`--joints`、`--rewrite-same`（同じ値でも書く。C0.5 用）、`--eeprom-wait-ms`（既定 50、仮置き。0〜1000）。書く前に全関節の機種番号 777 と Torque_Enable=0 を確認し、バックアップファイルは**ポートを開く前**に検査する。書く順序は Lock=0 → Homing → Min → Max → Lock=1（各項目を待って読み戻し）。再試行は通信エラーのときだけ（3 回）、値の不一致はすぐ失敗。失敗したら残りの関節へ進まず Lock=1 に戻し、全レジスタの状態（実行前/バックアップ/不明）を表示し、`restore` のコマンド例を出す。終了コード 0〜4（`docs/stage2c_plan.md` 2 章、手順書に表）。トルクには書かない。
+  - `restore`: バックアップから Homing_Offset・Min/Max_Position_Limit だけを戻す。既定は dry-run。`--write` と確認文字列 `WRITE-EEPROM` の手入力の両方が必要。`--joints`、`--rewrite-same`（同じ値でも書く。C0.5 用）、`--eeprom-wait-ms`（既定 50、仮置き。0〜1000）。書く前に全関節の機種番号 777 と Torque_Enable=0 を確認し、バックアップファイルは**ポートを開く前**に検査する。書く順序は Lock=0 → Homing → Min → Max → Lock=1（各項目を待って読み戻し）。再試行は通信エラーのときだけ（3 回）、値の不一致はすぐ失敗。失敗したら残りの関節へ進まず Lock=1 に戻し、全レジスタの状態（実行前/バックアップ/不明）を表示し、`restore` のコマンド例を出す。終了コード 0〜4（`docs/design/stage2c_plan.md` 2 章、手順書に表）。トルクには書かない。
 - 書き込みの allow-list: `CalibWriteBus`（`so_arm101_calibration`）が Homing_Offset と Min/Max だけを書く（生の 16 bit。Homing_Offset は 12 bit まで）。ドライバ（`libso_arm101_sts3215`）にこの書き込みは無い。そのために `Sts3215WriteBus::write_bytes` を private → protected にした（`sts3215_write_bus.hpp` の 1 箇所。ドライバの動作は変わらない）。
 - 偽サーボ（`test/fake_servo.hpp`）に追加: ID レジスタ、`ignore_writes_to(id, addr)`、`eeprom_commit_delay_ms`、`drop_write_replies`、`corrupt_write_replies`、`cut_power_after_writes` / `restore_power`、`ignore_lock_one`。`tools/fake_sts3215.py` は ID レジスタ（アドレス 5）を追加（以前は 0 のままで、バックアップの ID 検査で見つかった）。
 - 試験（偽サーボ。`colcon test`）: 21 件。バックアップ（40 バイト、書き込み 0、往復、負の Homing_Offset の生バイト保持、破損・欠け・重複・チェックサム・範囲外の拒否、読み取りの再試行）、復元（dry-run、確認なし、トルク ON/機種違い/入力不正で書かない、全関節の順序と Lock、関節の絞り込み、負の offset、同じ値、対象外バイトの注意、通信エラーの再試行と値の不一致は再試行しない、途中の電源断 → 電源入れ直し → 再復元、Lock=1 の失敗、Lock=0 が反映されないとき値を書かない、待ち時間と EEPROM の反映遅れ）。
 - 結果: `colcon build`（8 パッケージ）成功。`so_arm101_hardware` 84 件、`so_arm101_calibration` 22 件（gtest 21＋lint）、すべて通過。`apriltag_test`・`so_arm101_bringup`・`so_arm101_lerobot_bridge` の既存の失敗（lint・収集エラー）は変わらず。
 - 偽サーボでの CLI の確認（`tools/fake_sts3215.py` の pty。実機・`/dev/ttyACM0` は開いていない）: `backup`（書き込み 0）→ `restore` の dry-run（変更なし）、確認文字列の不一致（書き込み 0、終了コード 4）、`--rewrite-same --joints gripper --write`（書き込みは Lock=0、Homing、Min、Max、Lock=1 の順、終了コード 0）、elbow の Homing_Offset だけ違う状態を `--joints elbow_flex` で戻す（その 1 項目だけ書く）。注意: pty は読み書きを閉じても排他（TIOCEXCL）が残るので、CLI の確認は 1 回ごとに偽サーボを起動し直した（実機のシリアルポートは最後の close で解除される。偽サーボ側の都合）。
-- 手順書: `docs/so_arm101_calibration_check.md`（C0 と C0.5。C1 以降は 2c-2 で追記）。出典: `docs/third_party.md` に追記。
+- 手順書: `docs/records/so_arm101_calibration_check.md`（C0 と C0.5。C1 以降は 2c-2 で追記）。出典: `docs/reference/third_party.md` に追記。
 - 次: 2c-2（`measure` / `apply`、失敗時の復元、測定ファイル、偽サーボでの全試験、手順書の続き）。
 
 ## 段階2c-2: `measure` / `apply` / `compare`、失敗時の復元、測定ファイル、手順書（2026-11-11）
@@ -1172,7 +1172,7 @@ URDF・関節リミット・planning_frame・IK solver・SRDF・`joint_limits.ya
 - `tools/pose_margin.py`（新規。オフライン、URDF・SRDF は読むだけ）: 姿勢と校正範囲の両端が、URDF の関節リミットまでどれだけ余裕があるかを表示（OUT < 0、LOW < 0.05 rad は報告のための仮の目安）。今の yaml での出力は既知の事実と一致（lift の校正の端 −1.8213 に対し URDF −1.7453、elbow +1.7077 に対し +1.69、出発点の elbow の上限までの残り +0.0206）。ほかに、校正の範囲が URDF より広い関節は pan（±2.0783 / ±1.9199）、wrist_flex（±1.7614 / ±1.6581）、wrist_roll（±2.9160 / −2.7439..+2.8412）。
 - 試験（偽サーボ、`colcon test`）: `so_arm101_calibration` 47 件（gtest 46＋lint）。2c-1c の 21 件に加えて、measure（中央・範囲・wrap・書き込みなし、トルク ON のときの `Torque_Enable=0` だけの書き込み、OFF にできないとき中止、中央で動いたら拒否、動かさなかった関節の NG、検査の境界、記録中の通信エラー、機種違い）、測定ファイルの破損検出、compare、apply（dry-run/確認なし、バックアップ不一致・測定時の Homing_Offset 不一致で書かない、不正な測定・バックアップ、全関節の順序と yaml の 1 回更新、シンボリックリンク、一部の関節だけ（yaml 不変）→ restore で戻す、途中失敗で書いた全関節をバックアップへ戻す、巻き戻しも失敗（電源断）→ 旧/新/不明 → 電源入れ直し後に restore で戻る、Lock=1 を確認できない、yaml を更新できない、通信エラーの再試行）。`so_arm101_hardware` 84 件も通過。`colcon build`（8 パッケージ）成功。
 - 偽サーボでの CLI の通し確認（`tools/fake_sts3215.py`。実機・`/dev/ttyACM0` は開いていない）: backup → measure（fifo で Enter と姿勢の変更を与えて 2 回）→ compare → apply の dry-run → apply `--write`（負の Homing_Offset −47 を含む。yaml が更新され、差分は source・center・min/max・eeprom）→ backup で新しい値を確認 → restore `--write`（最初のバックアップ）→ backup し直して**最初のバックアップと全バイト一致**。
-- 手順書 `docs/so_arm101_calibration_check.md` に C1・判断・C2・C3・失敗時の共通の対処を追記（C3 の URDF 余裕の確認は `tools/pose_margin.py`）。
+- 手順書 `docs/records/so_arm101_calibration_check.md` に C1・判断・C2・C3・失敗時の共通の対処を追記（C3 の URDF 余裕の確認は `tools/pose_margin.py`）。
 - 未実施・実機でしか確認できないこと（計画 6 章どおり）: Lock の実動作と EEPROM の書き込み待ち時間（C0.5 で実測）、Min/Max limit が Present_Position の読み値に影響しないこと（推測）、負の offset の実機での挙動、全 40 バイトを 8 バイトずつ読めること。
 - 次: ユーザーが C0（バックアップ）から実機確認を行う。EEPROM への最初の書き込み（C0.5）の前に、ユーザーの確認を取る。
 
@@ -1441,12 +1441,12 @@ C1 の判断で「新しい値を書く」を選んだが、先にツールを�
 
 | 文書 | 場所 | 直すこと |
 |---|---|---|
-| `docs/feetech_write_check.md` | 130〜139 行（出発点の表と `start_pose.log` への言及） | 新座標の値に直す。出所を `~/so_arm101_check/calib_C3_start_pose.log` に |
+| `docs/manual/feetech_write_check.md` | 130〜139 行（出発点の表と `start_pose.log` への言及） | 新座標の値に直す。出所を `~/so_arm101_check/calib_C3_start_pose.log` に |
 | 同 | 141 行（モックの MoveIt の判定） | 新しい出発点で再判定した結果（出発点は valid。elbow を −0.10／−0.15／−0.20／−0.30 にした姿勢も、モックで確かめ直す） |
 | 同 | 151 行（`+1.66938` との差の計算）、169 行・174〜177 行（戻す先） | `+1.6901` に。「URDF リミット +1.69 まで 0.021 rad の余裕」を「−0.0001 rad（OUT）。OMPL は許容する」に |
 | 同 | 167 行（目標の作り方の注意） | 余裕が 0.021 rad から無い（OUT）に変わったこと。elbow を + に動かさない注意は同じ |
-| `docs/stage2c_plan.md` | 71 行（出発点の姿勢の表の 1 行） | 新座標に直し、「C4 の前に手順書を直す」を済みにする |
-| `docs/so_arm101_calibration_check.md` | C3 の手順 5・6（見込みの表、LOW/OUT の記述） | 見込みの表を、実測の値（新座標）に直す。OUT の判断（上の (a)）を書く |
+| `docs/design/stage2c_plan.md` | 71 行（出発点の姿勢の表の 1 行） | 新座標に直し、「C4 の前に手順書を直す」を済みにする |
+| `docs/records/so_arm101_calibration_check.md` | C3 の手順 5・6（見込みの表、LOW/OUT の記述） | 見込みの表を、実測の値（新座標）に直す。OUT の判断（上の (a)）を書く |
 | `tools/pose_margin.py` | 5 行（使い方の例の `--pose start=…`） | 新座標の値に直す（動作は変えない） |
 | `docs/inventory.md` | 1005・1030・1045・1056 行（W3・W3.5・W4 の記録）、1392〜1397 行（C3 の見込みの表） | **書き換えない**（記録。旧座標のときの値）。末尾に新座標の記録を足し、旧座標の記録には「旧座標（C3 の前）」と注記する |
 | ユーザーの指示書（リポジトリの外） | 出発点の値、elbow の余裕 0.021 rad、W4 の戻し先 | ユーザーが新座標の値に直す（上の新座標の値） |
@@ -1547,15 +1547,15 @@ C1 の判断で「新しい値を書く」を選んだが、先にツールを�
   - 本番の yaml の試験を新しく足した: `ProductionYaml.LoadsAndIsStructurallyConsistent`（`so_arm101_hardware`。6 関節、id 1〜6、`min < max`、`eeprom.min_limit/max_limit` が `min/max` と同じ、`|Homing_Offset| ≤ 2047`、angle の `center` が範囲の内側。値は固定しない）、`ProductionYaml.MatchesTheEepromReadAfterC3`（`so_arm101_calibration`。本番の yaml の `eeprom.*`（Homing_Offset・Min・Max）が、`calibration_records/2026-11-11/eeprom_after_C3.json` と一致する。**ファイルどうしを比べる**。Homing_Offset は符号つきの値を bit11 の符号付きの生の値に変えて比べる）。再校正で yaml を更新したときは、新しい読み出しを `calibration_records/` に置き、`CMakeLists.txt` の `EEPROM_AFTER_C3_JSON` の指す先を更新する（この試験の趣旨）。
 - **リポジトリの外のファイルを読む試験は無い（確認）**: 試験が読むのは、`CALIBRATION_YAML`・`PRODUCTION_YAML`（リポジトリ内）、`GOLDEN_CSV`・`UNNORMALIZE_GOLDEN_CSV`（`test/data`）、`PACKAGE_XML`、`PACKAGE_SOURCE_DIR` のソース（`test_write_bus.cpp` のソース走査）、`JOINT_LIMITS_YAML`・`CONTROLLERS_YAML`（リポジトリ内の他パッケージ）、`::testing::TempDir()` の一時ファイルだけ。**`YamlMatchesLeRobotJsonSource` は、名前に反して LeRobot の json を読まない**（固定ファイルの値を、json の値として試験に書いてある）。`~/.cache/huggingface/lerobot/…`、`~/miniforge3` などを読む試験は無い（`grep` で確認）。LeRobot を使うのは、黄金表を作る `tools/gen_conversion_golden.py`（試験の外。`colcon test` では動かない）だけ。
 - **試験の結果**（`colcon build` 成功、`colcon test --packages-select so_arm101_hardware so_arm101_calibration` を 3 回）: **`so_arm101_hardware` 88 件、`so_arm101_calibration` 66 件、3 回とも失敗 0**（8 件の赤が解消。`Measure.CommErrorsWhileRecordingAreTolerated` も、この 3 回では落ちなかった）。
-- **不安定な `Measure.CommErrorsWhileRecordingAreTolerated` の頻度（測定。無効にしない）**: ビルド済みの試験バイナリの単独実行を連続で 40 回: **31 回失敗**。`test_measure_apply` 全体の実行を連続で 15 回: **3 回失敗**。`colcon test` 3 回: 0 回。実行の仕方で頻度が大きく違う（連続で起動し直すと、最初の試験として実行されるぶん、偽サーボのスレッドが冷えていて、残りの応答が捨てた後に届く競合が出やすい、と見ている。推測）。原因はバス層の競合（残課題「バス層の古い応答の取り違え」）。計画は `docs/bus_layer_fix_plan.md`。
+- **不安定な `Measure.CommErrorsWhileRecordingAreTolerated` の頻度（測定。無効にしない）**: ビルド済みの試験バイナリの単独実行を連続で 40 回: **31 回失敗**。`test_measure_apply` 全体の実行を連続で 15 回: **3 回失敗**。`colcon test` 3 回: 0 回。実行の仕方で頻度が大きく違う（連続で起動し直すと、最初の試験として実行されるぶん、偽サーボのスレッドが冷えていて、残りの応答が捨てた後に届く競合が出やすい、と見ている。推測）。原因はバス層の競合（残課題「バス層の古い応答の取り違え」）。計画は `docs/design/bus_layer_fix_plan.md`。
 
 ## バス層の修正の計画書（2026-11-11。計画のみ。実装は承認の後）
-- `docs/bus_layer_fix_plan.md` に、案 A（失敗したら静かになるまで待って捨てる）・B（SYNC_READ の残りの応答を読み切る）・C（EEPROM の読み戻しを 2 回一致）・D（取り違えの数を出す）、偽サーボの「応答を遅らせる」機能の設計、試験の計画、「誤って一致」の経路の検討、W0 の `checksum mismatch` との関係（この競合では説明できない）、`Measure.CommErrorsWhileRecordingAreTolerated` の見立て（A・B で安定する見込み。100 回連続で確認する）、実機での確認の手順（C4 と合わせる）、実装の順序を書いた。
+- `docs/design/bus_layer_fix_plan.md` に、案 A（失敗したら静かになるまで待って捨てる）・B（SYNC_READ の残りの応答を読み切る）・C（EEPROM の読み戻しを 2 回一致）・D（取り違えの数を出す）、偽サーボの「応答を遅らせる」機能の設計、試験の計画、「誤って一致」の経路の検討、W0 の `checksum mismatch` との関係（この競合では説明できない）、`Measure.CommErrorsWhileRecordingAreTolerated` の見立て（A・B で安定する見込み。100 回連続で確認する）、実機での確認の手順（C4 と合わせる）、実装の順序を書いた。
 - 実機の頻度（事実）: 書き込みモードの運転で約 22.2 万回の読み取り、`measure` の記録で 9999 回の SYNC_READ に、失敗 0。競合が実機で起きた記録は無い。
 - 実装の時期: C3 の後、C4 の前（ユーザーの予定）。承認の後に、計画書の 8 章の順序で行う。
 
 ## バス層の修正 段階1: 偽サーボの「応答を遅らせる」機能（2026-11-11。承認済み。試験の道具だけ。ドライバは変えていない）
-- 承認（ユーザー、2026-11-11）: 計画書 `docs/bus_layer_fix_plan.md` を 8 章の順序で実装する。条件: `drain_quiet_ms` などの新パラメータはコードの既定値で持つ（xacro・ros2_control のタグに書き足す必要が出たら、実装前に差分を示して承認を取る）／失敗時の待ちの周期への影響を偽サーボで測る／案 C は実機確認の手順を `so_arm101_calibration_check.md` に足し、実機への書き込みの前にユーザーの確認を取る／`Measure.CommErrorsWhileRecordingAreTolerated` は単独実行 100 回連続で判定／実機確認は C4 の手順として `feetech_write_check.md` に反映／段階ごとに別コミット。
+- 承認（ユーザー、2026-11-11）: 計画書 `docs/design/bus_layer_fix_plan.md` を 8 章の順序で実装する。条件: `drain_quiet_ms` などの新パラメータはコードの既定値で持つ（xacro・ros2_control のタグに書き足す必要が出たら、実装前に差分を示して承認を取る）／失敗時の待ちの周期への影響を偽サーボで測る／案 C は実機確認の手順を `so_arm101_calibration_check.md` に足し、実機への書き込みの前にユーザーの確認を取る／`Measure.CommErrorsWhileRecordingAreTolerated` は単独実行 100 回連続で判定／実機確認は C4 の手順として `feetech_write_check.md` に反映／段階ごとに別コミット。
 - 変更: `src/so_arm101_hardware/test/fake_servo.hpp` に、応答のスケジューラ（応答をキューに入れ、due 時刻に `loop` が `write`。要求のパースは遅れない）と `set_reply_delay_us(id, us)`・`set_frame_spacing_us(us)`・`delay_next_replies(id, addr, count, us)`・`reply_log()`・`clear_reply_log()` を足した。遅れが 0 でキューが空のときは従来どおりその場で `write`（既存の試験の挙動は変わらない）。
 - **計画書からの修正（事実）**: 1 本のバスなので、応答は追い越さない（先に予約された応答より前に出さない）ようにした。これが無いと、`frame_spacing`（80 µs）が要求の間隔（実測 約 60 µs）より長いとき、新しい要求の応答が古い応答を追い越し、競合が再現しなかった（試験で確認）。また、計画書の「id 2〜6 を 3 ms 遅らせる」は A の `quiet`（2 ms）より長く、A・B で捨てられない。競合の再現は **1.5 ms** にした（窓の中。窓の外は、限界の試験で別に固定する）。
 - 試験（`test/test_bus_stale.cpp`、`so_arm101_hardware`）: `FakeServoDelay.*` 3 件（遅れの時刻とログ、`frame_spacing` と順序、`delay_next_replies` が回数だけ効く）。この段階のコミットには、これだけを含める。
@@ -1591,7 +1591,7 @@ C1 の判断で「新しい値を書く」を選んだが、先にツールを�
 - 出力: ドライバの `deactivated.` の行（書き込みモード・読み取り専用の両方）の末尾、`measure` の `記録:` の次の行、`apply`/`restore` の**失敗したとき（終了コードが 0 以外）だけ**の終わりの行。書式は 1 行で同じ。
 - 試験（偽サーボ）: 健全なバスでは全部 0（50 回の SYNC_READ）、競合の後の `drained_bytes` が残りの応答のバイト数と一致（5 フレーム × 8 = 40）、A を止める（`drain_quiet=0`）と競合が `id_mismatch`/`answered_first` に出る、後ろの ID が先に返ると `answered_first=1`（`id_mismatch=0`）、タイムアウトの後に遅れて着いた応答が次の要求の前の `flushed_requests`・`flushed_bytes`（8 バイト）に出る、`measure` の `記録:` の後に `bus:` の行が出て健全なら `drained_bytes=0 id_mismatch=0 answered_first=0`、`apply` は成功のとき出ず失敗のときだけ出る。偽サーボでのドライバの `deactivated.` の行の実物: `... startup_read_retries=0 bus: flushed_requests=0 flushed_bytes=0 drained_bytes=0 id_mismatch=0 answered_first=0 timeouts=0 bad_checksum=0`。
 - 確認: `colcon test`: `so_arm101_hardware` 99 件、`so_arm101_calibration` 67 件、失敗 0。
-- 手順書: `docs/feetech_write_check.md` の「ログの読み方」に `bus:` の行（健全なら 0 の項目、0 でないときの報告、`flushed_before_request` による切り分け）を追記。`docs/so_arm101_calibration_check.md` の `記録:` の説明に `bus:` の行を追記。C4 の手順書の全体は、段階5の前（案 C の後）に直す。
+- 手順書: `docs/manual/feetech_write_check.md` の「ログの読み方」に `bus:` の行（健全なら 0 の項目、0 でないときの報告、`flushed_before_request` による切り分け）を追記。`docs/records/so_arm101_calibration_check.md` の `記録:` の説明に `bus:` の行を追記。C4 の手順書の全体は、段階5の前（案 C の後）に直す。
 
 ## バス層の修正 段階4: 案 C（EEPROM の書き込みの読み戻しを、独立に 2 回とも期待値のときだけ一致）（2026-11-11。偽サーボのみ。**実機の書き込みはしていない**）
 - 変更（`so_arm101_calib` の書き込みの動作が変わる）:
@@ -1600,11 +1600,11 @@ C1 の判断で「新しい値を書く」を選んだが、先にツールを�
   - ドライバ側（`verify_reg`）は変えていない（計画書 5 章の結論どおり。A・B で足りる）。書き込みの順序・回数・待ち時間・`apply`/`restore` の手順は変えていない。読み取りが、書き込み 1 項目につき 1 回増える。
 - 偽サーボの道具: `override_next_reads(id, addr, count, value)`（次の count 回の READ に実際の値でなく value を返す。古い／化けた応答が「正しいチェックサムの応答」で届く状況の再現）。
 - 試験: `WriteVerified.ReadBackNeverMatchesOnAStaleReply`（書き込みは反映されず実際の値は旧のまま、1 回目の読み戻しだけ新の値が届く → **失敗になる**。C が無ければ「一致」になっていた）、`TwoAgreeingReadBacksPassAndCostExactlyTwoReads`（正常なら成功し、読み取りは正確に 2 回）、`SameValueRewriteStillPassesWithTwoReads`（`--rewrite-same` の形）、`TheFinalStateTableShowsOnlyValuesThatTwoReadsAgreeOn`。既存の `apply`/`restore` の試験（失敗時の巻き戻し、通信エラーの再試行など）は変更なしで通る。
-- 実機の確認手順: `docs/so_arm101_calibration_check.md` に **C0.6** を追加（gripper への `--rewrite-same`、C0.5 と同じ形。待ち 50 ms と 0 ms、dry-run → 書き込み → 状態確認。合格基準と、失敗時に報告するもの）。**新しいコードで実機に書き込む前に、ユーザーの確認を取る（Claude は実行しない。まだ実施していない）**。
+- 実機の確認手順: `docs/records/so_arm101_calibration_check.md` に **C0.6** を追加（gripper への `--rewrite-same`、C0.5 と同じ形。待ち 50 ms と 0 ms、dry-run → 書き込み → 状態確認。合格基準と、失敗時に報告するもの）。**新しいコードで実機に書き込む前に、ユーザーの確認を取る（Claude は実行しない。まだ実施していない）**。
 - 確認: `colcon test`: `so_arm101_hardware` 99 件、`so_arm101_calibration` 71 件、失敗 0。
 
 ## バス層の修正 段階5の準備: C4 の手順書（2026-11-11。C4 はまだ実施していない）
-- `docs/feetech_write_check.md` の先頭に「C4 の全体の順序」の表と、「2. 読み取り専用 10 分」「4. W0 を 5 回」の手順を追加した（順: C0.6 → 読み取り専用 10 分 → 読み値のばらつき（3 回）→ W0 ×5 → W1〜W4 → RViz の重なり・問題2・`allowed_start_tolerance` → 任意の `measure` → 問題が出たときの `drain_quiet_ms:=0` の比較）。各ステップで報告してほしいものを表にした。合格の基準は計画書 7 章どおり（`retried=0`、`failed_cycles=0`、`bus:` の `id_mismatch`・`answered_first`・`drained_bytes` が 0、`reads` の数が従来と同じ）。
+- `docs/manual/feetech_write_check.md` の先頭に「C4 の全体の順序」の表と、「2. 読み取り専用 10 分」「4. W0 を 5 回」の手順を追加した（順: C0.6 → 読み取り専用 10 分 → 読み値のばらつき（3 回）→ W0 ×5 → W1〜W4 → RViz の重なり・問題2・`allowed_start_tolerance` → 任意の `measure` → 問題が出たときの `drain_quiet_ms:=0` の比較）。各ステップで報告してほしいものを表にした。合格の基準は計画書 7 章どおり（`retried=0`、`failed_cycles=0`、`bus:` の `id_mismatch`・`answered_first`・`drained_bytes` が 0、`reads` の数が従来と同じ）。
 - **未承認の変更（実施していない）**: `drain_quiet_ms:=0` を起動引数で渡すには、`bringup.launch.py`（引数の宣言と `mappings`）、`so101_new_calib.urdf.xacro`（`xacro:arg` と呼び出し）、`so101_new_calib.ros2_control.xacro`（マクロの引数と `<param name="drain_quiet_ms">`）の 3 か所の差分が要る。条件（xacro・ros2_control のタグに書き足す必要があるなら、実装前に差分を示して承認を取る）により、差分を示して承認を待つ。承認までは、ドライバはコードの既定値 2 ms で動き、C4 の順 8 は実施できない。
 
 ## C4 手順書の修正（承認済みの指示による。コードは変更なし）
@@ -1680,17 +1680,17 @@ C1 の判断で「新しい値を書く」を選んだが、先にツールを�
   - ドライバは、**50 tick（`kClampToleranceTicks`）以内の範囲外は黙ってクランプ、それを超えると異常と数え、連続 50 周期（約 1 秒）でフォルトになる**（上の「コードを読んで確かめたこと」の 2）。起動時は生の値を Goal にして、次の周期で範囲の端へ引き込まれる。余裕を 50 tick 近くにすると、たたみ切りの姿勢で起動したとき、この判定や引き込みに掛かりうる。
   - **EEPROM の Min/Max_Position_Limit と yaml の `min`/`max`・`eeprom.min_limit`/`max_limit` の一致を、起動時に検査している**（書き込みモードでは不一致なら起動を拒否。試験 `RefusesWhenMinOrMaxLimitDiffersFromYaml`）。yaml の min/max だけを内側にすると、この検査と変換（gripper は min/max で正規化）に影響する。
   - 入れるなら、**EEPROM は測った値のまま残し、ドライバ側で関節・向きごとの余裕を持たせる**案がある（余裕は yaml の別項目にする、など）。その場合、yaml の書式（schema_version）と起動時の検査・試験の変更が要るので、承認制で別途計画する。
-- **LeRobot 経路は、このプロジェクトの ROS パッケージから将来すべて削除する**。洗い出しと計画は `docs/lerobot_removal_plan.md`（実施は未。承認の後）。
+- **LeRobot 経路は、このプロジェクトの ROS パッケージから将来すべて削除する**。洗い出しと計画は `docs/design/lerobot_removal_plan.md`（実施は未。承認の後）。
 
-### LeRobot 経路の削除の方針（ユーザー判断 2026-11-12。計画は `docs/lerobot_removal_plan.md` 第 2 版。実施は未）
+### LeRobot 経路の削除の方針（ユーザー判断 2026-11-12。計画は `docs/design/lerobot_removal_plan.md` 第 2 版。実施は未）
 - **`archive/` は作らず、`git rm` で完全に削除する**（so_arm101_lerobot_bridge、`tools/gen_conversion_golden.py`・`lerobot_readonly_state.py`・`convert_lerobot_calibration.py`、nimiCurtis 由来のコード、`Gili.json`・`Tzili.json`、`bringup_with_cameras.launch.py` を含む）。**戻すときは、タグ `stage2c-done`（1a3628e）から取り出せる**（例: `git checkout stage2c-done -- src/so_arm101_lerobot_bridge`）。CLAUDE.md の「archive へ移動」の規則との違いは、計画書の注意に書いた（CLAUDE.md は未変更）。
 - 方針: LeRobot の完全排除と、必要最小限のパッケージにすることを優先する。問題が出たらその都度対策する。
 - 決定: `[diag]` の基準値はコードに残して文言を reference に（A）、黄金表は名前を中立にして残す（A）、`hardware` 引数は `feetech` だけ受け付けて他は明示的なエラー、docs の LeRobot の手順は「歴史的」と注記、`setup_so101.sh` の `LECONDA_SITE_PACKAGES` は削除（`CONDA_PREFIX` の確認は手順書に残す）。`LICENSE.so101_ros2` は、MIT の帰属が必要なコードが残らないことを確認してから削除（現状は `camera.launch.py` が残る。計画書 7 章）。
 
 ## 今後の予定: URDF まわりの作り直し（ユーザーの方針 2026-11-12。**今は実施しない**）
-- LeRobot の削除（`docs/lerobot_removal_plan.md` の L1〜L4）と、候補の削除の後の、**別の段階**。
+- LeRobot の削除（`docs/design/lerobot_removal_plan.md` の L1〜L4）と、候補の削除の後の、**別の段階**。
 - 方針: SO-ARM101 のオリジナルの URDF（TheRobotStudio/SO-ARM100 の `Simulation/SO101` にある `so101_new_calib.urdf` と思われる。未確認）から正しく引用する形に作り直す。案は「オリジナルを変更せずに置き、薄い xacro で include して、ros2_control と追加のフレームだけ足す」。取得元の URL・コミットとライセンスを記録する。
-- 進め方: 調査（今の xacro とオリジナルの差の表: 0 の位置・軸の向き・関節リミット・リンク名・メッシュのパス、SRDF・controllers.yaml などへの影響）→ 計画 → 承認 → 実施 → 実機での確認のやり直し。詳細は `docs/lerobot_removal_plan.md` の 10 章。
+- 進め方: 調査（今の xacro とオリジナルの差の表: 0 の位置・軸の向き・関節リミット・リンク名・メッシュのパス、SRDF・controllers.yaml などへの影響）→ 計画 → 承認 → 実施 → 実機での確認のやり直し。詳細は `docs/design/lerobot_removal_plan.md` の 10 章。
 
 
 ## L1 実施: LeRobot の起動経路を外す（2026-11-12。コード変更は launch・xacro・package.xml のみ。bridge パッケージ自体は L2 まで残す）
@@ -1781,7 +1781,7 @@ export LECONDA_SITE_PACKAGES=/home/hirok/miniforge3/envs/ros2_lerobot/lib/python
 - 結論: L3（ログの文言・yaml のコメント・固定ファイルと plugin xml の改名・maintainer）は、実機の挙動に影響していない。新しい文言（`reference`）が、手順書の grep の期待どおりに出ることを確認した。
 
 ## L4 実施: LeRobot の削除の完了の記録と、CLAUDE.md の規則の更新（2026-11-12。実機・シリアルポートには触れていない）
-- **完了の表**（各段階のコミット・試験の件数・実機確認）は `docs/lerobot_removal_plan.md` の冒頭「完了（L1〜L4）」に書いた。L1 `7b5360b`、L2 `b95cc8c`、L3 `b58df44`（実機確認の記録は `ed5620f`・`5bb8c0c`・`9d6fd5b`）。件数は L4 の前後で hardware 99/105、calibration 71/73、bringup lint 16 件・失敗 12 のまま。
+- **完了の表**（各段階のコミット・試験の件数・実機確認）は `docs/design/lerobot_removal_plan.md` の冒頭「完了（L1〜L4）」に書いた。L1 `7b5360b`、L2 `b95cc8c`、L3 `b58df44`（実機確認の記録は `ed5620f`・`5bb8c0c`・`9d6fd5b`）。件数は L4 の前後で hardware 99/105、calibration 71/73、bringup lint 16 件・失敗 12 のまま。
 - **戻し方の基本**（ユーザーの判断）: 「削除の直前のコミット」から取り出す（例: `git checkout b95cc8c~1 -- src/so_arm101_lerobot_bridge`）。タグ `stage2c-done`（`1a3628e`）は補足（L1 より前の状態）。
 - **`CLAUDE.md` の規則を変更**（変更前: 「ファイルの削除はしない。不要なものは archive/ へ移動し、理由を記録する」）。変更後の 3 項目:
   1. `不要なものの削除は git rm で行う（archive/ には移さない）。削除のときは、戻すためのタグかコミットを docs/inventory.md に書く（例: 「タグ stage2c-done から取り出せる」）。承認なしに削除しない（削除の一覧と理由を示し、承認を得てから実行する）`
@@ -1789,7 +1789,7 @@ export LECONDA_SITE_PACKAGES=/home/hirok/miniforge3/envs/ros2_lerobot/lib/python
   3. `build/ と install/ を消すのはクリーンビルドのときだけで、直前に報告する。log/ は消さない`
   ほかの規則（pkill 禁止、コミット前の colcon test、承認ルール、実機に触れない、プロセスの確認など）は変更なし。
 - **`bringup.launch.py` の `apply_servo_config` の説明**: 「LeRobot の値と違う EEPROM」→「基準の値（LeRobot 0.4.2 の値）と違う EEPROM」（文字列だけ。引数の名前・既定値 `false`・`choices` は変更なし。`ros2 launch -s` で確認）。
-- **`docs/third_party.md`（grep で確認だけ。変更なし）**: LeRobot の語 16 行は出典・帰属・削除の説明。「削除したもの」の節の戻し方は、タグ `stage2c-done` を基本として書いてあり、上の新しい基本（削除の直前のコミット）とは書き方が違う（誤りではない。必要なら別途直す）。
+- **`docs/reference/third_party.md`（grep で確認だけ。変更なし）**: LeRobot の語 16 行は出典・帰属・削除の説明。「削除したもの」の節の戻し方は、タグ `stage2c-done` を基本として書いてあり、上の新しい基本（削除の直前のコミット）とは書き方が違う（誤りではない。必要なら別途直す）。
 
 ## 候補の削除: A（apriltag_test）・G（tools/ の 5 本）・C の step/stl（2026-11-12。`git rm`。H は保留。実機・シリアルポートには触れていない）
 - **戻し方（基本）**: **削除の直前のコミット `3a3b0c2`** から取り出す。例: `git checkout 3a3b0c2 -- src/apriltag_test`、`git checkout 3a3b0c2 -- src/so_arm101_description/assets`、`git checkout 3a3b0c2 -- tools/compare_joint_states.py`。補足: タグ `stage2c-done`（`1a3628e`）からも取り出せる（L1 より前の状態）。
@@ -1821,7 +1821,7 @@ export LECONDA_SITE_PACKAGES=/home/hirok/miniforge3/envs/ros2_lerobot/lib/python
 - `.gitignore:21` の `archive/stage1_build/` の行を削除（対象の `archive/` が無くなったため）。`CLAUDE.md` の削除の規則の例を「（例: 「削除の直前のコミット <hash> から取り出せる」）」に変更（旧: 「タグ stage2c-done から取り出せる」。ほかの文面は変更なし）。
 
 ## URDF をオリジナルへ置き換える調査と計画（2026-11-12。**docs のみ**。コード・xacro・URDF・SRDF・CMake・package.xml は変更していない。実機・シリアルポートには触れていない）
-- 詳細は `docs/original_urdf_plan.md`（調査: 初回コミット `fcd9260`。補足と A 案の計画: 10〜14 章）。`docs/lerobot_removal_plan.md` 10 章の「調査」にあたる。
+- 詳細は `docs/design/original_urdf_plan.md`（調査: 初回コミット `fcd9260`。補足と A 案の計画: 10〜14 章）。`docs/design/lerobot_removal_plan.md` 10 章の「調査」にあたる。
 - **取得元 [事実]**: https://github.com/TheRobotStudio/SO-ARM100 、`Simulation/SO101/so101_new_calib.urdf`。ファイルの最終変更は `385e8d7c68e24945df6c60d9bd68837a4b7411ae`（2025-07-02）、取得時の HEAD は `a758567c3978dfeefe282ede0500085a48fe8f78`。URDF の sha256 `3a65d2d35e68a8d2f0c2cc176d19b884506543c93ba72980145b80abe276022c`。ライセンスは Apache-2.0（NOTICE なし）。取得先は `/tmp/orig_so100`（`/tmp` なので消える。リポジトリには入れていない）。
 - **結果 [事実]**: 今の `so101_new_calib.urdf` は、オリジナル（385e8d7）と、`material` 2・`link` 8・`joint` 7 が**完全一致**（許容差 0、構造比較）。メッシュ 13 個の sha256 も一致（385e8d7 の時点とも）。差は、メッシュのパスの書き方（34 か所）、`<transmission>` ×6、`world` のコメントだけ。`so101_old_calib.urdf` とは別物。
 - **由来 [事実]**: 今の URDF・メッシュは nimiCurtis/so101_ros2 のもの（パッケージ名以外は同一）で、nimiCurtis の URDF は TheRobotStudio の 385e8d7 と一致。このリポジトリで加えた変更はパッケージ名の置換だけ。
@@ -1832,7 +1832,7 @@ export LECONDA_SITE_PACKAGES=/home/hirok/miniforge3/envs/ros2_lerobot/lib/python
 - 状態: **計画の承認待ち**（実施は未。削除も未）。
 
 ## URDF の置き換え（A 案）の実施: S1〜S3（2026-11-12。実機・シリアルポートには触れていない）
-- 計画と結果の詳細: `docs/original_urdf_plan.md` の 15〜18 章。**1 コミット = URDF の置き換えだけ**（SRDF `:45`・description の未使用ファイルの削除・ライセンスは別。`usd/` は保留）。
+- 計画と結果の詳細: `docs/design/original_urdf_plan.md` の 15〜18 章。**1 コミット = URDF の置き換えだけ**（SRDF `:45`・description の未使用ファイルの削除・ライセンスは別。`usd/` は保留）。
 - 追加: `src/so_arm101_description/third_party/SO-ARM100/`（オリジナルの URDF 385e8d7・LICENSE・SOURCE.md・SHA256SUMS（メッシュ 13 個を含む））、`cmake/gen_urdf.cmake`・`check_checksums.cmake`・`check_generated.cmake`。変更: `CMakeLists.txt`（ビルド時に `assets/` → `package://so_arm101_description/meshes/` だけを置換した URDF を生成して、同じパス・同じ名前でインストール。試験 2 件）。
 - **削除（`git rm`）**: `src/so_arm101_description/urdf/so101_new_calib.urdf`（nimiCurtis 版。内容は 385e8d7 と同一で、メッシュのパス・transmission・world のコメントだけ違った）。**削除の直前のコミット `92e9a05` から取り出せる**（`git show 92e9a05:src/so_arm101_description/urdf/so101_new_calib.urdf`）。git 管理外のものの削除は無し。
 - **試験の件数（前 → 後）**: `colcon test-result` 全体 **194 → 196**（description 0 → 2）。失敗は **12 → 12**（bringup の以前からの lint。bringup は 16 → 16）。gtest: hardware **99 → 99**、calibration **71 → 71**。test-result: hardware 105 → 105、calibration 73 → 73、moveit_config 0 → 0、controller 0 → 0。
@@ -1843,22 +1843,22 @@ export LECONDA_SITE_PACKAGES=/home/hirok/miniforge3/envs/ros2_lerobot/lib/python
 
 ## SRDF `:45` の削除（2026-11-12。別コミット。実機・シリアルポートには触れていない）
 - `so101_new_calib.srdf:45` の `gripper_link × elbow_flex`（`elbow_flex` は関節名）の 1 行を削除（16 → 15 行）。MoveIt の設定の変更で、承認済み。**削除の直前のコミットから取り出せる**（URDF の置き換えのコミット `56e6111`）。
-- 前後（モック）: 許可衝突行列は**同一**（リンク 8・許可 15 組）、`robot_description_semantic` の差は削除した 1 行だけ、`move_group` の警告 `Link 'elbow_flex' is not known to URDF` は 1 → 0。コントローラ 3 つ active。`colcon test` 196 → 196、失敗 12 → 12（bringup の以前からの lint）。詳細は `docs/original_urdf_plan.md` 19 章。
+- 前後（モック）: 許可衝突行列は**同一**（リンク 8・許可 15 組）、`robot_description_semantic` の差は削除した 1 行だけ、`move_group` の警告 `Link 'elbow_flex' is not known to URDF` は 1 → 0。コントローラ 3 つ active。`colcon test` 196 → 196、失敗 12 → 12（bringup の以前からの lint）。詳細は `docs/design/original_urdf_plan.md` 19 章。
 - 停止の手順の逸脱の記録（`kill -TERM` を launch 本体に 1 回。自分が起動した PID のみ）は、同 19 章。
 
 ## ユーザーの判断の記録（2026-11-12。記録のみ。コード・設定は変更していない）
-- **`src/so_arm101_description/usd/`（5 ファイル、約 23 MB）は残す**。Isaac Sim／Isaac Lab で使う予定があるため。`docs/original_urdf_plan.md` 12 章の削除の候補から外した。
+- **`src/so_arm101_description/usd/`（5 ファイル、約 23 MB）は残す**。Isaac Sim／Isaac Lab で使う予定があるため。`docs/design/original_urdf_plan.md` 12 章の削除の候補から外した。
 - **後で調べる課題（usd/ の由来）**: どのツール（Isaac Sim の URDF Importer など）で、どの URDF（nimiCurtis の `so101_description`、あるいは TheRobotStudio の `so101_new_calib.urdf`）から作ったか。**[事実]** TheRobotStudio の `Simulation/SO101` には usd が無い。**[事実]** nimiCurtis の `so101_description/usd` に同名のファイルがあるかは未確認（取得済みのクローン `/tmp/orig_nimi/repo` で確認できる。`/tmp` なので消えうる）。**[推測]** nimiCurtis 由来。USD のメタデータ（作成ツール・元の URDF のパス）を読めば分かる可能性がある。置き換えた URDF（385e8d7 と同一内容）と USD の関節の 0 の位置・リミット・リンク名が合うかも、Isaac で使う前に確認する。
 - **ユーザー自身のコードのライセンスは MIT にする**（今回は実施しない）。ルートの `LICENSE`（MIT）の追加と、各 `package.xml` の `<license>` の案は、URDF の作業が終わった後に計画として出す（`third_party` の Apache-2.0、nimiCurtis 由来の MIT、LeRobot 由来の基準値の Apache-2.0 の扱いを含む）。
 - 12 章のほかの削除の範囲は、後で判断する。
 
 ## `kill -TERM` を使った件の記録: 原因と、起動の仕方の修正（2026-11-12。docs のみ。実機・シリアルポートには触れていない。ROS のプロセスは起動していない）
-- **何が起きたか**: SRDF `:45` の削除の前後比較の「前」のモックの起動（PID 380261）が、`kill -INT` で止まらなかった。規則（CLAUDE.md: 自分が起動した PID を `kill -INT` するだけ）から外れて、**launch 本体（PID 380261）に `kill -TERM` を 1 回**使った。詳細な手順は `docs/original_urdf_plan.md` 19 章。
+- **何が起きたか**: SRDF `:45` の削除の前後比較の「前」のモックの起動（PID 380261）が、`kill -INT` で止まらなかった。規則（CLAUDE.md: 自分が起動した PID を `kill -INT` するだけ）から外れて、**launch 本体（PID 380261）に `kill -TERM` を 1 回**使った。詳細な手順は `docs/design/original_urdf_plan.md` 19 章。
 - **原因 [事実]**: 確認用のシェルスクリプトの中で `setsid ros2 launch … &` と**バックグラウンド起動**した。ジョブ制御の無い（非対話の）bash は、バックグラウンドの子プロセスの **SIGINT を無視する設定（SIG_IGN）にして起動する**。この設定は `exec` の後も引き継がれ、launch（Python）の `/proc/<pid>/status` の `SigIgn` に SIGINT のビットが立っていた（`SigIgn: 0000000001001006`。`0x2` が SIGINT）。launch は SIGINT も SIGTERM もキャッチしていなかった（`SigCgt` に無い）ので、`kill -INT` は何も起こさなかった。子ノード（`robot_state_publisher` など 4 つ）は rclcpp が自分で SIGINT を捕まえるので、`kill -INT` で止まった。ただし `robot_state_publisher` は launch の `respawn=True` で再起動された。
 - **止めた手順（自分が起動して PID を控えたものだけ。`pkill`・名前での停止は不使用）**: (1) 子ノード 4 つ（380263・380265・380267・380269）に `kill -INT`、(2) 待機していた launch 本体（380261）に `kill -TERM`（**規則からの逸脱はここ**）、(3) 再起動された `robot_state_publisher`（380764）に `kill -INT`。その後、`ps`（`ros2_control_node|move_group|robot_state_publisher|static_transform_publisher|spawner|ros2 launch`）は空、`ros2 node list --no-daemon` も空。daemon（PID 373597）には触っていない。
 - **過去に同じことがあった [事実]**: 本ファイルの 1041 行（「バックグラウンド起動した launch は SIGINT が効かず、SIGTERM と PID 指定で停止した」）と 1513 行（その反省で、SIGINT を既定に戻してから `exec` する Python ラッパーで起動し、`kill -INT` で止めた）。**今回、そのラッパーを使わずに起動したことが再発の原因**（記録を見返していなかった）。
 - **起動の仕方の修正**: モックを起動するときは、必ず SIGINT を既定に戻してから `exec` する形にする: `setsid python3 -I -c "import signal,os; signal.signal(signal.SIGINT, signal.SIG_DFL); os.execvp('ros2',['ros2','launch','so_arm101_bringup','bringup.launch.py','mock:=true','use_rviz:=false'])" > <log> 2>&1 &`。起動の直後に、`/proc/<launch の PID>/status` の `SigIgn` に SIGINT（`0x2`）が**立っていない**ことを確認してから先へ進む（立っていたら、その場で止める手順を考える）。停止は `kill -INT <PID>` のみ。この修正は `~/so_arm101_check/mock_acm.sh`（git 管理外。起動の行を修正済み）で行い、その後の「後」の起動（PID 380964）は `kill -INT` で正常に停止した（`ps` 空、`--no-daemon` 空）。
-- **再発防止**: 今後の起動の手順（`docs/feetech_write_check.md` などの記述とは別に）は、上の形を使う。ROS のプロセスの起動は、ユーザーが実機の確認を終えたと伝えるまで行わない（2026-11-12 のユーザーの指示）。
+- **再発防止**: 今後の起動の手順（`docs/manual/feetech_write_check.md` などの記述とは別に）は、上の形を使う。ROS のプロセスの起動は、ユーザーが実機の確認を終えたと伝えるまで行わない（2026-11-12 のユーザーの指示）。
 - 状態: **未コミット**（ユーザーの実機の確認の後にコミットしてよい、との指示）。
 
 ## URDF の置き換え・SRDF の削除の後の実機確認: 合格（2026-11-12。ユーザーの実機の報告。ログは `~/so_arm101_check/` の `urdfA_readonly.log`・`urdfA_W0.log`・`urdfA_W0_after.log`。私はポートを開いていない）
@@ -1881,16 +1881,16 @@ export LECONDA_SITE_PACKAGES=/home/hirok/miniforge3/envs/ros2_lerobot/lib/python
 - **引き継ぎの表現の修正案**: 「`torque_limit:=500` のときは pan・roll・gripper が 500（lift・elbow・wrist_flex は 1000）。既定（1000）のときは gripper だけ 500」。
 
 ## 計画: launch の `hardware` 引数の削除（2026-11-12。計画のみ。実装はしていない）
-- `docs/hardware_arg_removal_plan.md`。要点: **[事実]** `ros2 launch` は宣言していない引数を無言で受け付ける（`launch` 1.0.15 `include_launch_description.py:48-52,179-184`）。引数を単に消すと、古い `hardware:=lerobot` がエラー無しで feetech として起動する（`read_only:=false` 付きなら書き込みモード）。推奨は **案 B**（宣言と mappings は削除し、`launch_configurations` を見る検査は残す: 無し→何もしない、`feetech`→警告つきで続行、それ以外→今と同じエラー）。手順書の起動コマンドの `hardware:=feetech` は削除、`feetech_write_check.md` 6 行目の古い LeRobot の記述は修正案を示した、過去の記録は書き換えず読み替えを追記する。
+- `docs/design/hardware_arg_removal_plan.md`。要点: **[事実]** `ros2 launch` は宣言していない引数を無言で受け付ける（`launch` 1.0.15 `include_launch_description.py:48-52,179-184`）。引数を単に消すと、古い `hardware:=lerobot` がエラー無しで feetech として起動する（`read_only:=false` 付きなら書き込みモード）。推奨は **案 B**（宣言と mappings は削除し、`launch_configurations` を見る検査は残す: 無し→何もしない、`feetech`→警告つきで続行、それ以外→今と同じエラー）。手順書の起動コマンドの `hardware:=feetech` は削除、`feetech_write_check.md` 6 行目の古い LeRobot の記述は修正案を示した、過去の記録は書き換えず読み替えを追記する。
 
 ## 計画の更新: `hardware` 引数の削除は D 案（2026-11-12。計画のみ。実装はしていない）
-- ユーザーの指示で、採用案を **D 案**（`hardware` の宣言・mappings・xacro の `hardware` を削除し、`bringup.launch.py` に「宣言していない引数は起動前にエラー」の検査を入れる。`hardware` に限らない）にした。詳細は `docs/hardware_arg_removal_plan.md` の 7〜9 章。
+- ユーザーの指示で、採用案を **D 案**（`hardware` の宣言・mappings・xacro の `hardware` を削除し、`bringup.launch.py` に「宣言していない引数は起動前にエラー」の検査を入れる。`hardware` に限らない）にした。詳細は `docs/design/hardware_arg_removal_plan.md` の 7〜9 章。
 - **[事実]** 検査の対象は `context.argv`（利用者が打った引数）だけにして、`launch_configurations`（内部の設定）は見ない。「宣言された引数」は `ld.get_launch_arguments()` で得る（include した launch の引数を含む 22 個。`hardware` を消すと 21 個。`monitor_dynamics`・`rviz_config` などは通り抜けて効くので許す）。直接起動する launch は `bringup.launch.py` だけ（docs と bash 履歴で確認）。
 - **[事実]** `so_arm101_bringup` の lint の 16 件・失敗 12 は、すべて `bringup.launch.py` 1 ファイルの違反（copyright 1、flake8 の E501 ×4、pep257 の D400・D415 ×2 か所）。違反 1 つ = 1 件なので、ファイルを直すと件数が動く（`_require_feetech` の削除で pep257 が −2 の予想）。
 - D 案では `hardware:=feetech` も起動前にエラーになる。手順書の 11 コマンドの更新は、実装と別のコミット（実装の直後）。
 
 ## `hardware` 引数の削除（D 案）の実装（2026-11-12。コミット 1。実機・シリアルポートには触れていない。ノードの起動は `mock:=true` の 2 回だけ）
-- 計画: `docs/hardware_arg_removal_plan.md` の 7〜9 章（ユーザーの承認済み）。手順書の更新は**別のコミット**（コミット 2）。
+- 計画: `docs/design/hardware_arg_removal_plan.md` の 7〜9 章（ユーザーの承認済み）。手順書の更新は**別のコミット**（コミット 2）。
 - **変更**: `bringup.launch.py`（`hardware` の宣言・mappings・`_require_feetech` を削除。`_check_launch_arguments` を **LaunchDescription の最初の動作**に追加。判定は `context.argv` のみ、宣言の一覧は末尾で `ld.get_launch_arguments()`（21 個）から作る。文面は英語のみ）、moveit_config の xacro 2 つ（`hardware` の引数・マクロ引数・`xacro.fatal`・`xacro:if` を削除）、bringup の `CMakeLists.txt`・`package.xml`（`ament_cmake_pytest`）、新規 `so_arm101_bringup/test/test_launch_arg_check.py`（MIT ヘッダ）。
 - **試験の件数（前 → 後）**: `colcon test-result` 全体 **196 → 231**、失敗 **12 → 10**。bringup **16 → 51**、失敗 **12 → 10**。description 2 → 2、moveit_config 0 → 0、controller 0 → 0、hardware 105 → 105（gtest 99 → 99）、calibration 73 → 73（gtest 71 → 71）。
   - bringup の内訳（前 → 後）: pytest（新規）**0 → 34**（全件成功）、copyright 1（失敗 1）→ 2（失敗 1。新しいファイルの 1 件が成功）、flake8 4（失敗 4）→ 4（失敗 4。E501 は `bringup.launch.py` の既存の 4 行のまま）、pep257 4（失敗 4）→ 3（失敗 2。新しいファイルの 1 件が成功）、lint_cmake 1 → 1、xmllint 1 → 1、CTest のまとめ 5（失敗 3）→ 6（失敗 3。`test_launch_arg_check` の 1 件が成功）。増加 +35 = 34 + 1（copyright）+ 1（pep257 の新ファイル）+ 1（CTest）− 2（pep257 の消滅）。
@@ -1976,7 +1976,7 @@ gen 6_feetech_rw_probe  use_fake_hardware:=false hardware:=feetech serial_port:=
      - **案 5 ROS のシェルで `PYTHONNOUSERSITE=1`（将来の候補・記録のみ）**: D で通ることは確認済み。**ただし `~/.local` の numpy 1.26.4 などは、今も ROS の実行時にシステムのものより優先して見えている。user site を外すと、ROS 側で使われる版が変わる**（numpy・opencv・scipy など）。今は問題が起きていないので対策はしない。
    - **未確認の推測（4 点。いずれも確かめていない）**: (a) anyio は gradio を入れたときに入った。(b) `_pytest.scope` は pytest 7.0 で入った（記憶による）。(c) 次の項の `apriltag_test` のエラーが同じ原因である。(d) 案 2 で pytest 6.2.5 と両立する anyio の版がある。
 2. **過去の `apriltag_test` の pytest の収集エラー**（`inventory.md` 1141 行ほか）: **同じ原因の可能性が高い（未確認）**。再現していない。ユーザーの決定で、再確認は行わない（`apriltag_test` は削除済みで、タグ `stage2c-done` から取り出せば確認できる）。1803 行に `pytest.xml: 1 test, 1 error` の記録があり、起動時の失敗なら収集段階のエラーに見えるので矛盾しないが、`ModuleNotFoundError` だったかどうかの記録はない。
-3. **`bringup.launch.py` の既存の lint 違反の修正 — 解消（2026-11-12。最後の節「bringup.launch.py の lint 違反 10 件の修正」）**。以下は修正前の記録（計画: `docs/bringup_lint_fix_plan.md`）: copyright 1、flake8 の E501 ×4（`calibration_file` の行、`torque_limit` の description、`moveit_rviz`・`warehouse_db` の include の 2 行）、pep257 の D400・D415（モジュールの docstring が「。」で終わる）。違反 7 件に CTest のまとめ 3 件を足したものが、bringup の失敗 10 件（`colcon test-result` の件数）。
+3. **`bringup.launch.py` の既存の lint 違反の修正 — 解消（2026-11-12。最後の節「bringup.launch.py の lint 違反 10 件の修正」）**。以下は修正前の記録（計画: `docs/design/bringup_lint_fix_plan.md`）: copyright 1、flake8 の E501 ×4（`calibration_file` の行、`torque_limit` の description、`moveit_rviz`・`warehouse_db` の include の 2 行）、pep257 の D400・D415（モジュールの docstring が「。」で終わる）。違反 7 件に CTest のまとめ 3 件を足したものが、bringup の失敗 10 件（`colcon test-result` の件数）。
 
 ## 将来の目標と IK の経緯、Servo 統合のときの記録、注意（2026-11-12。**記録のみ。コード・設定は変更していない**。ユーザーの判断）
 
@@ -1984,7 +1984,7 @@ gen 6_feetech_rw_probe  use_fake_hardware:=false hardware:=feetech serial_port:=
 - AprilTag による Eye-to-Hand のキャリブ（確立済み）を、パッケージ（`so_arm101_calibration`）に統合する。
 - Diff-IK（MoveIt Servo）を統合する。
 - **リリース時の整理の方針（ユーザーの判断。2026-11-15 に追記。実施はリリースの時）**
-  1. **試験**: 「安全の守り・模型の一致」の試験を各パッケージの `test/` に残す（`colcon test` で自動に走る）。開発中だけに使った試験は削る。**削る前に、その試験しか捕まえられない守りがないかを、守りを外して落ちるかどうかで確かめる**（P4 の M1〜M10 と同じ方法。`docs/analytic_diff_plan.md` 7.13）。
+  1. **試験**: 「安全の守り・模型の一致」の試験を各パッケージの `test/` に残す（`colcon test` で自動に走る）。開発中だけに使った試験は削る。**削る前に、その試験しか捕まえられない守りがないかを、守りを外して落ちるかどうかで確かめる**（P4 の M1〜M10 と同じ方法。`docs/design/analytic_diff_plan.md` 7.13）。
   2. **スクリプトの置き場所**: 不具合のときに手で実行する再検証のスクリプトは `verification/` に、外部から制御するサンプルは `examples/` に分ける（どちらも `COLCON_IGNORE` を置く）。実機の道具は今の `tools/` のまま。
   3. **マニュアル**: 日本語で整備する（全体の README、安全の注意、launch の引数、キャリブのツール、`so_arm101_ik` と `DiffMode` の使い方）。`DiffMode` の使い方は P5・P6 の後。
   4. **`docs/` の歴史的な記録**は `docs/history/` へ移すことを検討する。
@@ -2060,12 +2060,12 @@ gen 6_feetech_rw_probe  use_fake_hardware:=false hardware:=feetech serial_port:=
 
 ## ライセンスの計画（2026-11-12。調査と計画のみ）
 
-- `docs/license_plan.md` を追加（新規ファイルにした理由: `original_urdf_plan.md` 13 章は URDF の置き換えの時系列の記録で、範囲が広がったため。13 章には案内の 1 行だけを足した）。**LICENSE・package.xml・ソースのヘッダ・コードは変更していない。実機・ポート・ノードは使っていない。**
+- `docs/design/license_plan.md` を追加（新規ファイルにした理由: `original_urdf_plan.md` 13 章は URDF の置き換えの時系列の記録で、範囲が広がったため。13 章には案内の 1 行だけを足した）。**LICENSE・package.xml・ソースのヘッダ・コードは変更していない。実機・ポート・ノードは使っていない。**
 - 要点: 由来は 自作 / nimiCurtis（MIT）/ TheRobotStudio（Apache-2.0）/ LeRobot 0.4.2 由来の値（Apache-2.0）/ MoveIt Setup Assistant の生成物（ユーザー自身が生成）に分けた。ルートに `LICENSE` は無く、NOTICE も無い（上流にも無い）。ヘッダは 1 行 36 本・全文 1 本・無し 8 本、SPDX は 0 件。
 - 確認: `ament_copyright` は bringup だけが colcon test で走る。1 行ヘッダ・SPDX は「ライセンス不明」で失敗し、許諾文の全文だけが通る（手動実行）。`ament_xmllint` は複数 `<license>` を許す（写しで確認）。
-- 案: 詳細は `docs/license_plan.md` 3 章。package.xml の `<license>` の変更（description: `BSD` → `MIT` + `Apache-2.0`、moveit_config: `BSD` → `MIT`）は**実装前に承認が必要**。ユーザーが決めること: 著作権表示、moveit_config の併記、LeRobot の帰属の案、ヘッダの範囲、`LICENSE.so101_ros2` の置き場所、`usd/` の由来の確認の時期。
+- 案: 詳細は `docs/design/license_plan.md` 3 章。package.xml の `<license>` の変更（description: `BSD` → `MIT` + `Apache-2.0`、moveit_config: `BSD` → `MIT`）は**実装前に承認が必要**。ユーザーが決めること: 著作権表示、moveit_config の併記、LeRobot の帰属の案、ヘッダの範囲、`LICENSE.so101_ros2` の置き場所、`usd/` の由来の確認の時期。
 
-## ライセンスの実施（2026-11-12。docs/license_plan.md 8 章）
+## ライセンスの実施（2026-11-12。docs/design/license_plan.md 8 章）
 
 - 追加: ルートの `LICENSE`（MIT、`Copyright (c) 2026 hiro`。年は最初のコミット 29ff6bf が 2026-11-05 のため 2026）、`THIRD_PARTY_NOTICES.md`（TheRobotStudio・nimiCurtis・LeRobot・MoveIt の帰属と対象ファイル。`LICENSE.so101_ros2` を削除できる条件つき）。
 - hardware の `package.xml`・`CMakeLists.txt`・plugins xml は nimiCurtis の `so101_hardware_interface` の骨組み由来（git show 29ff6bf と比較）と確認し、nimiCurtis の対象に入れた。`<license>` は MIT のまま。
@@ -2075,13 +2075,13 @@ gen 6_feetech_rw_probe  use_fake_hardware:=false hardware:=feetech serial_port:=
 
 ## E（`controllers.yaml` を bringup へ移し、`so_arm101_controller` を無くす）の計画（2026-11-12。調査と計画のみ）
 
-- `docs/controllers_yaml_move_plan.md` を追加。実装・`build/`・`install/` の変更・実機・モックの起動はしていない。
+- `docs/design/controllers_yaml_move_plan.md` を追加。実装・`build/`・`install/` の変更・実機・モックの起動はしていない。
 - 要点: `so_arm101_controller` はコードの無い設定だけのパッケージ（git 管理は 3 ファイル）。`controllers.yaml` を読むのは `bringup.launch.py:98`（実行時。`ros2_control_node` の `ParameterFile`）と `hardware/CMakeLists.txt:75`（試験が `update_rate` を読む。ソースのパス）だけ。依存は `bringup/package.xml:15`。推奨: `git mv` で `so_arm101_bringup/config/controllers.yaml` へ（名前・内容は変えない。sha256 `8515d643…`）、controller の `package.xml`・`CMakeLists.txt` は `git rm`、bringup に `install(DIRECTORY config …)` を足す。
 - 注意: 古い `install/so_arm101_controller`・`build/so_arm101_controller` が残る（isolated + symlink-install。`ros2 pkg prefix` が成功し続ける見込み）。片付けは 2 ディレクトリだけを消す案（承認制。消す前の控えは計画の 6 章）。
 - 基準（取得済み）: `gen_rd6.sh` の 6 通りが `urdf_after/` と同一、`--show-args` 21 個、pipelines（chomp・ompl・pilz）、`colcon test-result` は全体 231 件・失敗 10（bringup 51・失敗 10、calibration 73、controller 0、description 2、hardware 105、moveit_config 0）。
 - ユーザーの決定待ち: 計画 10 章（D1〜D9）。
 
-## E1（`controllers.yaml` の移動）の実施と、D3 の控え（2026-11-12。計画: `docs/controllers_yaml_move_plan.md`。E1 はコミット前）
+## E1（`controllers.yaml` の移動）の実施と、D3 の控え（2026-11-12。計画: `docs/design/controllers_yaml_move_plan.md`。E1 はコミット前）
 
 ### E1 の変更（git 管理下。削除の直前のコミット `49a6c18` から取り出せる）
 
@@ -2158,7 +2158,7 @@ gen 6_feetech_rw_probe  use_fake_hardware:=false hardware:=feetech serial_port:=
 - **停止**: `deactivated (no register was written). reads=4760 retried=0 failed_cycles=0 bus: flushed_requests=0 flushed_bytes=0 drained_bytes=0 id_mismatch=0 answered_first=0 timeouts=0 bad_checksum=0`（ログ 194 行）。`ros2_control_node` は `process has finished cleanly`。launch の exit=0（ユーザーの報告）。
 - **ログの検索**: `so_arm101_controller` の文字列は 0 件、`is not known to URDF` も 0 件（`grep -c` で確認）。終了時の `move_group` の exit code -11（Segmentation fault。`CallbackGroup::~CallbackGroup()`）は既知の挙動（「無視してよい出力の一覧」）。
 - **後始末**: 停止後、`ps` は空。`ros2 node list` に `/move_group` と `/moveit_simple_controller_manager` が残ったが、ユーザーが `ros2 daemon` を入れ直した後は空になった（ユーザーの報告）。
-- 計画（`docs/controllers_yaml_move_plan.md`）の 8 章 3 は完了。残りは E4（`controllers.yaml` の冒頭コメント。承認済み。別コミット）。
+- 計画（`docs/design/controllers_yaml_move_plan.md`）の 8 章 3 は完了。残りは E4（`controllers.yaml` の冒頭コメント。承認済み。別コミット）。
 
 ## E4（`controllers.yaml` の冒頭コメントの更新。2026-11-12。値は変えない）
 
@@ -2169,18 +2169,18 @@ gen 6_feetech_rw_probe  use_fake_hardware:=false hardware:=feetech serial_port:=
 
 ## 手順書の注記（2026-11-12。docs のみ。コマンドは書き換えていない）
 
-- `docs/feetech_readonly_check.md`（節 1 の `hardware:=lerobot` のコマンドブロックの直前）と `docs/feetech_servo_config_check.md`（節 1 の手順 2 のコマンドブロックの直前）に、1 行の注記「【歴史的・実行不可】`hardware` 引数は削除済み。付けると起動前にエラーで止まる（タグ `stage2c-done` に LeRobot 経路が残る）。」を足した。冒頭の【歴史的】の注記はあるが、コマンドの近くには無く、コピーして実行すると起動前にエラーで止まるため。
+- `docs/records/feetech_readonly_check.md`（節 1 の `hardware:=lerobot` のコマンドブロックの直前）と `docs/records/feetech_servo_config_check.md`（節 1 の手順 2 のコマンドブロックの直前）に、1 行の注記「【歴史的・実行不可】`hardware` 引数は削除済み。付けると起動前にエラーで止まる（タグ `stage2c-done` に LeRobot 経路が残る）。」を足した。冒頭の【歴史的】の注記はあるが、コマンドの近くには無く、コピーして実行すると起動前にエラーで止まるため。
 - 調べた結果: 実行するコマンドで `hardware:=` が残っているものは無い（`05789e7` で更新済み）。残りは、歴史的と明記された手順・表・節（`feetech_readonly_check.md` :28・35・37・153 など）、`feetech_write_check.md` :6（「付けると起動前にエラー」という説明）、`stage2c_plan.md` :85（計画の記録）。`so_arm101_calibration_check.md` には無い。`:37` の比較表などは、歴史的な比較表なのでそのまま。
 
-## bringup.launch.py の lint 違反 10 件の修正（2026-11-12。計画: `docs/bringup_lint_fix_plan.md`）
+## bringup.launch.py の lint 違反 10 件の修正（2026-11-12。計画: `docs/design/bringup_lint_fix_plan.md`）
 - **変更**: `launch/bringup.launch.py` に MIT ヘッダ（`Copyright 2026 hiro`、19 行）、モジュールの docstring の 1 行目に英語の要約（D400・D415）、E501 の 4 か所の折り返し（引数ごとの改行、隣り合う文字列リテラルの分割、括弧内の改行。`+` は使っていない）。`test/test_launch_arg_check.py` の 1 行目を `hirok` → `hiro`（コメントだけ）。`so_arm101_moveit_config/package.xml:18` を変更（下記）。
 - **結果（bringup の colcon test）**: **51 件・失敗 10 → 47 件・失敗 0**。pytest は 34 件すべて成功。内訳（前 → 後）: pytest 34 → 34、copyright 2 → 2、**flake8 4 → 1**、lint_cmake 1 → 1、**pep257 3 → 2**、xmllint 1 → 1、CTest のまとめ 6 → 6。**検査の消滅ではない**: ament の lint は違反を 1 件ずつテストとして数え、通過するとファイル単位か 1 件にまとまる（xunit で確認。flake8 は 4 件の違反が 1 件の通過に、pep257 は 2 件の違反と 1 件の通過が 2 件の通過になる）。
 - **動作が変わらないことの確認**: モジュールの docstring を除いた AST が前後で一致。全体の AST の差は docstring だけ。文字列定数 84 個が一致。`--show-args` 21 個が前後で `diff` 空。xacro の sha256（6 通り、urdf と err）が一致。未宣言の引数（`hardware:=x`、`foo:=bar`）は exit 1・`process started` 0 行。前後のファイルは `~/so_arm101_check/lintfix_before/`・`lintfix_after/`（git 管理外）。
 - **行番号のずれ（過去の記録は書き換えていない）**: 先頭のヘッダで **+19**、docstring の 2 行で **+2**（ここまで +21）、`calibration_file` の折り返しで +2（115 行目付近から +23）、`torque_limit` の折り返しで +1（136 行目付近から +24）。`bringup.launch.py` の旧 → 新: `:98` → `:119`（`controllers_yaml` の `get_package_share_directory`。+21）、`:97-99` → `:118-120`、`:62-64` → `:83-85`、`:44-62` → `:65-83`、`:6-15` → `:27-36`、`:119` → `:142`、`:120` → `:143`、`:153` → `:177`、`:168-172` → `:192-196`、`:179` → `:203`（これらは +23〜+24）。上の過去の記録の `bringup.launch.py:行` は、この対応で読み替える。**コードや設定のコメントに `bringup.launch.py` の行番号を書いた箇所はない**（grep、git 管理下の全体）。
 - **hirok の表記（git 管理下の全体。`/home/hirok` のパスと `hirohiro…` を除く）**: `test_launch_arg_check.py:1`（今回 `hiro` に直した）と `so_arm101_moveit_config/package.xml:18`（今回 `hiro` に直した）。docs には過去の記録として残る（`inventory.md:38` は旧ワークスペースの取り込み時の表の行で、**過去の記録なので書き換えていない**）。`LICENSE`・`THIRD_PARTY_NOTICES.md`・5 つの `package.xml` の maintainer は `hiro`。
-- **`package.xml:18`（moveit_config）の変更（ユーザーの決定）**: 前 `<author email="chimay_beer@outlook.jp">hirok</author>` → 後 `<author email="hirohiro20051009@gmail.com">hiro</author>`。outlook もユーザー本人のアドレスだが、GitHub と接続している gmail に統一した。ビルド後、`install/so_arm101_moveit_config/share/so_arm101_moveit_config/package.xml:18` に反映、`ament_xmllint` は valid、moveit_config の colcon test は 0 件のまま。**git 管理下に残る outlook のアドレス**: `docs/inventory.md:1758`・`docs/license_plan.md:24`（どちらも過去の記録。直していない）。
+- **`package.xml:18`（moveit_config）の変更（ユーザーの決定）**: 前 `<author email="chimay_beer@outlook.jp">hirok</author>` → 後 `<author email="hirohiro20051009@gmail.com">hiro</author>`。outlook もユーザー本人のアドレスだが、GitHub と接続している gmail に統一した。ビルド後、`install/so_arm101_moveit_config/share/so_arm101_moveit_config/package.xml:18` に反映、`ament_xmllint` は valid、moveit_config の colcon test は 0 件のまま。**git 管理下に残る outlook のアドレス**: `docs/inventory.md:1758`・`docs/design/license_plan.md:24`（どちらも過去の記録。直していない）。
 - **git の設定（確認のみ。履歴は書き換えていない）**: `user.name` = `hirohiro20051009`、`user.email` = `193022585+hirohiro20051009@users.noreply.github.com`（どちらも `file:/home/hirok/.gitconfig`）。`git log --format='%an <%ae>' | sort | uniq -c` = **109 コミットすべて** `hirohiro20051009 <193022585+hirohiro20051009@users.noreply.github.com>`。
-- **残課題**: moveit_config の author（outlook → gmail）は今回直した。公開するときの Copyright 表記（`hiro` と本名の扱い）は `docs/license_plan.md` のとおり未決。
+- **残課題**: moveit_config の author（outlook → gmail）は今回直した。公開するときの Copyright 表記（`hiro` と本名の扱い）は `docs/design/license_plan.md` のとおり未決。
 
 ## usd/ の由来の調査と削除（2026-11-12。ユーザーの判断。調査: 読み取りのみ）
 - **残課題「usd/ の由来」: 調査済み・削除で閉じた**。上の「usd/ は残す（Isaac Sim／Isaac Lab で使う予定）」の決定は書き換えない。**2026-11-12 に削除へ変更**した（理由: シーン一式でロボット単体として使えない。Isaac で使うときは今の URDF から URDF Importer で作り直す。不要なものを残して後で迷わないため）。
@@ -2201,27 +2201,27 @@ gen 6_feetech_rw_probe  use_fake_hardware:=false hardware:=feetech serial_port:=
 
 ## Servo 統合の計画（2026-11-12。調査と計画のみ。コード・launch・設定は変更していない。モック・実機は起動していない）
 
-- `docs/servo_integration_plan.md` を追加。読んだのはインストール版 `moveit_servo` 2.5.10（.deb にソースは無い）と、公式 `moveit/moveit2` のタグ `2.5.10` のソース（`raw.githubusercontent.com` から取得。リポジトリには入れていない）。JTC 2.54.1・`controller_manager` 2.54.3 も同様。
+- `docs/design/servo_integration_plan.md` を追加。読んだのはインストール版 `moveit_servo` 2.5.10（.deb にソースは無い）と、公式 `moveit/moveit2` のタグ `2.5.10` のソース（`raw.githubusercontent.com` から取得。リポジトリには入れていない）。JTC 2.54.1・`controller_manager` 2.54.3 も同様。
 - 「Servo を統合するときの記録」（前の節）の 4d の課題の再確認の結果: `start_servo` は**必須**（`servo_node.cpp:111-114`）。drift dimensions は**必須**（5×5 にしないと `utilities.cpp:104` が範囲外を読む）。`publish_period` 0.034 と JTC 25 Hz は、「合っていない」ではなく**ほぼ進まない見込み**（`[推測]`。JTC は新しい軌道の最初の更新で直前の指令を出す）。`robot_description` の `use_fake_hardware` 既定は**実害なし**（`<ros2_control>` 以外は同一。Python で確認）。`joint_limits` を読まないことは確認。`robot_description_planning` を渡せば Servo 専用の速度上限を入れられる。
 - 新しく分かったこと: 今の `servo.launch.py` は KDL を渡すので IK プラグインの経路になり、drift と両立しない（`robot_description_kinematics` を渡さなければ逆 Jacobian の経路。`kinematics.yaml` は変更しない）。特異点のしきい値（17/30）は、この腕では関節空間のどこでも超える（5×5 の条件数。付録）。JTC には、トピックとアクションの排他が無い（あとから来たものに置き換える）。ドライバの 1 周期の上限（0.48 rad）は、Servo の最大（0.34 rad）にかからない。
 - ユーザーの決定待ち: 計画 8 章（D1〜D14）。
 
 ## Servo 統合の計画の改訂（2026-11-12。2 回目の調査。調査と計画のみ。コード・launch・設定の変更、モック・実機の起動なし）
 
-- `docs/servo_integration_plan.md` を改訂。用途（地面の物体を真下に近い接近で掴む）と範囲（Servo を bringup に統合し、共通の層が使う入口を作る。実機は「Python からの単発の目標に対する Servo の小さい補正」まで。VR は解析 IK のみで Servo を使わない）を前提にした。解析 IK・ラッパー・共通の層はリポジトリの外で、変更しない。
+- `docs/design/servo_integration_plan.md` を改訂。用途（地面の物体を真下に近い接近で掴む）と範囲（Servo を bringup に統合し、共通の層が使う入口を作る。実機は「Python からの単発の目標に対する Servo の小さい補正」まで。VR は解析 IK のみで Servo を使わない）を前提にした。解析 IK・ラッパー・共通の層はリポジトリの外で、変更しない。
 - 主な結果: (1) 真下の把持姿勢で、作れない回転の軸は `(cos pan, −sin pan, 0)`（pan とともに回る）。**yaw を捨てる前回の推奨は取り消し**。rx 固定（\|pan\| ≤ 1.2）、超えたら ry。drift は常に base_link の軸で、command frame と無関係。作れない向きは共通の層で射影する。(2) 出発点（elbow +1.690）は、関節の上限の判定は内側なら許すが、自己衝突までの距離が 3.9 mm で Servo の倍率が約 0.015 になり動けない（距離は `moveit_core` の `PlanningScene` で計算）。MoveIt で中間姿勢へ出てから Servo。(3) forward controller は指令が来るまで何も書かず、JTC は止める・起動するとき直前の指令を保つ。切り替えで飛ばない見込み（運用条件は 3.1.1）。(4) Servo 専用の関節速度の上限は `robot_description_planning.joint_limits` を Servo のノードに渡して強制（`enforce_limits.cpp`）。forward 経路には JTC の制限もドライバの上限（0.479 rad）も守りにならないので、下の層に 1 周期の上限を置く案（L1〜L4）。(5) pose tracking は C++ のクラスで自前のノードが要り、作れない向きで収束せず、command frame を先端にする必要があるため、Twist を推奨。(6) プランニングシーンに床は無く、Servo は床を見ない。(7) 残差の限界: 約 0.023 rad/s 以下は動かない見込み、開く向きは Servo が積分しないため約 0.04 rad の手前止まりを超えられない見込み（推測）。(8) 特異点のしきい値は、真下の把持姿勢で 40 / 100 を提案。
 - ユーザーの決定待ち: 計画 8 章（D1〜D24。D15〜D24 は追加）。
 
 ## Servo 統合の計画の改訂 2（2026-11-12。3 回目。調査と計画のみ。コード・launch・設定の変更、モック・実機の起動なし）
 
-- `docs/servo_integration_plan.md` を改訂。ユーザーの決定: D1〜D12・D14・D16・D18〜D24 は推奨どおり。D15 は **L1（ドライバの設定）**、D17 は**最初の実機の確認ではモード管理ノードを作らず手動の `switch_controllers`**、D13 は「設定・静的試験 → launch（`use_servo`）→ 送信ツール → モック → 手順書 → 実機」。
+- `docs/design/servo_integration_plan.md` を改訂。ユーザーの決定: D1〜D12・D14・D16・D18〜D24 は推奨どおり。D15 は **L1（ドライバの設定）**、D17 は**最初の実機の確認ではモード管理ノードを作らず手動の `switch_controllers`**、D13 は「設定・静的試験 → launch（`use_servo`）→ 送信ツール → モック → 手順書 → 実機」。
 - **L1**: `max_joint_speed`・`limit_window_s` は、ドライバの hardware パラメータ（`sts3215_system.cpp:63-64`）。xacro の `<param>` で渡せ、**コード変更なし**。1 周期の上限は両者の積（`:830-832`）。JTC も forward も同じ書き込みで削られる。提案: 0.75 × 0.08 = **0.06 rad/周期**（Scaling 0.1 の最悪 0.048 の 1.25 倍。Scaling 0.125 を超えると削られうる）。
 - **1 回の `switch_controller`（STRICT）で入れ替えられる**（controller_manager 2.54.3。`manage_switch` が同じ呼び出しの中で、停止（解放）→ 開始（取得）の順。`controller_manager.cpp:1450-1485`、`:1508-1509`、`:1616`）。開始に失敗しても停止は取り消されない（どちらも inactive で、ドライバは直前の目標を保持）。
 - **届く範囲**（真下、pan 任意、wrist_roll 任意）: URDF の範囲で z ≤ 0.090 m（**z = 0.10 m は範囲外で、解き方の失敗ではない**）、r（pan の軸から）0.05〜0.27 m。外側へ 15° で z = 0.10 m が r = 0.13〜0.26 m で届き、30° でさらに広がる。**床（`base_link` の取り付け面）は z ≈ −0.0024 m**。指は真下の接近で先端のフレームより約 6〜7 mm 下に出る。
 - 補正が届かない量は、実機の手順書の W3 で測る項目 Q1〜Q6（案）にした。
 - ユーザーの決定待ち: 計画 8 章の D25〜D30。
 
-## Servo 統合 段 1（設定・静的試験。2026-11-12。docs/servo_integration_plan.md。モック・実機は起動していない）
+## Servo 統合 段 1（設定・静的試験。2026-11-12。docs/design/servo_integration_plan.md。モック・実機は起動していない）
 
 - 追加: `so_arm101_bringup/config/servo.yaml`（Servo 専用。出力 `/forward_position_controller/commands`、scale 0.01/0.05/0.05、しきい値 40/100、override 0）、`servo_joint_limits.yaml`（5 関節 0.3 rad/s）、`tools/servo_math.py`（Jacobian・射影・drift の規則。numpy だけ）。
 - 変更: `controllers.yaml`（`forward_position_controller` の型と設定を追加。`--inactive` で spawn する想定。use_servo の段 2 まで spawn されない）、`so101_new_calib.urdf.xacro`（`xacro:arg max_joint_speed` 0.75・`limit_window_s` 0.08 を追加し、マクロへ渡す）、`so101_new_calib.ros2_control.xacro`（マクロの引数と、実機側の `<param>` 2 行を追加）。ドライバのコードは変更なし。
@@ -2245,7 +2245,7 @@ gen 6_feetech_rw_probe  use_fake_hardware:=false hardware:=feetech serial_port:=
 - `package.xml`: `<exec_depend>moveit_servo</exec_depend>`（`:18`）と `<exec_depend>forward_command_controller</exec_depend>`（`:19`）を追加（`moveit_configs_utils` の次。moveit_servo は bringup に宣言が無かった）。
 - Servo 関係の試験（34 件）を `test_launch_arg_check.py` から `test_servo_integration.py` に移し、`CMakeLists.txt`（`:37-39`）に `ament_add_pytest_test` を登録。試験の名前は不変（`pytest --collect-only` で移す前後の名前の集合が同一）。pytest の総数は 69（35 + 34）で不変。`colcon test-result` の bringup は 82 → 85（pytest 以外の +3: ファイルごとの copyright・pep257 が各 +1、ctest の登録が +1）。全体 262 → 265、失敗 0。
 
-## Servo のモックの確認（2026-11-12。`mock:=true use_servo:=true use_rviz:=false`。ユーザーは実機を使っていない。詳細は docs/servo_integration_plan.md 14 章）
+## Servo のモックの確認（2026-11-12。`mock:=true use_servo:=true use_rviz:=false`。ユーザーは実機を使っていない。詳細は docs/design/servo_integration_plan.md 14 章）
 
 - 合格: a 起動（servo_node、arm・gripper・jsb が active、forward が inactive、`No kinematics solver … inverse Jacobian`）、b 開始の姿勢（初期姿勢は SRDF の home で、自己衝突の距離 15.2 mm・elbow 1.57 で条件を満たす。真下の作業姿勢へ JTC で移動）、c 切り替え（1 回の strict で入れ替え。前後で 0.00000 rad）、d Twist（+x・+z・−z・+y・ピッチ。先端が指令の向きに動き、他の軸 0.01 mm 以内、速度は 0.04 rad/s 以下。rx は拒否）、e 停止（最後の Twist から 0.081 秒で停止。`pause_servo`、arm に戻して `send_joint_delta.py` が通る）、f 関節の順（5 関節とも一致）、g `use_servo:=false`（servo_node・forward なし、3 コントローラ active）。
 - 新しい事実: 実速度は意図の約 0.47 倍（Servo の「測定 + delta」と Butterworth 平滑化。理論の定常値 0.571）。pan・lift の JointJog の動きが小さい（理由は未調査）。
@@ -2259,7 +2259,7 @@ gen 6_feetech_rw_probe  use_fake_hardware:=false hardware:=feetech serial_port:=
 - **`ros2 daemon` の操作の記録（事実）**: この日の Servo のモックの確認（`servo_mock_1`・`servo_mock_2`）の後始末で、`ps` が空なのに `ros2 node list` に名前が残ったため、`ros2 daemon stop; ros2 daemon start` を **2 回**行った（どちらも、その後の `ros2 node list` は空）。**これは Claude Code にとって規則（`ros2 daemon` には触らない）からの逸脱だった。`ps` が空なら、「daemon の古い一覧（既知）」と報告するだけでよかった。** 以後 `ros2 daemon` には触らない。今回の調査では、触っていない（調査後の `ros2 node list` も空）。
 - **調査（詳細は計画 14.1）**: `servo_mock_1.log` で、`ros2_control_node` は、ハードウェアの `deactivate`・`shutdown` が `Successful` になり、`Shutting down the controller manager.` の**後**に落ちた（`rclcpp::Executor::~Executor()`、main の後始末）。モック 6 回の再実行（`use_servo:=true` 4 回、`false` 2 回）で、`use_servo:=true` は 5 回中 1 回（`servo_mock_1` だけ）、`false` は 2 回中 0 回。`move_group` の −11 は 7 回中 7 回（既知）。全回で、ハードウェアの停止処理はクラッシュの前に完了。原因は未特定（`rclcpp` の終了時の競合と、`forward_position_controller` の存在との関係は推測）。結論: 観察した範囲では、後始末が終わる前に落ちる危険は無い。実機では未確認なので、手順書で毎回 `[deactivate] … confirmed` と `deactivated. …` を確認し、読み取り専用の R0b で 3 回の起動・停止を行って −11 の回数を数える。
 - **運用の事実**: `&` で起動した launch は SIGINT を無視する（非対話のシェル）。1 回目の再実行で `kill -TERM` を launch に送ったところ、launch の本体だけが死んで子プロセスが残り、控えた PID に個別に `kill -INT` で止めた（モックのみ）。以後、launch は前景で（バックグラウンドのタスクとして）動かし、`kill -INT` で止める。
-- **手順書 `docs/servo_real_check.md` を追加**（R0a・R0b・R1〜R3、W0〜W6。止め方 S1〜S6、12 V を切る条件、止まっていることの確認（コマンド A）、停止後の確認、Q1〜Q6、L1 の効き・gripper の開閉時間・実機の不感帯と実速度の比・Servo の速度上限の強制（任意）・量子化）。中間の姿勢 T = (pan 0°、lift −22°、elbow +30°、wrist_flex +83°、roll 0°。先端 (0.177, 0, 0.059) m、接近軸は真下、自己衝突まで約 97 mm、5×5 の条件数 約 23。出発点からの直線補間の経路で先端 z の最小は出発点の 0.022 m）。床（未測定）に近づかないため、−z は 1 回 5 mm・累計 15 mm 以内。
+- **手順書 `docs/records/servo_real_check.md` を追加**（R0a・R0b・R1〜R3、W0〜W6。止め方 S1〜S6、12 V を切る条件、止まっていることの確認（コマンド A）、停止後の確認、Q1〜Q6、L1 の効き・gripper の開閉時間・実機の不感帯と実速度の比・Servo の速度上限の強制（任意）・量子化）。中間の姿勢 T = (pan 0°、lift −22°、elbow +30°、wrist_flex +83°、roll 0°。先端 (0.177, 0, 0.059) m、接近軸は真下、自己衝突まで約 97 mm、5×5 の条件数 約 23。出発点からの直線補間の経路で先端 z の最小は出発点の 0.022 m）。床（未測定）に近づかないため、−z は 1 回 5 mm・累計 15 mm 以内。
 
 ## 実機の読み取り専用（R 段階）の結果と、手順書・送信ツールの修正（2026-11-12。モックは `mock:=true` のみ起動。実機は使っていない）
 
@@ -2271,7 +2271,7 @@ gen 6_feetech_rw_probe  use_fake_hardware:=false hardware:=feetech serial_port:=
 
 ## Servo の実機 W 段階の結果と、W3（腕が動かない）の調査の計画（2026-11-13。記録と計画のみ。コード・設定の変更、モック・ノードの起動、ビルド、シリアルポートを開く操作なし）
 
-- 詳細は `docs/servo_w3_investigation_plan.md`。ユーザーが 2026-11-13 07:49〜09:22 に実行（ログ `~/so_arm101_check/servo_W0.log`・`servo_W0_after.log`・`servo_W1.log`・`servo_W3_cmd.txt`・`servo_W6_after.log`）。実機は停止済み（トルク OFF、出発点、12 V は入れたまま）。
+- 詳細は `docs/design/servo_w3_investigation_plan.md`。ユーザーが 2026-11-13 07:49〜09:22 に実行（ログ `~/so_arm101_check/servo_W0.log`・`servo_W0_after.log`・`servo_W1.log`・`servo_W3_cmd.txt`・`servo_W6_after.log`）。実機は停止済み（トルク OFF、出発点、12 V は入れたまま）。
 - 結果: W0・W1・W2・W5・W6 合格（W4 は省略）。**W3 は腕が動かない**（Servo の status は全周期 0。+z 5 mm の 1 回目に先端が x −1.66・z −1.29 mm 動いただけで、2〜5 回目は 0）。5 回目の commands − 測った位置は 1.4〜1.7 tick で一定（積み上がらない）。ドライバの 1 周期の上限 39 tick には関係なし。見立て（推測）: Servo は測定位置を起点にするため、1〜2 tick の差では STS3215 が動き出さない。
 - 実測の更新: 出発点の先端 (0.217, 0.017, 0.033) m、T の先端 (0.172, 0.000, 0.055) m。床は取り付け面と同じ高さ（z ≈ −0.0024 m）。次からは TCP 基準で測る。
 - **残課題に追加**: (1) RViz の Joints タブの目標が、Plan の後に現在の姿勢へ戻ることがある。見立て（確定ではない）: 最初に Start State・Goal State の両方を `<current>` に選び直す。実績を積む。(2) Servo の補正が実機で動かない（調査の計画あり）。(3) D14 は決定待ち。
@@ -2279,25 +2279,25 @@ gen 6_feetech_rw_probe  use_fake_hardware:=false hardware:=feetech serial_port:=
 
 ## W3 の調査（E1〜E3）と手順書の事実の訂正（案 P）、依存の監査の計画（2026-11-13。読み取り・計算・文書調査のみ。モック・ノードの起動、ビルド、シリアルポートを開く操作なし）
 
-- 詳細は `docs/servo_w3_investigation_plan.md`（6・7 章）。**修正（ユーザーのレビュー）**: (1) 「閉じる向き（−z）も動かなかった」は根拠が弱い。−z は入力 0.3 の 1 回だけで、1 周期の差は +z 1.0 の 0.3 倍（lift +0.08、elbow +0.42、wrist_flex −0.51 tick。計算）で、`lround` で消えた可能性が高い。**入力の上限 1.0 でも動かなかったと言えるのは +z（重力に逆らう向き）だけ**。(2) 「27 tick」は旧校正の W3.5 の elbow（inventory）の値。T の elbow の手前止まりは 0.0265 rad ≒ 17 tick。(3) D-2（解析 IK + JTC）は、実装のリスクは最小だが、`open_loop_control: true` で手前止まりが残るので、**補正の精度という目的は単独では満たさない**。組み合わせ（接近方向の統一、D-4、D-1+D-3）を表に追加。(4) 重力の向きは、出発点・T とも elbow で + 向き（URDF の質量・重心から計算。inventory の「開く向き = elbow −」と一致）。T では lift も + 向き、wrist_flex はほぼ釣り合い。
+- 詳細は `docs/design/servo_w3_investigation_plan.md`（6・7 章）。**修正（ユーザーのレビュー）**: (1) 「閉じる向き（−z）も動かなかった」は根拠が弱い。−z は入力 0.3 の 1 回だけで、1 周期の差は +z 1.0 の 0.3 倍（lift +0.08、elbow +0.42、wrist_flex −0.51 tick。計算）で、`lround` で消えた可能性が高い。**入力の上限 1.0 でも動かなかったと言えるのは +z（重力に逆らう向き）だけ**。(2) 「27 tick」は旧校正の W3.5 の elbow（inventory）の値。T の elbow の手前止まりは 0.0265 rad ≒ 17 tick。(3) D-2（解析 IK + JTC）は、実装のリスクは最小だが、`open_loop_control: true` で手前止まりが残るので、**補正の精度という目的は単独では満たさない**。組み合わせ（接近方向の統一、D-4、D-1+D-3）を表に追加。(4) 重力の向きは、出発点・T とも elbow で + 向き（URDF の質量・重心から計算。inventory の「開く向き = elbow −」と一致）。T では lift も + 向き、wrist_flex はほぼ釣り合い。
 - **A（moveit_servo 2.5.10）**: 起点は毎周期の**測定位置**（`servo_calcs.cpp:680`・`:937-945`）。前回の指令を起点にする設定は無い。平滑化は 1 次 Butterworth（係数 1.5。`y_n = 0.4(x_n + x_{n−1} + 0.5 y_{n−1})`）で、W3 の記録の最初の 2 周期の差（定常の 0.40・0.88 倍）と一致。インストール版（`2.5.10-1jammy.20261006.192111`）と読んだ版（タグ 2.5.10）は、`servo_calcs.h`・`butterworth_filter.h` がバイト単位で同一。`.cpp` はインストール版に無いので、行番号の対応は未確認。
 - **C（文書調査。第三者の資料。公式の STS3215 の表では未確認）**: 不感帯は 0x1A・0x1B（各 1 バイト、0〜16、1 = 約 0.087°、資料の既定 1）、P のアドレスは 21（資料の既定値は SCS15 の手引きで 15）。**このロボットの実際の EEPROM の値は P/I/D = 16/0/32**（実機の `[diag]`。資料の既定値と別）。ドライバは不感帯を読んでいない。
-- **手順書 `docs/servo_real_check.md`**: 案 P の分（H1〜H3・H5・H6・H8: 実測値、床の測り方（TCP 基準）、T からの正味の下がり・z ≥ 0.045 m、monitors の説明、gripper の `--seconds 5`、W3 以降は保留の注記）を反映。H4・H7・H9 は見直しの後。
+- **手順書 `docs/records/servo_real_check.md`**: 案 P の分（H1〜H3・H5・H6・H8: 実測値、床の測り方（TCP 基準）、T からの正味の下がり・z ≥ 0.045 m、monitors の説明、gripper の `--seconds 5`、W3 以降は保留の注記）を反映。H4・H7・H9 は見直しの後。
 - **ドライバに不感帯などの読み出しを足す案**: 計画のみ（`servo_w3_investigation_plan.md` 7 章）。実装は計画を見てから別に承認。
-- **依存の監査の計画**: `docs/dependency_audit_plan.md`（読み取りのみ。実行は承認後）。
+- **依存の監査の計画**: `docs/design/dependency_audit_plan.md`（読み取りのみ。実行は承認後）。
 - **`colcon test`（前後の比較）**: 作業の前（`git stash` で docs の変更を外した HEAD 2bb511f）も後も **266 件、失敗 0**（bringup 86、calibration 73、description 2、hardware 105、moveit_config 0）。`src/` の変更なし。inventory の 265 の記録（「Servo の試験の分離と exec_depend」の節）は **66a9acc の時点**の件数で、その後の 2bb511f で bringup に試験が 1 件増えた（`test_twist_tool_handles_ctrl_c_itself`、`git show 2bb511f`）ので、**2bb511f の時点で 266 件**（bringup 85 → 86）。差 +1 は解消。
 - **`colcon test` は、`source /opt/ros/humble/setup.bash` と `source install/setup.bash` をしてから実行する。** source なしでは、共有ライブラリ・ament のパスが見つからず、**15 件が失敗する**（bringup 7・calibration 2・hardware 6。環境の読み込みの不足で、コードの問題ではない。source すると 266 件すべて通る）。
 
 ## 見直しの方向の決定と、精度の測定の計画（2026-11-13。計画のみ。コード・設定の変更、モック・ノードの起動、ビルド、シリアルポートを開く操作なし）
 
-- **決定（ユーザー）**: 見直しの方向は **D-2（解析 IK ＋ JTC の絶対目標）＋ 接近方向の統一**。まず実機の精度を測る。D-1 は、その結果を見て判断。D-3（EEPROM の書き込みが要る）は最後。**Servo 一式（use_servo、forward controller、servo.yaml、送信ツールなど）は、方向が決まるまで残す。** 依存の監査（`docs/dependency_audit_plan.md`）は、Servo の方向が決まってから実施（`usb_cam`・`realsense2` は、AprilTag の Eye-to-Hand で使う予定があるかを、そのときに判断）。**D14 は引き続き保留。**
-- **精度の測定の計画**: `docs/accuracy_measurement_plan.md`。既存の道具だけ（MoveIt の OMPL・Scaling 0.1、`send_joint_delta.py`。`use_servo:=false`）。T の付近の目標 G（pan 0°、lift −22°、elbow +30°、wrist_flex +83°、roll 0°）に、開く向き・閉じる向きから近づき、止まる位置のばらつきを関節（tick）と先端で測る（A 系列。まず elbow）。手前止まりを見込んだ目標で詰められる範囲を測る（B 系列。A の後に確認）。**先端の変位は、記録した関節角から順運動学で計算する**（`tf2_echo` は 1 mm 刻み。順運動学は T の実測と 0.2 mm 以内で一致）。床の制限は、先端 z ≥ 0.045 m と T からの正味の下がり 10 mm を引き継ぎ、出発点・ずらした目標は順運動学の z ≥ 0.050 m を追加（lift・elbow の + 側は ±3° まで）。
+- **決定（ユーザー）**: 見直しの方向は **D-2（解析 IK ＋ JTC の絶対目標）＋ 接近方向の統一**。まず実機の精度を測る。D-1 は、その結果を見て判断。D-3（EEPROM の書き込みが要る）は最後。**Servo 一式（use_servo、forward controller、servo.yaml、送信ツールなど）は、方向が決まるまで残す。** 依存の監査（`docs/design/dependency_audit_plan.md`）は、Servo の方向が決まってから実施（`usb_cam`・`realsense2` は、AprilTag の Eye-to-Hand で使う予定があるかを、そのときに判断）。**D14 は引き続き保留。**
+- **精度の測定の計画**: `docs/design/accuracy_measurement_plan.md`。既存の道具だけ（MoveIt の OMPL・Scaling 0.1、`send_joint_delta.py`。`use_servo:=false`）。T の付近の目標 G（pan 0°、lift −22°、elbow +30°、wrist_flex +83°、roll 0°）に、開く向き・閉じる向きから近づき、止まる位置のばらつきを関節（tick）と先端で測る（A 系列。まず elbow）。手前止まりを見込んだ目標で詰められる範囲を測る（B 系列。A の後に確認）。**先端の変位は、記録した関節角から順運動学で計算する**（`tf2_echo` は 1 mm 刻み。順運動学は T の実測と 0.2 mm 以内で一致）。床の制限は、先端 z ≥ 0.045 m と T からの正味の下がり 10 mm を引き継ぎ、出発点・ずらした目標は順運動学の z ≥ 0.050 m を追加（lift・elbow の + 側は ±3° まで）。
 - 実機の手順書 `docs/accuracy_check.md` は、計画の承認後に書く。
 
 ## 方針の変更（Servo を積算方式で使う方向の検討）と `so101_diffik.py` の読み取り（2026-11-13。読み取りと計画のみ。コード・設定の変更、モック・ノードの起動、ビルド、シリアルポートを開く操作なし）
 
-- **方針（ユーザー）**: Servo は削除せず、積算方式で使えるようにする方向を検討。**精度の測定の計画（`docs/accuracy_measurement_plan.md`）と絶対目標の道具の話は保留**（後で「MoveIt だけで、2〜3 姿勢 × 各 3 回、先端 ±3 mm」の形に書き直す予定）。背景: 剛性が低く一発の精度にはこだわらない（先端 ±3 mm なら十分）。足りない分は、カメラの差を見て Diff-IK で追い込む。過去にリアルタイムのフィードバックは「ずれ」と「移動」が区別できず失敗し、積算方式で成功した。
-- **読んだ**（読むだけ。実行・import なし）: `~/ros2_so101/test/so101_diffik.py`、`readme.txt`、旧 `so101_controllers.yaml`。計画書 `docs/diffik_accumulate_plan.md`。
+- **方針（ユーザー）**: Servo は削除せず、積算方式で使えるようにする方向を検討。**精度の測定の計画（`docs/design/accuracy_measurement_plan.md`）と絶対目標の道具の話は保留**（後で「MoveIt だけで、2〜3 姿勢 × 各 3 回、先端 ±3 mm」の形に書き直す予定）。背景: 剛性が低く一発の精度にはこだわらない（先端 ±3 mm なら十分）。足りない分は、カメラの差を見て Diff-IK で追い込む。過去にリアルタイムのフィードバックは「ずれ」と「移動」が区別できず失敗し、積算方式で成功した。
+- **読んだ**（読むだけ。実行・import なし）: `~/ros2_so101/test/so101_diffik.py`、`readme.txt`、旧 `so101_controllers.yaml`。計画書 `docs/design/diffik_accumulate_plan.md`。
 - **`so101_diffik.py`（事実）**: 位置のみ（3 次元）の Diff-IK。測った関節角で `/compute_fk` を 6 回呼ぶ数値 Jacobian、減衰最小二乗（λ = 0.01）、`‖dq‖ ≤ 0.05 rad`。**目標の起点は JTC の `desired`（`goal = desired + dq`）で、測った位置ではない**。誤差は、動きが止まってから（2 秒の軌道 + 1.5 秒の整定）測った先端位置で出す。出力は `FollowJointTrajectory` の action（点 1 つ、2 秒）。周期は約 3.5 秒/ステップ、最大 12 ステップ。安全: `|desired − measured| ≤ 0.08 rad`（ワインドアップ。送る前の値で判定）、`Z_MIN = 0.06`（旧校正）、開始位置から 0.10 m 以内、タイムアウト・デッドマン・キャンセルは**なし**。依存は ROS と numpy だけ（LeRobot なし）、旧名前空間 `/follower/...` と `move_group` が前提。帰属: 旧ワークスペースの git でユーザーのコミット（1b6d489、2026-11-05、`hirohiro20051009`）。ライセンス表示は無い。
 - **W3 との対応（推測）**: 積算方式は W3 の原因（目標が測定から離れない）に直接対処する。1.41 tick/周期の積み上げなら、摩擦の幅 17〜27 tick を 12〜19 周期（0.4〜0.65 秒）で超える（計算）。切り替え直前の JTC の目標を起点にすれば、1 回目の垂れ（7 tick）を避けられる見込み。
 - **案**: (a) Servo の出力を積算する層（Servo のフィルタの遅れで、測定がジャンプしたとき目標が約 0.8Δ 引き戻される。シミュレーション）、(b) `so101_diffik.py` の方式をノードに移植して forward controller へ（`tools/servo_math.py` の Jacobian を再利用できる）、(c) JTC の action のまま（変更が最小）。推奨（暫定）: まず (c) 相当で積算方式が今の構成で効くかを確かめる。詳細・得失・実機とモックの確認の分担は計画書。
@@ -2305,7 +2305,7 @@ gen 6_feetech_rw_probe  use_fake_hardware:=false hardware:=feetech serial_port:=
 ## 載せ方の決定（(c)）と、積算方式 Diff-IK の道具の計画（2026-11-13。読み取りと計画のみ。コード・設定の変更、モック・ノードの起動、ビルド、シリアルポートを開く操作なし）
 
 - **決定（ユーザー）**: 載せ方は **(c)**（`so101_diffik.py` の方式を `tools/` の道具として）。(a)・(b)（連続方式）は今は扱わない。Servo 一式は保留。外側の判断（カメラの誤差 → dq）はユーザーの共通の層。道具は「目標の先端位置を受けて積算方式で追い込む」までで、誤差は今は測った関節の順運動学（出どころはカメラに差し替えられる形）。摩擦の模擬の試験は作らない。外部のコードを参考にしたかは**ユーザーの記入待ち**。
-- **計画**: `docs/diffik_tool_plan.md`（9 項目）。追加で読んだ旧ファイル（読むだけ）: `diffik_go.py`（多点の直線経路、走行中の監視とキャンセル、`visit` の再送と「遊びの中」の検出）、`diffik_path.py`、`diffik_pose.py`、`so101_ik.py`（手書きの解析 IK。載せない）。
+- **計画**: `docs/design/diffik_tool_plan.md`（9 項目）。追加で読んだ旧ファイル（読むだけ）: `diffik_go.py`（多点の直線経路、走行中の監視とキャンセル、`visit` の再送と「遊びの中」の検出）、`diffik_path.py`、`diffik_pose.py`、`so101_ik.py`（手書きの解析 IK。載せない）。
 - **新しい事実（JTC 2.54.1 のソース）**: ゴールをキャンセルすると、JTC は**測った位置**を保持する（`open_loop_control: true` でも）。積み上げた `desired − measured`（17〜27 tick）が消えて垂れる見込み（Ctrl-C は「`desired` を保持するゴール」で止める案。実機で未確認）。別のゴールは先のゴールを置き換える（MoveIt との排他は約束と、道具の側の検知（`_action/status`、`desired` の一致）まで）。状態トピックは `controller_state`（旧 `state` は非推奨）。
 - **接近軸**: 位置だけの最小ノルム DLS で、T の付近の ±5 mm で接近軸が 0.8〜1.6° 傾く（pitch のみ。±10 mm で 1.5〜3.1°）。接近軸をタスクに加える案 B は 0°（関節変化が増える）、wrist_flex 固定の案 C は z で 3〜6° と悪い。既定は A、B は `--hold-approach`（案）。
 - **(c) の見積もり**: 1 ステップの dq（z 3 mm で elbow 6 tick など）と、反転で不感帯 20〜30 tick を超えるステップ数（2〜14）を表にした（モデルは推測）。(a)・(b)（12〜19 周期）とは分けた。
@@ -2315,12 +2315,12 @@ gen 6_feetech_rw_probe  use_fake_hardware:=false hardware:=feetech serial_port:=
 ## 方針の変更（(d) 解析 IK の差分モードを採用）と、`so101_ik.py`・`ros_bridge.py` の読み取り、Servo 削除の計画（2026-11-13。読み取りと計画のみ。削除・コード・設定の変更、モック・ノードの起動、ビルド、シリアルポートを開く操作なし）
 
 - **決定（ユーザー）**: (c) の計画は止め（`diffik_tool_plan.md`・`diffik_accumulate_plan.md` の冒頭に「保留（(d) を採用）」）、**(d) 解析 IK の差分モード**を採用。目標の先端に差分を積み上げ（前回の目標を起点）、毎回解析 IK で解き直し、関節の絶対目標を送る。送り先は当面 MoveIt 経由、JTC 直接も選べるように。ROS ブリッジに入れ、VR のトピック指令も見据えてノード化を検討。TCP と把持の中心のずれはユーザーが別に対処。
-- **計画**: `docs/analytic_diff_plan.md`（読み取りの報告、差分モードの設計、置き場所、このリポジトリ側の変更）、`docs/servo_removal_plan.md`（Servo 一式の削除の計画。**まだ実行していない**）。
+- **計画**: `docs/design/analytic_diff_plan.md`（読み取りの報告、差分モードの設計、置き場所、このリポジトリ側の変更）、`docs/design/servo_removal_plan.md`（Servo 一式の削除の計画。**まだ実行していない**）。
 - **`so101_ik.py`（事実）**: 解析 IK（pan = atan2、2 リンクの余弦定理、elbow ± の 2 枝、範囲内を残し現在の関節角に最も近い解）。ラッパーは XYZ + pitch + roll の 5 自由度、yaw を捨てる。依存は math と numpy だけ。コミット 1b6d489（ユーザー）、ライセンス表示なし。**幾何の値のうち D2（−10°。URDF からは −13.97°）、D3（0°。+2.21°）、D4（0°。−2.84°）、LT（0.1621。0.15943）が今の URDF と合わず、先端が 6〜11 mm ずれる**（旧 URDF も同じ運動学なので、旧校正のゼロ点の値の可能性）。更新した値（URDF の関節原点から計算）にすると roll ≈ 0 で 0.35 mm 以内（80 姿勢のフィットで rms 0.011 mm）。TCP は roll の軸から 7.9 mm ずれているので roll で先端が最大約 8 mm 動く。関節の範囲・符号・pitch の定義は URDF と一致。クォータニオン経路のラッパーは、URDF の真下の姿勢を `so101_ik` の pitch（−90°）に直さない（RPY の pitch は 0° 付近）。出発点の elbow（+1.6901）は `within_limits` で範囲外。
 - **`ros_bridge.py`（事実）**: rosbridge_suite ではなく、自作ノード + TCP ソケット（ポート 9999、0.0.0.0、1 要求 1 応答の JSON）。名前空間 `/follower`、MoveIt の KDL IK（`/compute_ik`）と MoveGroup action。
 - **(d) の見込み**: あり（条件つき。根拠は `analytic_diff_plan.md` 5 章）。→ Servo 削除の計画を別ファイルに。削除の前後で比べるもの（sha256 は不変、`--show-args` 22 → 21、`colcon test` 266 → 227 の内訳）を同ファイルに。判断を仰ぐ点: `servo_math.py`（J1）、`moveit_config` の `servo.launch.py`・`servo.yaml`（J2）。
 
-## Servo 一式の削除（2026-11-13。ユーザーの承認。`docs/servo_removal_plan.md`。モックは `mock:=true` のみ。実機は使っていない）
+## Servo 一式の削除（2026-11-13。ユーザーの承認。`docs/design/servo_removal_plan.md`。モックは `mock:=true` のみ。実機は使っていない）
 
 - **削除の直前のコミット: `c764829`**。**`git checkout c764829 -- <path>` で取り出せる**（Servo の実装を足したコミット: `5b35507`・`d6d141c`・`5689f27`・`66a9acc`・`2bb511f`）。削除は `git rm`（管理外の物は無かった）。
 - **削除（`git rm`、7 ファイル）**: `src/so_arm101_bringup/config/servo.yaml`・`servo_joint_limits.yaml`、`tools/send_servo_twist.py`、`tools/servo_math.py`、`src/so_arm101_bringup/test/test_servo_integration.py`、`src/so_arm101_moveit_config/launch/servo.launch.py`、`src/so_arm101_moveit_config/config/servo.yaml`。
@@ -2343,7 +2343,7 @@ gen 6_feetech_rw_probe  use_fake_hardware:=false hardware:=feetech serial_port:=
 - **何が**: ユーザーが URDF から計算して `so101_ik.py` に書いた幾何の定数が、今の URDF（TheRobotStudio 385e8d7。旧 URDF `1a3628e` も運動学は同じ）の順運動学と合わず、**先端が 6〜11 mm ずれる**（T の実測の関節角で、`so101_ik` の先端は URDF より **z が約 9.9 mm 低い**＝URDF の z が約 10 mm 高い。x は −1.3 mm）。**ずれの原因が分かっていなかったもの**。
 - **原因（事実。URDF の関節原点の計算と順運動学の突き合わせ）**: 定数の食い違いは次の 3 つと、モデルに入っていない 1 つ。T での z 方向の寄与（`so101_ik` の値に 1 つずつ戻した計算）: **D3（lift から elbow への向きのゼロ点。`so101_ik` 0°、URDF +2.21°）−5.2 mm**、**LT（wrist_flex の軸から先端まで。0.1621 m、URDF 0.15923 m。接近軸に沿った距離）−2.9 mm**、**D2（lift のゼロ点。−10°、URDF −13.97°）−1.4 mm**、HP（0.054、URDF 0.0542）−0.2 mm、AP（0.030、URDF 0.0304）x に −0.4 mm。**モデルに無いもの: TCP（`gripper_frame_link`）は roll の軸から 7.9 mm 外れている**（`gripper_frame_joint` の x = −0.0079 m）。roll = 0 では面内の 7.9 mm（x に +7.9 mm。D2 の x への −7.9 mm と打ち消す）、roll を回すと先端が最大約 8 mm 動く（roll 1.0 で 7.6 mm）。X0・Z0・L1・L2・関節の範囲・符号・D4（= 0）は URDF と一致。
 - **更新後の一致**: URDF の関節原点から導いた値にすると、roll ≈ 0 で差は 0.35 mm 以下。**roll を含む模型（TCP の外れ k = 7.903 mm、ψ0 = 178.79°、y0 = −0.177 mm、LT = 159.23 mm、D4 = 0）で、200 姿勢（roll ±2.5 rad）の rms 0.0056 mm、最大 0.012 mm**。
-- **扱い（ユーザーの決定）**: `so_arm101_ik`（6 つ目のパッケージ）に移すときに、**URDF から導く関数（`derive_constants`）と試験（手書きの定数 = 導いた値、FK の URDF との差 ≤ 0.1 mm）で直す**。詳細は `docs/analytic_diff_plan.md` の 7 章。旧ワークスペースのファイルは変更しない。
+- **扱い（ユーザーの決定）**: `so_arm101_ik`（6 つ目のパッケージ）に移すときに、**URDF から導く関数（`derive_constants`）と試験（手書きの定数 = 導いた値、FK の URDF との差 ≤ 0.1 mm）で直す**。詳細は `docs/design/analytic_diff_plan.md` の 7 章。旧ワークスペースのファイルは変更しない。
 - **同じ記録に**: クォータニオン経路のラッパーは、真下の姿勢を `so101_ik` の pitch（−90°）に直さない（RPY の pitch は −2.5° 付近）。**VR の段階の課題**（明示的な pitch・roll だけを受けるうちは問題なし）。`ros_bridge.py` は `0.0.0.0`・認証なしなので、ブリッジを作るときに localhost に限る。外部のコードの参照は無し（ユーザーの確認）。MIT の表示は `Copyright (c) 2026 hiro`。
 
 ## moveit_config のクリーンビルド（2026-11-13。ユーザーの承認。実機・launch は使われていないことを `ps` で確認）
@@ -2355,10 +2355,10 @@ gen 6_feetech_rw_probe  use_fake_hardware:=false hardware:=feetech serial_port:=
 ## `~/.local` の numpy を拾う件（2026-11-13。記録のみ。対策はしない）
 
 - シェルの `python3`（`-I` なし）は `~/.local/lib/python3.10/site-packages/numpy`（**1.26.4**）を拾う。`python3 -I` や、システムの `python3-numpy`（`dpkg`: **1.21.5**、`/usr/lib/python3/dist-packages`）とは別の版。`tools/` のスクリプト（`pose_margin.py` など）と、`colcon test` の Python の試験は、通常の `python3` で動くので 1.26.4 を使う。
-- **扱い（ユーザー）**: 対策なし（anyio と pytest 6.2.5 の非互換の件（案 0）と同種）。`so_arm101_ik`（P1）の `package.xml` は `python3-numpy` を `exec_depend` に書く（rosdep のキー。システム版に解決される）。**numpy 1.21.5・1.26.4 のどちらでも動く書き方にする**（`docs/analytic_diff_plan.md` 7.7）。
+- **扱い（ユーザー）**: 対策なし（anyio と pytest 6.2.5 の非互換の件（案 0）と同種）。`so_arm101_ik`（P1）の `package.xml` は `python3-numpy` を `exec_depend` に書く（rosdep のキー。システム版に解決される）。**numpy 1.21.5・1.26.4 のどちらでも動く書き方にする**（`docs/design/analytic_diff_plan.md` 7.7）。
 
 
-## `so_arm101_ik` の P1（2026-11-13。ユーザーの承認。`docs/analytic_diff_plan.md` 7.7・7.8。実機・launch は使われていない）
+## `so_arm101_ik` の P1（2026-11-13。ユーザーの承認。`docs/design/analytic_diff_plan.md` 7.7・7.8。実機・launch は使われていない）
 
 - **作ったもの**（新規のみ。既存のコードは変更していない）: `src/so_arm101_ik/`（`package.xml`、`CMakeLists.txt`、`so_arm101_ik/{__init__,urdf_kinematics,analytic_ik}.py`、`test/{test_constants,test_fk_chain,test_ik_roundtrip}.py`）。URDF の鎖の FK と `derive_constants`、roll を含む閉じた式の FK、roll = 0 の解析 IK。依存は 7.7 の承認どおり（`python3-numpy`、試験は `ament_index_python`・`so_arm101_description` ほか）。
 - **ビルド**: `colcon build --packages-select so_arm101_ik --symlink-install`（`/opt/ros/humble/setup.bash` と `install/setup.bash` を source。ほかのパッケージはビルドしていない）。`find install -xtype l` は 0 件。`install/so_arm101_ik` は `local/lib/python3.10/dist-packages/so_arm101_ik{,-0.1.0-py3.10.egg-info}`（`.py` 3 つは symlink）と `share/`（ament_index、colcon-core、cmake、environment、hook、`package.xml`、`local_setup.*`、`package.*`）。
@@ -2369,20 +2369,20 @@ gen 6_feetech_rw_probe  use_fake_hardware:=false hardware:=feetech serial_port:=
 - **事後承認（ユーザー）**: FK は roll を含め IK は roll = 0 だけにしたこと（7.1 を 7.7 で置き換え）、除く条件に radial < 0.01 m を足したこと（ランダムの約 28%。別の試験あり）、表の外の許容（pan の回転の符号の試験 2 µm ほか。一覧は 7.8）。
 - 次: P2（roll を含む IK、7.1）、P3（`tools/ik_model_check.py`、モックの MoveIt の FK との比較）。
 
-## `so_arm101_ik` の P2 の計画（2026-11-13。ユーザーの承認。`docs/analytic_diff_plan.md` 7.9。実機・launch は使われていない）
+## `so_arm101_ik` の P2 の計画（2026-11-13。ユーザーの承認。`docs/design/analytic_diff_plan.md` 7.9。実機・launch は使われていない）
 
 - **出発点は差分モードの起点にならない**: 出発点（elbow +1.6901、先端の z 33.9 mm）は床の規則（45 mm）より低く、折りたたみの特異点の近く（|D| = 0.987）にあるため、差分モードの起点にならない。差分モードは、T のような姿勢へ移ってから始める。（根拠 [事実。スクラッチ計算]: 出発点の先端は (217.2, 17.7, 33.9) mm、pitch −35.2°。先端を 3 mm 動かすと関節が最大 0.14 rad（x 方向）動く。T は 3 mm で 0.02〜0.026 rad。）
 - **roll は閉じた式で解く**（反復なし。往復 1e-12 rad）。2 つの枝で pan・roll は同じなので、枝の選び方は P1 のまま。
 - **範囲外の出発点**: IK の関数は `q_min`・`q_max` を引数に（既定は厳密）。差分モードは厳密な範囲＋入口で拒否。読み取りの道具だけ ε = 0.02 rad。校正の範囲は使わない（URDF・MoveIt の範囲と食い違うため）。
 
-### `so_arm101_ik` の P2 の実装（2026-11-13。コミット `3cbba67`。`docs/analytic_diff_plan.md` 7.10。実機・launch は使われていない）
+### `so_arm101_ik` の P2 の実装（2026-11-13。コミット `3cbba67`。`docs/design/analytic_diff_plan.md` 7.10。実機・launch は使われていない）
 
 - roll を閉じた式で解く IK、IK の範囲の引数（既定は厳密）を実装。変更は `src/so_arm101_ik/` の 5 ファイルだけ（`analytic_ik.py`、`CMakeLists.txt`、`test_ik_roundtrip.py`（1 試験の置き換え）、`test_ik_roll.py`・`test_ik_limits.py`（新規））。
 - `colcon test`（全パッケージ）: **320 件、失敗 0**（bringup 47、calibration 73、description 2、hardware 105、moveit_config 0、ik 93 = pytest 64 + lint 19 + CTest の要約 10）。新規の試験は 12 + 7 = 19 件（途中の「13 件」は数え違い）。
 - P1 の値（roll = 0 の退行の試験）は `4aadc04` の `analytic_ik.py` から、スクラッチで作って試験に数値で書き込んだ（手順は 7.10）。
 - 次: P3（モックの MoveIt の FK との比較。実機を使っていないことの確認後）。
 
-## `so_arm101_ik` の P3（2026-11-13。コミット `1d73be8`。`docs/analytic_diff_plan.md` 7.11。ユーザーが「実機・launch は使っていない」と返答した後にモックを起動）
+## `so_arm101_ik` の P3（2026-11-13。コミット `1d73be8`。`docs/design/analytic_diff_plan.md` 7.11。ユーザーが「実機・launch は使っていない」と返答した後にモックを起動）
 
 - **作ったもの**: `so_arm101_ik/model_check.py`、`tools/ik_model_check.py`（読み取りだけ）、`test/data/moveit_fk.csv`（MoveIt の FK の fixture 105 行。`urdf_sha256` 279b8e7d…ac18、MoveIt 2.5.10、2026-11-13T14:05:38Z）、試験 3 つ（27 件）。`CMakeLists.txt` は試験名の追加だけ、`test_fk_chain.py` は NAMED_POSES の改名（`start (C3, old)`）と追加（`start (W1)`）だけ。新しい依存なし。
 - **MoveIt との一致**: 鎖の FK と MoveIt は最大 3e-13 mm、解析 FK と MoveIt は最大 0.0044 mm（rms 0.0019 mm）、pitch は最大 1.26e-5 rad（許容 4e-5 rad は事後承認）。`robot_description` の突き合わせも一致。
@@ -2393,47 +2393,47 @@ gen 6_feetech_rw_probe  use_fake_hardware:=false hardware:=feetech serial_port:=
 - **CLAUDE.md の直し**: daemon の行（`--no-daemon`、daemon に触らない）、git の操作の規則、launch の「前景」の定義（`&` を使わず `run_in_background` で `exec`。`SigIgn` の確認）。
 - 次: P4（`DiffMode`）。
 
-## `so_arm101_ik` の P4（2026-11-15。コミット `e16bc0a`。`docs/analytic_diff_plan.md` 7.12・7.13。実機・launch は使われていない。モック・ノードは起動していない）
+## `so_arm101_ik` の P4（2026-11-15。コミット `e16bc0a`。`docs/design/analytic_diff_plan.md` 7.12・7.13。実機・launch は使われていない。モック・ノードは起動していない）
 
 - **作ったもの**: `so_arm101_ik/diff_mode.py`（`DiffMode`。解析 IK の差分モードの純粋な計算。numpy と標準ライブラリだけ、時計・ROS・I/O なし）、`test/test_diff_mode.py`（47 件）、`test/test_diff_mode_safety.py`（12 件）、`CMakeLists.txt` の試験名の追加。ほかのファイル（`analytic_ik.py`・`model_check.py`・`package.xml`・`tools/`）は変更なし。
 - **`colcon test`（全パッケージ）: 426 件、失敗 0**（bringup 47、calibration 73、description 2、hardware 105、moveit_config 0、**ik 199** = pytest 151 + lint 33 + CTest の要約 15。前は 359・ik 132。ik の増分 +67 = pytest +59、lint +6、CTest +2）。numpy 1.21.5（`python3 -s`）と 1.26.4 の両方で pytest 151 件が通過。
-- **試験が落ちることの確認**: 守りを 1 つずつ外した 10 個の変更（スクラッチの写し）で、対応する試験が落ちた（`docs/analytic_diff_plan.md` 7.13 の表）。
+- **試験が落ちることの確認**: 守りを 1 つずつ外した 10 個の変更（スクラッチの写し）で、対応する試験が落ちた（`docs/design/analytic_diff_plan.md` 7.13 の表）。
 - **計画から変えた点（ユーザーの事後承認）**: `step` の `AT_LIMIT` は境界に触れていれば（`TOUCH = 1e-6`）、`NO_PROGRESS = 1e-7` rad、`StartRefused` の理由コード `NO_BRANCH`・`NOT_SETTLED`、出発点の拒否は 3 つ、`verify_command` の `target`（省略可。`step` の 1 か所の呼び出しは渡している）。`NOT_SETTLED` の閾値は `max_windup`（0.06 rad。推測）と同じ。
 - **計画の訂正**: 7.12.4 の「T で q3 の差を折り返すと 3.625 rad」は折り返す前の値（折り返した後は 2.659 rad = 2·acos(0.239)。5 関節の 2-ノルムは折り返した後 3.703、折り返す前 4.447）。元の記述は残し、訂正を付けた。
 - **P5 に残したこと**: 起点を固定（アンカー）にするか（`LIMITED_DONE` の後の `start` のやり直しで、0.03 m の球をつないで遠くへ行ける）、最初の実機の `max_dq`（0.03 rad）、abs(D) の上限（0.99）の見直し。P6: VR の連続の指令での `max_steps`・`max_reversals`。
 - 次: P5（送り先。実機の確認 7.3）。
 
-## `so_arm101_ik` の P5（2026-11-15。コード: コミット `10e3a6f`、docs: コミット `bdb4871`（と、記載の直しのコミット）。`docs/analytic_diff_plan.md` 7.14・7.15。実機は使われていない。モックの確認 1〜7 は実施済み）
+## `so_arm101_ik` の P5（2026-11-15。コード: コミット `10e3a6f`、docs: コミット `bdb4871`（と、記載の直しのコミット）。`docs/design/analytic_diff_plan.md` 7.14・7.15。実機は使われていない。モックの確認 1〜7 は実施済み）
 
-- **作ったもの**: `so_arm101_ik/step_runner.py`（純粋な補助と `StepLoop`。ROS・時計・I/O なし）、`tools/diff_mode_run.py`（ROS の入出力だけ。**実機を動かす。ユーザーだけが実行**）、試験 3 つ（`test_step_runner.py` 17、`test_step_loop.py` 27、`test_diff_mode_run_static.py` 9）、`CMakeLists.txt` の試験名 3 つの追加、手順書 `docs/diff_mode_real_check.md`（V0〜V8）。`diff_mode.py` ほか既存のコードは変更なし。新しい依存なし。
+- **作ったもの**: `so_arm101_ik/step_runner.py`（純粋な補助と `StepLoop`。ROS・時計・I/O なし）、`tools/diff_mode_run.py`（ROS の入出力だけ。**実機を動かす。ユーザーだけが実行**）、試験 3 つ（`test_step_runner.py` 17、`test_step_loop.py` 27、`test_diff_mode_run_static.py` 9）、`CMakeLists.txt` の試験名 3 つの追加、手順書 `docs/records/diff_mode_real_check.md`（V0〜V8）。`diff_mode.py` ほか既存のコードは変更なし。新しい依存なし。
 - **`colcon test`（全パッケージ）: 498 件、失敗 0**（bringup 47、calibration 73、description 2、hardware 105、moveit_config 0、**ik 271** = pytest 212 + lint 41 + CTest の要約 18。前は 426・ik 199。モックの確認の後に、確認の行バッファ・ワインドアップの記録・Ctrl-C の表示の試験を足して 490 → 498）。numpy 1.21.5・1.26.4 の両方で新しい pytest 53 件が通過。守りを 1 つずつ外した 25 個の変更（リポジトリの外の写し）で、対応する試験が落ちた。
 - **計画から変えた点**: `HOLD` は `--auto` でなくても Enter を求める（ユーザーの事後承認）。ほか 7.15 の表。
 - **`--offset` の起点（ユーザーの決定: `FK(q_meas)`。V3 の offset は 5 mm）**: T で `FK(q_meas)` と `FK(q_desired)` が 5.56 mm 離れているため、起点が `FK(q_meas)` のとき V3 の 2 mm は不感帯（3 mm）の内側で何も送られない（推奨: V3 を 5 mm に変える）。詳細は 7.15 の 7。決まるまで、起点のコードとモックの確認は保留。
-- 次: ユーザーが `docs/diff_mode_real_check.md` で実機の確認（V1 → V2a〜V2c → V3 → V3b → V8）。その後に、カメラの段の前の「解析 IK で関節の目標を出して MoveIt で動かす道具」の計画。
+- 次: ユーザーが `docs/records/diff_mode_real_check.md` で実機の確認（V1 → V2a〜V2c → V3 → V3b → V8）。その後に、カメラの段の前の「解析 IK で関節の目標を出して MoveIt で動かす道具」の計画。
 
-### P5 の範囲の変更と記録（2026-11-15。ユーザーの方針。`docs/analytic_diff_plan.md` 7.15 の 8〜11）
+### P5 の範囲の変更と記録（2026-11-15。ユーザーの方針。`docs/design/analytic_diff_plan.md` 7.15 の 8〜11）
 
 - **`--offset` の起点は `FK(q_meas)`（ユーザーの決定）**。V3 の offset は +x 5 mm、続けて −x 5 mm（不感帯 3 mm の内側では何も送られないため）。V3 は `--max-steps 1` なので、`Outcome` が `LIMITED`（`MAX_STEPS`）で終わるのが正常。目標が不感帯の内側のときの表示を `tools/diff_mode_run.py` に足した（件数は変わらない）。
 - **方針**: 大きな移動は MoveIt の姿勢の目標（経路計画）が基本（障害物がないときは絶対目標も使う）。一回で送ったときの誤差は 1 cm 程度まで許容。カメラも含めた誤差は 5 cm 以下の見込み（ユーザーの見立て。[推測]）。細かい補正は俯瞰カメラの画像との差分で `DiffMode` を回す（ハンドカメラは別途検討）。**画像なしで、実機で ±3 mm に追い込む確認はしない**。
-- **実機の確認は V1、V2a〜V2c、V3、V8 だけ**。V4〜V6（追い込み・MoveIt 経由との比較）は取りやめ、V7 は V3 の記録の整理だけ。目的は「積み上げでサーボが実際に動くか」をカメラの誤差と混ぜずに確かめること。手順書 `docs/diff_mode_real_check.md` に反映済み。
+- **実機の確認は V1、V2a〜V2c、V3、V8 だけ**。V4〜V6（追い込み・MoveIt 経由との比較）は取りやめ、V7 は V3 の記録の整理だけ。目的は「積み上げでサーボが実際に動くか」をカメラの誤差と混ぜずに確かめること。手順書 `docs/records/diff_mode_real_check.md` に反映済み。
 - **リリース時の整理の対象**: `moveit` 経路は、実機では使わない（送り先は `direct`）が、道具に残してコミットする。対象は `tools/diff_mode_run.py` の `MoveItSender`・`--route moveit`・`--moveit-tolerance`、`step_runner.py` の `build_plan_goal_spec`・`PlanGoalSpec`・`check_planned_trajectory`・`TrajPoint`・`PlanCheck`・`trajectory_speeds`・関連の定数、関連の試験。削除するときは `git rm`（承認を得て、戻すためのコミットをここに書く）。
 - **カメラの段の検討事項（P5 では実装しない）**: (1) `DiffMode` の誤差の出どころを `FK(q_meas)` からカメラで測った先端の位置へ差し替えられる形にする。(2) 距離の上限（0.03 m、硬い上限 0.05 m）とカメラも含めた誤差の見込み（最大 5 cm）の関係を見直す。(3) 大きな移動の IK は MoveIt の IK を使わず、解析 IK（`so_arm101_ik`）で関節の目標を出し、MoveIt には関節の目標だけを渡して経路計画させる（ユーザーの決定。MoveIt の IK は姿勢の計算が破綻しやすい。この方式が有効なことはユーザーが確認済み）。道具としての実装は、カメラの段より前の別の計画で行う。(4) `DiffMode`（`direct`）から MoveIt の移動へ切り替えるとき、積み上げた分（最大 0.06 rad）が解けて弱い垂れが出うる（[推測]）。
 
-### P5 のモックの確認 1〜7（2026-11-15。`docs/analytic_diff_plan.md` 7.15 の 12。実機は使われていない）
+### P5 のモックの確認 1〜7（2026-11-15。`docs/design/analytic_diff_plan.md` 7.15 の 12。実機は使われていない）
 
 - `mock:=true use_rviz:=false`、ROS_DOMAIN_ID=87。前景で `exec`、PID 31910、`kill -INT` だけで停止。停止後の `ps` と `ros2 node list --no-daemon`（domain 87）は空。`move_group` の exit −11 は既知。3a の一回限りの送信・T への移動・補助の確認は、リポジトリの外のスクラッチ（コミットしない）。
 - **分かったこと**: `controller_state` は 25 Hz（`reference` と `desired` は一致）。MoveIt の計画は `/joint_states`（測定）から始まる（0.0265 rad の手前止まりを重ねると、4 回中 4 回 `FIRST_DESIRED` で実行されない）。direct・moveit とも送信できる。計画の軌道の最大の速さは 0.04〜0.24 rad/s（elbow +0.02〜+0.6 rad）で、0.1 rad/s は小さな移動では内側（7.14.3 の「ほぼ必ず拒否」は正しくなかった）。排他（JTC のアクティブなゴール）と Ctrl-C（進行中のゴールは取り消されず指令まで進む）は想定どおり。出発点では `START_REFUSED`（`JOINT_LIMIT`・`FLOOR`・`FLOOR_MEASURED`）。
 - **道具の不具合 2 件を直した**: 確認の入力のバッファ（閉じていないパイプで 2 行目の Enter を見逃す）、Ctrl-C の表示（進行中のゴールを出す）。
 - **V3 の合格の基準を訂正**: モックでは 5 mm の offset の 1 ステップのあと残り 2.7 mm（不感帯 3 mm の内側）で `CONVERGED`。`LIMITED`（`MAX_STEPS`）か `CONVERGED` のどちらも正常。必ず `MAX_STEPS` にするなら offset 8 mm（ユーザーの判断）。
 
-### P5 の追加（2026-11-15。ユーザーの指示。`docs/analytic_diff_plan.md` 7.15 の 14〜16）
+### P5 の追加（2026-11-15。ユーザーの指示。`docs/design/analytic_diff_plan.md` 7.15 の 14〜16）
 
 - **V3b を追加**: 実機の段は V1、V2a〜V2c、V3、V3b、V8。V3b は +x 8 mm を `--max-steps 4`・1 ステップごとに Enter、続けて −x 8 mm。合格は `REFUSED`・WARN・異音なし、2 歩目以降の `q_cmd` が前回の `q_desired` に積み上がっていること、「先端の動き ÷ δ」とワインドアップ（CSV の `windup_after`）の記録。`CONVERGED` まで行かなくても失敗にしない。V7 は V3・V3b の記録の整理。
 - **確認の行バッファ**を `step_runner.py` の `LineReader`・`confirm_answer` に移し、試験を足した（`n` など・EOF・30 秒の無入力で送らない、まとめて届いた複数行は 1 回の確認で 1 行だけ使う）。守りを外す確認（リポジトリの外の写し）7 個で、対応する試験が落ちた。
 - **未確認（確認を足さず記録）**: `moveit` の Ctrl-C、`MoveGroup`・`ExecuteTrajectory` の status にアクティブなゴールがあるとき。**リリース時の整理（`moveit` 経路）の対象に加える**。
 - **`controller_state` は 25 Hz**（`state_publish_rate: 50` ではなく `update_rate: 25` に揃う）。古さの検査 0.3 秒は周期の 7.5 倍で、変更しない。
 
-## `so_arm101_ik` の実機の確認 V1〜V8（2026-11-15。V7 の整理。結果は `docs/analytic_diff_plan.md` 7.16、手順書は `docs/diff_mode_real_check.md`。コードは変更していない）
+## `so_arm101_ik` の実機の確認 V1〜V8（2026-11-15。V7 の整理。結果は `docs/design/analytic_diff_plan.md` 7.16、手順書は `docs/records/diff_mode_real_check.md`。コードは変更していない）
 
 実機はユーザーが動かした。Claude は CSV・ログ・bag を読み取りだけで整理した（実機・launch・ros2 コマンド・daemon は使っていない）。**以下の材料は git 管理外**（`~/so_arm101_check/`）で、タグやコミットからは戻せない。CSV と .log の全文はここに写さない（今回は削除・書き換えをしないため）。代わりに、パス・大きさ・sha256 を控える。
 
@@ -2495,11 +2495,11 @@ V7 の解析スクリプト（extract.py、analyze.py、events.py、resid.py）�
 ### リリース前の整理の項目に追加
 
 - `tools/diff_mode_run.py` の `record:`・`exit:`・不感帯の表示・`interrupted:` の `print` に `flush=True` を付けるか検討する（確認の表示とステップの表示は既に flush している。`tee` につないでも確認はため込まれない。実機では `python3 -u` で実行した）。今回はコードを変更していない。
-- 手順書（`docs/diff_mode_real_check.md`）の `moveit` 経路・`--auto` の記述は、`moveit` 経路の整理と合わせて見直す（既存の項目）。
+- 手順書（`docs/records/diff_mode_real_check.md`）の `moveit` 経路・`--auto` の記述は、`moveit` 経路の整理と合わせて見直す（既存の項目）。
 
 ## `so_arm101_ik` の大きな移動の道具（`tools/ik_move_run.py`。実装とモックの確認。2026-11-15）
 
-計画・結果・手順は `docs/large_move_plan.md`（16 章が結果）と `docs/large_move_real_check.md`。実機は使われていない（モックだけ。`ROS_DOMAIN_ID=87`）。コードは変更していない（この節は記録だけ）。
+計画・結果・手順は `docs/design/large_move_plan.md`（16 章が結果）と `docs/manual/large_move_real_check.md`。実機は使われていない（モックだけ。`ROS_DOMAIN_ID=87`）。コードは変更していない（この節は記録だけ）。
 
 - **コミット**: `9464d65`（計画）、`72ffa2e`（段 1: `ik_move.py`、試験 3 つ、`tools/ik_move_run.py`、`CMakeLists.txt`）、`a8c6ca0`（段 A: Ctrl-C の行、`ALREADY_AT_GOAL`）。
 - **件数**: `colcon test` 全体 591 件、失敗 0（ik 364 = pytest 294 + lint 49 + CTest 21）。見込み（約 565）との差の理由は 16.2（守りごとに試験を分けたこと、`parametrize`、守りを外す確認で見つかった穴を塞ぐ試験）。
@@ -2507,7 +2507,7 @@ V7 の解析スクリプト（extract.py、analyze.py、events.py、resid.py）�
 - **実機で見る点**: 着いた点（測定）は、測定の床の余裕 3 mm と手前止まり 7.39 mm、desired と測定の差の余裕 0.026 rad の 2 つで保証されない。M3' は elbow が開く向きに約 0.61 rad 動くので、`SHORT` になる可能性がある（16.9）。
 - **材料（git 管理外。`/tmp` の下なので再起動で消えうる）**: `/tmp/claude-1000/-home-hirok-ros2-so-arm101/e1755a91-8ede-4d9e-bc80-0ab14d9b0d83/scratchpad/` の `mut.sh`・`mut2.sh`・`mut3.sh`（守りを外す確認）、`mut_result.txt`・`mut_result2.txt`、`stage2/`（`place.sh`、`tool.sh`、`killer.sh`、モックのログ、`b/`・`b2/`・`c/`・`d/`・`e/` の CSV）。必要なら `~/so_arm101_check/` に写す（まだ写していない）。
 
-## `so_arm101_ik` の大きな移動の道具の実機の確認 M0〜M3'（2026-11-15。結果は `docs/large_move_plan.md` 17 章、手順書は `docs/large_move_real_check.md`。docs だけのコミット。`colcon test` は省略。コードは変更していない）
+## `so_arm101_ik` の大きな移動の道具の実機の確認 M0〜M3'（2026-11-15。結果は `docs/design/large_move_plan.md` 17 章、手順書は `docs/manual/large_move_real_check.md`。docs だけのコミット。`colcon test` は省略。コードは変更していない）
 
 実機はユーザーが動かした（19:48〜20:13）。Claude は CSV・ログ・bag を読み取りだけで整理した（実機・launch・ros2 の起動・daemon は使っていない。bag の最後の `/joint_states` は、sqlite3 を読み取り専用で開く Python で読み、スクリプトは `/tmp/claude-1000/-home-hirok-ros2-so-arm101/f9eb61c8-d58c-464f-9c31-40d04fca3734/scratchpad/last_js.py`、出力は同じ場所の `last_js.out`）。**以下の材料は git 管理外**（`~/so_arm101_check/large_20261115_M/`）で、タグやコミットからは戻せない。CSV・ログの全文は写さず、sha256 と要点だけを控える。
 
@@ -2535,7 +2535,7 @@ V7 の解析スクリプト（extract.py、analyze.py、events.py、resid.py）�
 
 - `bag_M`: sqlite3、期間 993.10 秒（19:54:52.656〜20:11:25.756）、総数 74,484 件。`/joint_states`（`sensor_msgs/msg/JointState`）49,656 件、`/arm_controller/controller_state`（`control_msgs/msg/JointTrajectoryControllerState`）24,828 件。
 
-### 結果の要点（詳細は `docs/large_move_plan.md` 17 章）
+### 結果の要点（詳細は `docs/design/large_move_plan.md` 17 章）
 
 - M0（読み取り専用）: `START_REFUSED`（exit 3）。`START_FLOOR_MEASURED`（z = 0.0307 m）と `MOVE_JOINT_TOO_FAR` 3 件。送った数 0。
 - M2・M2 の戻し・M3'・M3' の戻しの 4 回とも `REACHED`（誤差 6.38・4.00・7.05・3.57 mm）。計画の終点のずれ（last vs goal）は 0.00069〜0.00093 rad。着いた点の z − 0.045 は +10.2〜+11.2 mm、desired − q_meas の最大は 0.0368 rad。**4 回とも DiffMode の開始の条件を満たしたが、一般の保証ではない。** M3' は `SHORT` にならなかった（16.9 の推測は外れた）。
@@ -2547,11 +2547,11 @@ V7 の解析スクリプト（extract.py、analyze.py、events.py、resid.py）�
 - (i) pan は指令との差が約 5 tick（約 0.0077 rad）だと動かなかった（M2・M2 の戻し）。**[推測]** 重力のかからない関節でも、小さな差は詰まらない。
 - (ii) `--joints-deg` のとき GOAL の行に `candidates=0` と出る（IK を解いていない印。`ik_move.py:238`・`241-244`。表示の改善はリリース時の整理で検討）。
 
-## `so_arm101_camera` の C1-a（2026-11-16。コード: コミット `6cd918c`。計画は `docs/camera_stage_plan.md`。実機・launch・RealSense は使っていない）
+## `so_arm101_camera` の C1-a（2026-11-16。コード: コミット `6cd918c`。計画は `docs/design/camera_stage_plan.md`。実機・launch・RealSense は使っていない）
 
 ### 要点
 
-- 新しいパッケージ `src/so_arm101_camera/`（ament_cmake と ament_cmake_python。MIT）。`launch/camera.launch.py`、`config/realsense.yaml`（読む相手は rs_launch.py。3 値）、`config/apriltag.yaml`（読む相手は apriltag_node。旧の値）、`so_arm101_camera/camera_config.py`、`test/test_camera_config.py`。`docs/third_party.md` に「実行時に使う apt パッケージ（配布しない）」の節を足した。bringup・ik・ほかの既存パッケージ・MoveIt の設定は変えていない。
+- 新しいパッケージ `src/so_arm101_camera/`（ament_cmake と ament_cmake_python。MIT）。`launch/camera.launch.py`、`config/realsense.yaml`（読む相手は rs_launch.py。3 値）、`config/apriltag.yaml`（読む相手は apriltag_node。旧の値）、`so_arm101_camera/camera_config.py`、`test/test_camera_config.py`。`docs/reference/third_party.md` に「実行時に使う apt パッケージ（配布しない）」の節を足した。bringup・ik・ほかの既存パッケージ・MoveIt の設定は変えていない。
 - 検査と換算（未宣言の引数の検査、extrinsics の検査と TF の引数の作成、yaml の変換）は camera_config.py だけに書き、camera.launch.py はそれを呼ぶだけ（試験したコードと実際に動くコードが同じ）。未宣言の引数の検査は bringup.launch.py:59-86 の複製で、出どころは camera_config.py のコメントに書いた。
 - extrinsics_file の扱い: 既定のパスでファイルが無いときは TF を出さずログを 1 行。既定以外のパスを指定してファイルが無いとき、およびファイルはあるが中身が不正なとき（キーの欠け・余分、要素数、数値でない・NaN・inf、クォータニオンのノルムが 1 から 1e-3 を超えて離れている）は、どのノードも起動する前にエラーで止まる。ノルムの許容値 1e-3 は**推測の値**（打ち間違いや壊れた値を見つけるため）。検査の後に正規化してから TF の引数に渡す（コミット `d2b497b`）。yaml の形は C1 で決めた `translation_m`（3 要素）と `quaternion_xyzw`（4 要素）で、C3 がこの形で書く。
 - `ros2 launch so_arm101_camera camera.launch.py --show-args` の表示は 2 個だけ（use_apriltag、extrinsics_file）。rs_launch の引数は出ない。
@@ -2566,7 +2566,7 @@ V7 の解析スクリプト（extract.py、analyze.py、events.py、resid.py）�
 
 - 6 通りの `.urdf` の sha256（先頭 16 桁）は、記録済みの基準（上の「新しい基準」）と一致した: 1・2 `d8eebdcd27762b2b`、3 `f8dc8da49a238a75`、4 `088bdfa09bdeb0ca`、5 `c5a19e7a006e269c`、6 `1461b070b550512d`。`.err` は 6 つとも `37d255df752f8d3d`（基準と一致）。
 - `~/so_arm101_check/urdf_after/` は、コミット `5b35507`（2026-11-12。ドライバの 1 周期の変化量の上限 `max_joint_speed` などを足した）より前の保存物で古い。3〜6 番は、`<param name="max_joint_speed">0.75</param>` が無い分だけ今の出力と違う。基準としては使わない。
-- 実装の前の gen_rd6.sh の出力は取っておらず、実装の後に 1 回だけ取って、記録済みの基準と比べた。xacro の側は変えていない（追跡ファイルの変更は docs/third_party.md だけ）ので、前後で同じ内容になる。
+- 実装の前の gen_rd6.sh の出力は取っておらず、実装の後に 1 回だけ取って、記録済みの基準と比べた。xacro の側は変えていない（追跡ファイルの変更は docs/reference/third_party.md だけ）ので、前後で同じ内容になる。
 
 ### そのほか
 
@@ -2576,9 +2576,9 @@ V7 の解析スクリプト（extract.py、analyze.py、events.py、resid.py）�
 ### 未確認（C1 の実機で見る）→ 2026-11-16 に C1 で確認済み、問題なし（下の「C1 の実機の確認」）
 
 - **[C1 で確認済み、問題なし。警告 0 件]** rs_launch.py が、自分の知らない launch 引数を警告する（rs_launch.py:124-126）のを、`GroupAction(forwarding=False)` で防げたか。起動しない評価では確かめていない。実機の起動の画面で、黄色の警告の有無を見る。警告だけで動作は変わらない。
-- **[C1 で確認済み、問題なし。Built with・Running with とも 2.58.4。maps は 2.58.4 だけ]** ros-humble-librealsense2 2.58.4 と Intel の librealsense2 2.56.5 が混ざって読み込まれないか（ドライバの Built with と Running with の 2 行。4 章）。2 つの版の出どころは `docs/camera_stage_plan.md:170-171` の表（前のセッションで ls・cat・grep で調べた結果）。今回のセッションでは版を確かめていない。混在するかは [推測] 段階の見立てで、実機のログで確かめる。
+- **[C1 で確認済み、問題なし。Built with・Running with とも 2.58.4。maps は 2.58.4 だけ]** ros-humble-librealsense2 2.58.4 と Intel の librealsense2 2.56.5 が混ざって読み込まれないか（ドライバの Built with と Running with の 2 行。4 章）。2 つの版の出どころは `docs/design/camera_stage_plan.md:170-171` の表（前のセッションで ls・cat・grep で調べた結果）。今回のセッションでは版を確かめていない。混在するかは [推測] 段階の見立てで、実機のログで確かめる。
 
-## C1 の実機の確認（2026-11-16。ユーザーが実施し、すべて合格。記録のみ。docs だけ。手順書は `docs/camera_real_check.md`。コード・設定は変えていない）
+## C1 の実機の確認（2026-11-16。ユーザーが実施し、すべて合格。記録のみ。docs だけ。手順書は `docs/records/camera_real_check.md`。コード・設定は変えていない）
 
 ファイルから読んで確かめた値は「ファイル」、保存ファイルが無い値は「ユーザーの報告」と書く。
 
@@ -2635,7 +2635,7 @@ V7 の解析スクリプト（extract.py、analyze.py、events.py、resid.py）�
 
 - `exit=1`（ユーザーの報告）。表示（ファイル C1-3_launch.log）: `[ERROR] [launch]: Caught exception in launch (see debug for traceback): extrinsics_file /tmp/so_arm101_no_such_extrinsics.yaml does not exist`。ドライバは起動していない（`Launching as Normal ROS Node` の行なし）。
 
-### 手順書の直し（`docs/camera_real_check.md`。元の記述は残し、「2026-11-16 の実機で直した」と書いた）
+### 手順書の直し（`docs/records/camera_real_check.md`。元の記述は残し、「2026-11-16 の実機で直した」と書いた）
 
 - C1-1c と共通の約束: `ros2 topic hz` は `--no-daemon` を受け付けない（exit=2）ので外した。
 - C1-1d: `/tf_static` は `--once` を付け、ファイルに受けてから `grep frame_id | paste - - | sort | uniq -c` する形に直した（元の形では表が空）。
@@ -2648,7 +2648,7 @@ V7 の解析スクリプト（extract.py、analyze.py、events.py、resid.py）�
 
 ## C2 の姿勢と範囲の検討（D2・D3。2026-11-16。オフラインの計算。記録のみ。docs だけ。コード・設定は変えていない）
 
-詳細は [`docs/camera_pose_study.md`](camera_pose_study.md)。計算は so_arm101_ik の関数の import だけ（ROS・実機・カメラは使っていない）。スクリプトと出力は `~/so_arm101_check/camera_20261116_D2D3/`（git の外。sha256 の対応は camera_pose_study.md の 7 章）。
+詳細は [`docs/design/camera_pose_study.md`](camera_pose_study.md)。計算は so_arm101_ik の関数の import だけ（ROS・実機・カメラは使っていない）。スクリプトと出力は `~/so_arm101_check/camera_20261116_D2D3/`（git の外。sha256 の対応は camera_pose_study.md の 7 章）。
 
 - 決定（ユーザー）: D2 は pitch −30°・roll 0（見え方が悪ければ −15° に切り替える。そのときは別に相談）。D3 は 70×120 mm の 2×3 を 2 層、dz 0.08 の 12 点。中心 (0.280, 0.040, 0.100) m、点の x は 0.245 と 0.315、y は −0.020・0.040・0.100、2 層の z は 0.060 と 0.140。
 - 事実: pitch −91° の z の上限は 0.078 m（計画 7 章の約 0.12 m は誤り。camera_stage_plan.md に訂正の注記）。−91° では 12 点の箱が通らない。
@@ -2659,7 +2659,7 @@ V7 の解析スクリプト（extract.py、analyze.py、events.py、resid.py）�
 - 仮定: カメラ A (0.50, 0.30, 0.60) m は、2026-11-15 にユーザーがチャットで報告した旧の起動コマンドの概算（ファイルにはない）。static_transform_publisher の角度の読み（yaw・pitch・roll）は help に出ない推測。
 - 残課題: tag_mount.yaml のフレームとノギスで測る場所、C2-b の手順書に「12 点すべてでタグが見えることの確認」の段、C2-a の記録の道具で複数フレームの平均（推測）。
 
-## C2-a の記録の道具（2026-11-16。コード: コミット `832b882` と `7ae0fbc`。計画は `docs/camera_stage_plan.md` 8 章。実機・カメラ・launch は使っていない。モックの通しは ROS_DOMAIN_ID=87 の合成の発行器）
+## C2-a の記録の道具（2026-11-16。コード: コミット `832b882` と `7ae0fbc`。計画は `docs/design/camera_stage_plan.md` 8 章。実機・カメラ・launch は使っていない。モックの通しは ROS_DOMAIN_ID=87 の合成の発行器）
 
 「事実」は実行して確かめたこと、「推測」は値や見立て。
 
@@ -2716,9 +2716,9 @@ V7 の解析スクリプト（extract.py、analyze.py、events.py、resid.py）�
 - コミット `f566392`: `tag_mount.yaml` に測定値 `[-0.038, 0.0, -0.062]` と `measured_note` を書き、`test_tag_mount.py` の 2 試験を直した（旧 `test_the_shipped_file_is_not_measured_and_is_refused` → 新 `test_the_shipped_file_is_measured_and_loads`、旧 `test_the_shipped_file_is_valid_once_a_measurement_is_given` → 新 `test_the_shipped_file_without_its_measurement_is_refused`）。camera は 218 件・失敗 0。null の拒否は `test_null_measurement_is_refused` が tmp の中身で守る。
 - 段 1b（ROS_DOMAIN_ID=87、`--investigate` だけ）の結果: `front 38.0 mm, up 55.7 mm, left 0.0 mm` と `front 38.0 mm, up 62.0 mm, left 0.0 mm` の 2 行のあと `exit=5`。src と install の `tag_mount.yaml` の sha256 は一致（`51fc015e476340de33a3a3c1577059aaed0145959c9abaa54273bb296c1044fa`）。
 - install 側の `config/tag_mount.yaml` は symlink ではなくコピー（`ls -l` で通常のファイル）。yaml を直したらビルドが要る。C3 の道具の書き先（src か install か）を決めるときの材料。
-- C2-b の手順書 `docs/camera_c2_real_check.md`（534 行）。実機の結果はまだ無い（未実施）。
+- C2-b の手順書 `docs/records/camera_c2_real_check.md`（534 行）。実機の結果はまだ無い（未実施）。
 
-## C2 の実機の確認（2026-11-16 17:19〜18:09。ユーザーが実施し、すべて合格。記録のみ。docs だけ。手順書は `docs/camera_c2_real_check.md`。コード・設定は変えていない）
+## C2 の実機の確認（2026-11-16 17:19〜18:09。ユーザーが実施し、すべて合格。記録のみ。docs だけ。手順書は `docs/records/camera_c2_real_check.md`。コード・設定は変えていない）
 
 使ったコード: コミット `86826ad`（`git log -1`）。`tag_mount.yaml` の sha256: `51fc015e476340de33a3a3c1577059aaed0145959c9abaa54273bb296c1044fa`（src と install が一致。`c2_points.csv.meta.yaml` の `identity` とも一致）。
 
@@ -2815,7 +2815,7 @@ V7 の解析スクリプト（extract.py、analyze.py、events.py、resid.py）�
 
 **根拠と、確かめた範囲（elbow の向きと自重）**
 
-- 記録にある根拠: 「開く向き = 自重に逆らう向き。T で elbow・lift は −、重力は + 向き。URDF の質量・重心からの計算」（`docs/accuracy_measurement_plan.md` 9 行）。「出発点・T とも elbow で重力は + 向き（elbow − が開く向き）」（`docs/servo_w3_investigation_plan.md` 41 行・203 行。計算）。「開く向き（自重に逆らう向き）では目標の約 0.04 rad（約 27 tick）手前で止まり、閉じる向きでは約 3 tick」（`docs/inventory.md` 1069 行）。
+- 記録にある根拠: 「開く向き = 自重に逆らう向き。T で elbow・lift は −、重力は + 向き。URDF の質量・重心からの計算」（`docs/design/accuracy_measurement_plan.md` 9 行）。「出発点・T とも elbow で重力は + 向き（elbow − が開く向き）」（`docs/design/servo_w3_investigation_plan.md` 41 行・203 行。計算）。「開く向き（自重に逆らう向き）では目標の約 0.04 rad（約 27 tick）手前で止まり、閉じる向きでは約 3 tick」（`docs/inventory.md` 1069 行）。
 - 範囲: この計算は出発点と T の姿勢だけである。**今回の 13 点の姿勢（特に低い層の elbow 1.3〜1.5 付近、wrist_flex が負の姿勢）で、重力が elbow で + 向きかどうかは確かめていない。** 今回の記録は、elbow が減る向き（上の記録で開く向きと同じ符号）で、手前止まりが出たという事実までである。
 
 **推測（未確認）**
@@ -2841,13 +2841,13 @@ V7 の解析スクリプト（extract.py、analyze.py、events.py、resid.py）�
 - **本番のキャリブの自動化（ユーザーの要望）**: 開始の確認を 1 回だけにして、全点を自動で回し、最後に要約を表示する道具。点ごとの dry-run と Enter の手間をなくす。
   - 各点で、道具が dry-run 相当の検査と計画の検査を自動で行い、通らなければ（IK なし、FAULT、先端の z が 0.045 m 未満、stuck が 0.05 rad 超、タグが見えない、still が 0）その場で止まり、理由を示す。
   - SHORT は、基準内なら記録して続け、要約に点ごとの誤差を出す。
-  - **道具の Ctrl-C は進行中の移動を止めない。** 今の道具と同じく、次の点へ進まないだけである。腕を止めるのは S5・S6 の手順（`docs/camera_c2_real_check.md`）。
+  - **道具の Ctrl-C は進行中の移動を止めない。** 今の道具と同じく、次の点へ進まないだけである。腕を止めるのは S5・S6 の手順（`docs/records/camera_c2_real_check.md`）。
   - 方針: 今日のデータで C3・C4 を行い、キャリブが正しくできることを確かめてから、道具を整理する。ただし C3 で取り直しが要ると分かったら、その前に自動で回す道具を作る。
 - **T で見えない**: T（先端が真下）では、手でも移動でも detections が 0 だった。見える・見えないの境の姿勢は未調査。C3 以降で T が必要になったら、境の姿勢を調べる。
 - **SRAM が電源投入時の値に戻っていた原因**: 不明。次回の起動でも S2 のような値かを `[diag]` で見る。
 - **`Unable to transform` の WARN（102 件）**: カメラの TF が `base_link` につながっていないために出る。C3・C4 でつないだ後に、この WARN が消えるかを確かめる。
 
-## C3-a の道具（2026-11-16。コード: コミット `14ce22d`。計画は `docs/camera_stage_plan.md` の 9.1 と 11 章（注記を追加）。実機・カメラ・launch・モックは使っていない。c2_points.csv での実行はまだしていない）
+## C3-a の道具（2026-11-16。コード: コミット `14ce22d`。計画は `docs/design/camera_stage_plan.md` の 9.1 と 11 章（注記を追加）。実機・カメラ・launch・モックは使っていない。c2_points.csv での実行はまだしていない）
 
 「事実」は実行して確かめたこと、「推測」は値や見立て。
 
@@ -2965,8 +2965,8 @@ elbow の関節角に δ を足して fk_tag を計算し直し、道具と同�
 
 - 換算: `calibration.cpp:122-135` の raw_to_rad は、rad = direction × (raw − center) × 360 / angle_ticks を rad に直したもの。0 rad になる tick は yaml の center（2048 固定ではない）。angle_ticks は yaml の 4095（`follower_calibration.yaml:13`）。direction は 5 関節とも 1（`:15-19`）。
 - Homing_Offset と yaml の eeprom 欄は診断だけ（`sts3215_system.cpp:183-198`。書き込みモードでは違うと起動を拒否）。Min・Max は指令のクランプと異常の判定（`sts3215_system.cpp:970-971`、許容 50 tick は `sts3215_system.hpp:40`）。
-- yaml の center は 5 関節とも (Min + Max)/2 に等しい（apply が `new_center = (new_min + new_max)/2` と書く。`measure.cpp:551`）。LeRobot の DEGREES と同じ決まり（`docs/inventory.md:324`、`docs/third_party.md:15`）。校正の中央の姿勢は Homing_Offset = 実測の中央 − 2047 で 2047 を読む（`measure.cpp:546`、`docs/stage2c_plan.md:15`）。中央の姿勢の手順は「可動範囲のほぼ中央」（`docs/so_arm101_calibration_check.md:187`）。
-- 2047 との差（度）: pan −3.69、lift +2.07、elbow +6.81、wrist_flex +4.92、roll +2.24。URDF の 0 の姿勢を明示した記述は、docs にも履歴にも無い（間接的に `docs/servo_integration_plan.md:168`、`docs/inventory.md:2679`、`docs/original_urdf_plan.md:88・99`。オリジナルの README の孫引きは `:33`・`:99` で、README 自体はリポジトリに無く、読んでいない）。
+- yaml の center は 5 関節とも (Min + Max)/2 に等しい（apply が `new_center = (new_min + new_max)/2` と書く。`measure.cpp:551`）。LeRobot の DEGREES と同じ決まり（`docs/inventory.md:324`、`docs/reference/third_party.md:15`）。校正の中央の姿勢は Homing_Offset = 実測の中央 − 2047 で 2047 を読む（`measure.cpp:546`、`docs/design/stage2c_plan.md:15`）。中央の姿勢の手順は「可動範囲のほぼ中央」（`docs/records/so_arm101_calibration_check.md:187`）。
+- 2047 との差（度）: pan −3.69、lift +2.07、elbow +6.81、wrist_flex +4.92、roll +2.24。URDF の 0 の姿勢を明示した記述は、docs にも履歴にも無い（間接的に `docs/design/servo_integration_plan.md:168`、`docs/inventory.md:2679`、`docs/design/original_urdf_plan.md:88・99`。オリジナルの README の孫引きは `:33`・`:99` で、README 自体はリポジトリに無く、読んでいない）。
 - 仮説 H2047（各関節の真の角度 = q_meas + direction × (center − 2047) × 360 / 4095。`refit_h2047.log`）と H2048: δ（度）は pan +3.69、lift −2.07、elbow −6.81、wrist_flex −4.92、roll −2.24（H2048 は pan +3.60、lift −2.15、elbow −6.90、wrist_flex −5.01、roll −2.33）。
 
 | 項目 | δ = 0 | H2047（5 関節） | H2048（5 関節） | elbow だけ −6.81° |
@@ -3025,7 +3025,7 @@ elbow の関節角に δ を足して fk_tag を計算し直し、道具と同�
 - 確認のコマンドに `python3 -c 1` を 1 回混ぜた（決まり違反。権限の分類器が拒否し、未実行。ユーザーに報告済み。以後は確認のコマンドに Python を混ぜない）。Python の実行は、承認された各スクリプトの 1 回ずつだけ（`diag_scale.py` は 1 回目が途中で止まったので承認を得て 2 回、`predict_height.py`、`lowest_point.py`、`refit_elbow.py`、`refit_h2047.py` は各 1 回）。
 - 実機・シリアルポート・カメラ・launch は、私は使っていない（R1 の起動はユーザー）。ビルドもしていない。colcon test は、docs だけの変更なので省いた。
 
-## J1: 角度の補正値 zero_offset_deg（2026-11-16。コード: コミット `ac5d6b1`。計画は `docs/joint_offset_plan.md` の 8.4 と 9.1。yaml は変えていない。実機・launch・モックは使っていない）
+## J1: 角度の補正値 zero_offset_deg（2026-11-16。コード: コミット `ac5d6b1`。計画は `docs/design/joint_offset_plan.md` の 8.4 と 9.1。yaml は変えていない。実機・launch・モックは使っていない）
 
 - 戻し方: J1 の直前のコミット `d25f6b8` から取り出せる（`git revert` は承認を得てから）。yaml は変えていないので、J1 の時点では実機の挙動は今までと同じ。
 - 変えたもの（hardware のみ）: `calibration.hpp`（`JointCalibration::zero_offset_deg`、`kMaxZeroOffsetDeg`）、`calibration.cpp`（読み込みの検査、`raw_to_rad` に +δ、`rad_to_raw_continuous` に −δ）、試験（`test_conversion.cpp` に 11、`test_sts3215_system.cpp` に 3。後者は `Rig` が yaml のパスを引数に取れるようにした）。`sts3215_system.cpp`・ik・camera・calibration・bringup は変えていない。
@@ -3046,7 +3046,7 @@ elbow の関節角に δ を足して fk_tag を計算し直し、道具と同�
 - 確認のコマンドに、禁止されている Python を 1 回混ぜた（`python -` を誤って書いた。権限の分類器が拒否し、実行されていない）。以後は混ぜない。
 - 実機・シリアルポート・カメラ・launch・モックは使っていない。全体の `colcon build` と、hardware・calibration の `colcon test` は、ユーザーが「実機も launch も動かしていない」と記入したうえで実行した。
 
-## J2: 異常判定の許容（案 B）・クランプの WARN・起動の INFO（2026-11-16。コード: コミット `9adbb50`。計画は `docs/joint_offset_plan.md` の 4 章と 9.1。yaml は変えていない。実機・launch・モックは使っていない）
+## J2: 異常判定の許容（案 B）・クランプの WARN・起動の INFO（2026-11-16。コード: コミット `9adbb50`。計画は `docs/design/joint_offset_plan.md` の 4 章と 9.1。yaml は変えていない。実機・launch・モックは使っていない）
 
 - 戻し方: J2 の直前のコミット `93c4fd8` から取り出せる（`git revert` は承認を得てから）。yaml は変えていない（全関節の δ は 0）ので、J2 の時点では実機の挙動は今までと同じ（許容は全関節・両側で 50 のまま、ログの行も増えない）。
 - 変えたもの（hardware のみ）: `calibration.hpp/.cpp`（`clamp_tolerance_ticks`）、`sts3215_system.hpp/.cpp`（許容 `tol_lo_`・`tol_hi_`、WARN、起動の INFO、試験用の `clamp_warned_total()`）、試験（`test_conversion.cpp` に 7、`test_sts3215_system.cpp` に 11）。
@@ -3065,7 +3065,7 @@ elbow の関節角に δ を足して fk_tag を計算し直し、道具と同�
 - 実機・シリアルポート・カメラ・launch・モックは使っていない（ユーザーが「実機も launch も動かしていない」と記入したうえで、全体の `colcon build` と hardware・calibration の `colcon test` を実行した）。Python は実行していない。
 - 守りを外す確認の材料は `/tmp/claude-1000/.../scratchpad/mut/`（スクラッチ。リポジトリの外）。
 
-## J3: apply の持ち越しと pose_margin.py（2026-11-16。コード: コミット `6398331`、`pose_margin.py`: コミット `aeb009b`。計画は `docs/joint_offset_plan.md` の 2.2・3 章・8.4。yaml は変えていない。実機・launch・モックは使っていない）
+## J3: apply の持ち越しと pose_margin.py（2026-11-16。コード: コミット `6398331`、`pose_margin.py`: コミット `aeb009b`。計画は `docs/design/joint_offset_plan.md` の 2.2・3 章・8.4。yaml は変えていない。実機・launch・モックは使っていない）
 
 - 戻し方: J3 の直前のコミット `9c1806d` から取り出せる（`git revert` は承認を得てから）。yaml は変えていないので、補正値の無い yaml では apply の出力は今までと同じ。
 - **apply の持ち越し**（`apply.cpp` の `render_calibration_yaml`）: 古い yaml に `zero_offset_deg` があった関節は、同じ**文字列のまま**（桁を変えない）center の直後に書く。キーが無かった関節にはキーを足さない。値が数値でない（スカラーでない）ときは例外で書かない。EEPROM は触らない。
@@ -3090,7 +3090,7 @@ elbow の関節角に δ を足して fk_tag を計算し直し、道具と同�
 - 1 回目の Python の実行は、`install/setup.bash` を source しなかったために失敗し、承認の条件に従って止めて報告した。ユーザーの承認を得て、両方を source して 3 回をやり直した。Python の実行は、この 3 回（と、失敗した 1 回）だけ。
 - 実機・シリアルポート・カメラ・launch・モックは使っていない（ユーザーが「実機も launch も動かしていない」と記入したうえで、全体の `colcon build` と calibration の `colcon test` を実行した）。
 
-## J4: camera の `--joint-offset`、sidecar の δ、記録の識別（2026-11-17。コード: J4a コミット `8d99a03`、J4b コミット `c046cde`。計画は `docs/joint_offset_plan.md` の 6 章・8.4・9.1（項目 8・10）。yaml は変えていない。実機・launch・モックは使っていない）
+## J4: camera の `--joint-offset`、sidecar の δ、記録の識別（2026-11-17。コード: J4a コミット `8d99a03`、J4b コミット `c046cde`。計画は `docs/design/joint_offset_plan.md` の 6 章・8.4・9.1（項目 8・10）。yaml は変えていない。実機・launch・モックは使っていない）
 
 - 戻し方: J4a の直前のコミット `ed74d37` から取り出せる（`git revert` は承認を得てから）。J4a と J4b は互いに独立に戻せる。
 - **`--joint-offset NAME=DEG`（J4a。`tools/camera_extrinsics_run.py`、`so_arm101_camera/extrinsics.py`）**: q_true = q_meas + δ。CSV の `q_*` 列（5 関節。rad）に δ（度）を足した角度で、fk_tag を計算し直す（`tag_mount.fk_tag`。tag の offset は meta の `tag_mount.offset_gripper_frame_m`）。複数可。`elbow_flex=-6.3` なら、elbow の角度に −6.3° を足してから FK。元の CSV と meta は書かない。
@@ -3152,21 +3152,21 @@ elbow の関節角に δ を足して fk_tag を計算し直し、道具と同�
 - **誤り（記録）**: J4 のときと同じ誤りを繰り返した。コード変更の前に、確認のコマンドに空の heredoc の `python3` を混ぜた（ユーザーの禁止事項）。自動の分類器に止められ、実行されなかった。これ以外の Python は、承認された `colcon test`（camera）と、承認された dry の 1 回だけ。守りを外す確認の `colcon test` もスクラッチのコピーで行った。
 - 実機・シリアルポート・カメラ・launch・モックは使っていない（ユーザーが「実機も launch も動かしていない」と記入）。
 
-## F1〜F4b: オフセットキャリブ（zero-offset calibration）の実装（2026-11-17。計画は `docs/zero_offset_calib_plan.md`。yaml は変えていない。実機・シリアルポート・カメラ・launch・モックは使っていない）
+## F1〜F4b: オフセットキャリブ（zero-offset calibration）の実装（2026-11-17。計画は `docs/design/zero_offset_calib_plan.md`。yaml は変えていない。実機・シリアルポート・カメラ・launch・モックは使っていない）
 
 オフセットキャリブ = 先端を机に当てた 4 姿勢（各 2 回）の関節角から lift・elbow・wrist_flex の `zero_offset_deg` を当てはめる（読み取り専用・トルク OFF）。センターキャリブ（`so_arm101_calib measure・apply`）とは別物。どの段も yaml を変えず、実機の挙動は変わっていない（`zero_offset_deg` はまだ yaml に無い）。
 
 | 段 | コミット | 内容 | 試験の増分 |
 |---|---|---|---|
 | F0 | c54930f | 計画書と 3 章（オフラインの検討）の結果 | docs だけ |
-| F1 | 9037af3 | `git mv docs/floor_touch_plan.md docs/zero_offset_calib_plan.md`、名前の置換、9.2 の回答の反映 | docs だけ |
+| F1 | 9037af3 | `git mv docs/floor_touch_plan.md docs/design/zero_offset_calib_plan.md`、名前の置換、9.2 の回答の反映 | docs だけ |
 | F1b | 62ada76 | `apply.cpp` の yaml ヘッダーに 2 行のコメント（zero_offset_deg はオフセットキャリブ。center・min・max・EEPROM はセンターキャリブ）。数えるキーの試験 2 件は `zero_offset_deg:` を探すように | gtest +2 |
 | F2 | 2777bcd | `zero_offset.py`（固定あごのメッシュ・モデル・重みつき当てはめ・wrist 固定の再当てはめ・検査・貼る行）。CMake の `ament_python_install_package`、pytest ×2、flake8・pep257（`ament_lint_auto` は使わない）、package.xml | pytest +57、lint +5 |
 | F3 | 8a24492 | `zero_offset_record.py`（CSV・meta・識別・拒否。camera と同じ規則を重複して持つ）と `tools/zero_offset_record_run.py`（`/joint_states` だけを購読、書くのは `write_point` だけ）。package.xml に rclpy・sensor_msgs | pytest +35、lint +3 |
 | F4 | 598f401 | `tools/zero_offset_fit_run.py`（表示だけ。yaml を書く引数も呼び出しも無い。終了コード 0・2・1） | pytest +14、lint +1 |
 | F4b | 66a0644 | 目標の座標を実物（真の角度）に。下の節 | pytest +39 |
 
-戻し方: どの段も `git revert` か、その前のコミット（F4b なら 598f401）から取り出せる。削除したファイルは無い。F1 の `git mv` で `docs/floor_touch_plan.md` が `docs/zero_offset_calib_plan.md` になった（9037af3 の前の名前は `git show 9037af3^:docs/floor_touch_plan.md`）。
+戻し方: どの段も `git revert` か、その前のコミット（F4b なら 598f401）から取り出せる。削除したファイルは無い。F1 の `git mv` で `docs/floor_touch_plan.md` が `docs/design/zero_offset_calib_plan.md` になった（9037af3 の前の名前は `git show 9037af3^:docs/floor_touch_plan.md`）。
 
 ### F4b: 目標の座標を実物に（コミット 66a0644）
 
@@ -3187,7 +3187,7 @@ elbow の関節角に δ を足して fk_tag を計算し直し、道具と同�
 
 ### F5（docs だけ。colcon test は省略）
 
-- 実機の手順書 `docs/zero_offset_calib_real_check.md`（新規。ユーザーが実施。yaml は変えない。F6 は別）。
+- 実機の手順書 `docs/records/zero_offset_calib_real_check.md`（新規。ユーザーが実施。yaml は変えない。F6 は別）。
 - 手順書のレビューでの直し: 段 0 の前に「ユーザーがすること」（ros2 daemon の再起動はユーザーだけ）、端末の準備に `CONDA_PREFIX`・`LECONDA_SITE_PACKAGES` が空の確認、ps のパターンを広げた（段 0・段 6）、段 1 に `[diag]` の 2 行（6/6）、段 6 に停止のログの `deactivated (no register was written)` と `bus:` の誤りのカウンタ 0 の確認、グリッパーを記録のたびに確認（閉じた値から 0.05 rad 以上（推測の値）変わったら記録しない。記録の道具の表示に gripper は出ないので端末 E で確認）、手で支える範囲の書き直し（出発点では沈まない。2026-11-16 の R1）。
 - 用語の注記: `so_arm101_calibration_check.md` と `joint_offset_plan.md` の冒頭（本文は直さない）。`camera_stage_plan.md` の 10 章の終わりに手順の順序の注記。`joint_offset_plan.md` の「直す所」の残り（0 要約の 4 など）は別（F5 の範囲外。必要なら別の承認）。
 
@@ -3304,16 +3304,16 @@ e62f7bd99683c7a7062266d41af9a9108d374cf83f7b12738efc7f2c2e5abb7b  zero_offset_20
 - 読み取りの許可リスト外のコマンド（`tr`・`cut`・シェルの `for`）を、`S2_record.log` の `\r` の整形のために 1 回使った（ファイルは書いていない。報告済み）。
 - `analysis/` 以外の既存の材料は変えていない。`dry_eval.py` は git 管理外（sha256 は上）。
 
-## F6（計画: `docs/f6_plan.md`、コミット 78d23a6。yaml・コードは未変更。F6a・F6b はこれから。記録はこの節に足していく）
+## F6（計画: `docs/design/f6_plan.md`、コミット 78d23a6。yaml・コードは未変更。F6a・F6b はこれから。記録はこの節に足していく）
 
-F6 の内容: elbow_flex の `zero_offset_deg: -6.3` を yaml に入れる（暫定。lift・wrist_flex・ほかの関節は書かない）。計画・段 a〜f の予測と止める条件・戻し方は `docs/f6_plan.md`。F6a・F6b のコミット、元の行、sha256、試験の件数は、実装のときにこの節へ足す（元の yaml は 4f5beb8 の sha256 `442c0d9ab0fe2fb69cbed40bb724b6a29c547200f7dbd0b47be4e6f0aa35fd86`、elbow の行は `docs/f6_plan.md` の 1.1）。
+F6 の内容: elbow_flex の `zero_offset_deg: -6.3` を yaml に入れる（暫定。lift・wrist_flex・ほかの関節は書かない）。計画・段 a〜f の予測と止める条件・戻し方は `docs/design/f6_plan.md`。F6a・F6b のコミット、元の行、sha256、試験の件数は、実装のときにこの節へ足す（元の yaml は 4f5beb8 の sha256 `442c0d9ab0fe2fb69cbed40bb724b6a29c547200f7dbd0b47be4e6f0aa35fd86`、elbow の行は `docs/design/f6_plan.md` の 1.1）。
 
 ### 事実の追記（ユーザーの報告、2026-11-17 17:32）
 
 - **wrist_roll のがたつきの原因は、関節のねじの緩みだった。分解して修理した**（ユーザー）。サーボ自体の遊びは残る。
 - **オフセットキャリブ（床当て）の 2026-11-17 の 2 回（`~/so_arm101_check/zero_offset_20261117/`）は、ねじが緩んだ状態のデータ**。したがって**使わない**（結果の δ・fit・dry_eval の候補 (b)(c) の根拠にしない）。材料と道具（`zero_offset_record_run.py`・`zero_offset_fit_run.py`・`analysis/`）は残す（読むだけ。変えない）。
 - **C2 のデータ（`~/so_arm101_check/camera_20261116_C2/`。2026-11-16）も、同じ状態（ねじが緩んだ状態）で取った**。取り直しはしない。C2 に基づく値（カメラの elbow −6.31 ± 0.38、C3 の外部パラメータの dry の結果）は、修理後の状態では C4 で確かめる。C3-b の `--write` は、この注記つきの暫定の値になる。
-- **ホーンは外して付け直した**（ユーザー）。印を付けて戻したので、ずれはほぼ無いはず。スプラインの歯 1 つ分のずれ（約 14° の段。歯数 25 は推測）が無いことを、F6 の段 a の読み取り専用の起動で、修理前の出発点の wrist_roll の読み（4 回で −2.51°〜−3.03°、幅 0.53°）と比べて確かめる。止める値は 3.0°（0.052 rad）、ホーンの歯のずれを疑う境目は 0.15 rad（8.6°）（`docs/f6_plan.md`）。
+- **ホーンは外して付け直した**（ユーザー）。印を付けて戻したので、ずれはほぼ無いはず。スプラインの歯 1 つ分のずれ（約 14° の段。歯数 25 は推測）が無いことを、F6 の段 a の読み取り専用の起動で、修理前の出発点の wrist_roll の読み（4 回で −2.51°〜−3.03°、幅 0.53°）と比べて確かめる。止める値は 3.0°（0.052 rad）、ホーンの歯のずれを疑う境目は 0.15 rad（8.6°）（`docs/design/f6_plan.md`）。
 
 ### 床当てと物差しの不一致の原因の候補（推測。確かめていない）
 
@@ -3340,13 +3340,13 @@ F5 の結果の 5 の「未解決」（床当ては (b)(c) を支持し、R1 の
 ### F6b（2026-11-17。docs だけ。colcon test は省略。実機・launch・ビルド・Python は使っていない）
 
 - 戻し方: F6b の直前のコミット `76d5654`（F6a）から取り出せる。
-- 新規: `docs/zero_offset_apply_real_check.md`（段 a〜f。各段の予測値と止める条件。冒頭に「F6a のコミット以降は次の launch から補正が効く（install の yaml は src への symlink）」）。
+- 新規: `docs/records/zero_offset_apply_real_check.md`（段 a〜f。各段の予測値と止める条件。冒頭に「F6a のコミット以降は次の launch から補正が効く（install の yaml は src への symlink）」）。
 - 更新（補正前の座標の記述に注記し、戻し先の elbow を +91° 以下に）: `large_move_real_check.md` の最後の段（`:202`・`:205`）、`diff_mode_real_check.md`（`:142`・`:144`）、`camera_c2_real_check.md`（`:472`）。古い手順書（`servo_real_check.md:341`、`feetech_write_check.md`、`analytic_diff_plan.md:1223`）は当時の記録として変えない（`large_move_real_check.md` の注記で補正前の記述と明記）。
 - 注記（元の記述は残す）: `joint_offset_plan.md`（末尾。7.2・7.4・8.4・9.1 の項目 3・10 章）、`zero_offset_calib_plan.md`（末尾。6.1〜6.3・7.4 の F6 の行・7.5 の 6）。
 - （F6 の実機の結果は下の「F6 の実機の結果」）
 - 手順書の決定の反映: 項目 6 の決定（4〜6 mm は記録して報告）、T の gripper の値の確認（計算は 0.02811。T へは arm グループだけを送り、gripper は保持なので同じはず。`c_T_pose.txt` の gripper が 0.02811 ± 0.005。違えば報告。Python は実行しない）、wrist_roll の止める条件、elbow の読みの上端 92.20°、RViz で elbow を +91° より上にしない。
 
-## F6 の実機の結果（2026-11-17 18:15〜18:51。ユーザーが実施。手順書 `docs/zero_offset_apply_real_check.md` の a・b・c・e・f。d は行っていない）
+## F6 の実機の結果（2026-11-17 18:15〜18:51。ユーザーが実施。手順書 `docs/records/zero_offset_apply_real_check.md` の a・b・c・e・f。d は行っていない）
 
 材料は `~/so_arm101_check/zero_offset_apply_20261117/`（git 管理外。読むだけ）。HEAD は a9ed054（F6b の修正）。補正つきの最初の実機の launch（F6a のコミット 76d5654 以降）。**この節の Python は 2 回（段 b の計算し直しと、T の一番低い点。実機・ROS は使っていない）**。
 
@@ -3416,7 +3416,7 @@ F5 の結果の 5 の「未解決」（床当ては (b)(c) を支持し、R1 の
 - 手順書の更新: 済み（`zero_offset_apply_real_check.md` の段 c の表と冒頭の「次の実機の前に」。`f6_plan.md` の段 c の行は「手順書が正」と注記）。**T の物差しは、動くあごと固定あごの両方を、それぞれ 2 回測る形にした**（ユーザーの決定。手順書の段 c）。予測は目標の値（動くあご 53.3 mm、固定あご 54.89 mm）で、判定と止める条件は項目 6 と同じ幅をあごごとに当てはめる（±4 mm で合格、4〜6 mm は記録して報告、6 mm 超または 45 mm 未満で止める）。表に参考値として A（読みの側: 47.76 / 49.91 mm）と B（reference の側: 52.29 / 53.86 mm）を並べた。
 - 材料の sha256（全桁）: `a_start_pose.txt` `a72163b9fd07980032da12d368fb1c9b3c0efab89d9efc8762e3b10f9820030b`、`a_start_pose_2.txt` `7ee1272cbd244e85622f9cee9e8b2b005e897d7a28381ca31d4952e5b4622c25`、`c_T_pose.txt` `c964d2cbbd4289ae0dbdfd03ac679dd527fff5cc1f9c5dc7e595594ff1e9e7ce`、`c_T_pose2.txt` `efbc250894b7dad4bebf2fc8d2d9e904790675e14edfd562997f498d66655416`、`c_T_ctrl_state.txt` `4b47c8ff32e70ebed03bb9a5cb56df70b871e460ba5d24a27e047b2a11eed245`、`c_start_pose_b.txt` `8a555500fe5a936e8ba948700bb096dafbf25923883d65d20c097b7ab546856e`、`c_start_pose_b2.txt` `e60c1aa7861a0603a38a4c6b1b76c2f12de5e95858f6fcfb196b449e765748e1`、`c_start_pose.txt` と `e_end_pose.txt` `2df029ae…`（失敗の文面。上）、`a_arm_launch.log` `e9f334459ff7bf3087c8d2674c1dc573df81e6006c456b20eea31b47ee86788b`、`c_arm_launch.log` `6451c7afa6dfe8fd0cca892860b52d652d5794d8284a63d4d1fd677a7f79d3b7`、`c_arm_launch_2.log` `75983b3095d23c0b84f9521be5e7e2ce70f70d684dc2d0685523dc4a8f976fe6`。段 b のスクリプト `lowest_point_b.py` `fa9dc395424040693c51226d9e25ae4c498c0e46b1755531703cbc1a21bc35ce`、ログ `9725f87e1a1cfbefb0b74db0e2c38e036ae7b8a368152bf7df90068189fd23ef`。
 
-## F6 の実機の残り（2026-11-17 夜。ユーザーが実施。手順書 `docs/zero_offset_apply_real_check.md` の a・c・T・d・e・f。実機・launch・ビルド・Python は Claude が使っていない）
+## F6 の実機の残り（2026-11-17 夜。ユーザーが実施。手順書 `docs/records/zero_offset_apply_real_check.md` の a・c・T・d・e・f。実機・launch・ビルド・Python は Claude が使っていない）
 
 材料は `~/so_arm101_check/zero_offset_apply_20261117b/`（git 管理外。読むだけ。ls・cat・sha256sum だけ）。HEAD は 963ef65。手順書を直す前の判定（0.02 rad、gripper ±0.005、物差しは両あご）で見ると、T の読み − 目標の最大 0.0270（elbow の大きい側。予測 +0.045 以内）と e の lift +0.0192 が限度に近く、a の lift の外れ 0.0291 も限度 0.03 の近く、というのが次の基準の見直しの背景。
 
@@ -3451,7 +3451,7 @@ F5 の結果の 5 の「未解決」（床当ては (b)(c) を支持し、R1 の
 5. 変えない: wrist_roll の判定（0.02 / 0.052 rad）、elbow の上限 +92.20°（戻し先は +91° 以下）、elbow の大きい側 +0.05、wrist_flex の 0.10。
 
 - 他の手順書（`camera_c2_real_check.md`、`large_move_real_check.md`、`diff_mode_real_check.md` など）の同じ判定は、今回は直さない。C3-b 以降で使うときに合わせる（残課題。下）。
-- 戻し方（git 管理下の docs の変更）: 変更の直前のコミット 963ef65 から取り出せる（`git show 963ef65:docs/zero_offset_apply_real_check.md`、`docs/f6_plan.md`）。
+- 戻し方（git 管理下の docs の変更）: 変更の直前のコミット 963ef65 から取り出せる（`git show 963ef65:docs/records/zero_offset_apply_real_check.md`、`docs/design/f6_plan.md`）。
 
 ### 3. 残課題
 
@@ -3474,7 +3474,7 @@ F5 の結果の 5 の「未解決」（床当ては (b)(c) を支持し、R1 の
 - **sidecar の未知のキー**: sidecar を YAML として読むコードは無い（`extrinsics.py` は書くだけ。`--force` は本体を `load_extrinsics` で読むだけ）。`provisional_note` で失敗するコードは無い。
 - **install**: `colcon build --packages-select so_arm101_camera`。install の config は symlink ではなくコピー（再ビルドで更新される）。
 - **試験の修正**（`test_camera_config.py` だけ。件数は 370 のまま）: 本番の yaml が install に入ったため、「既定のパスにファイルが無いと TF を出さない」を既定のパスで見ていた試験が落ちた（370 件中 1 件。`test-result` の集計は 2）。`test_launch_publishes_exactly_one_tf_with_child_camera_link` の中で、(1) 既定の引数が install の share の `config/camera_extrinsics.yaml` を指すこと（ファイルの有無に依らない）、(2) `get_package_share_directory` を差し替えた、`camera_extrinsics.yaml` だけが無い tmp の share で、TF が 0 個・LogInfo が 1 行（use_apriltag が false・true の両方）、を見る。「TF が 1 つ・child が camera_link」は tmp の yaml を明示する元のまま。
-- **plan の訂正**: `docs/camera_stage_plan.md` 9.1 のスケールの表を J4d の形（1 ± 0.01 を超えたら警告、1 ± 0.05 を超えたら不合格）に直した。
+- **plan の訂正**: `docs/design/camera_stage_plan.md` 9.1 のスケールの表を J4d の形（1 ± 0.01 を超えたら警告、1 ± 0.05 を超えたら不合格）に直した。
 - **試験**: camera 370、失敗 0（`colcon test-result` も 0）。ほかのパッケージはコードを変えていないので省略。
 - 実機の確認（あなたが行う）: `camera.launch.py use_apriltag:=true` で `base_link → camera_link` が yaml の値で出ること。
 
@@ -3490,7 +3490,7 @@ F5 の結果の 5 の「未解決」（床当ては (b)(c) を支持し、R1 の
 
 ## P6a: VR 追従の計算部分と状態機械（2026-11-17。ROS なし）
 
-- 計画: `docs/p6_plan.md`（承認済み。ドライバの step limit の訂正、倍率後の空間での判定、C1〜C4、c0 の合格条件を含む）。
+- 計画: `docs/design/p6_plan.md`（承認済み。ドライバの step limit の訂正、倍率後の空間での判定、C1〜C4、c0 の合格条件を含む）。
 - 追加: `src/so_arm101_ik/so_arm101_ik/follow_calc.py`、`follow_machine.py`、試験 `test_follow_calc.py`（88 件）、`test_follow_machine.py`（65 件）。`CMakeLists.txt` は試験 2 本の登録だけ。
 - 回転行列と (pitch, roll) の対応（`tip_rotation`）は URDF の origin から手で導き、URDF の鎖（UrdfChain）と 1e-9 で一致した。
 - so_arm101_ik の colcon test: 364 → 527 件、失敗 0。他のパッケージはコードを変えていないので省略。
@@ -3498,7 +3498,7 @@ F5 の結果の 5 の「未解決」（床当ては (b)(c) を支持し、R1 の
 
 ## P6b b0・b1: JTC の実測、VR 追従ノード・launch・パラメータ（2026-11-17）
 
-- **b0**（コミット 47b70c5）: モックで JTC に 1 点の軌道の列を送って測った（`examples/jtc_probe.py`）。20 Hz では reference が 200 ms に 1 回、0.1 rad 飛ぶ（新しい軌道の最初の更新は進まない）。update_rate の変更は要らない。既定 `rate_hz` 10、`point_time_s` 0.08。表は `docs/p6_plan.md` 7 章。材料 `~/so_arm101_check/p6/`（git 管理外）。
+- **b0**（コミット 47b70c5）: モックで JTC に 1 点の軌道の列を送って測った（`examples/jtc_probe.py`）。20 Hz では reference が 200 ms に 1 回、0.1 rad 飛ぶ（新しい軌道の最初の更新は進まない）。update_rate の変更は要らない。既定 `rate_hz` 10、`point_time_s` 0.08。表は `docs/design/p6_plan.md` 7 章。材料 `~/so_arm101_check/p6/`（git 管理外）。
 - **b1**: `so_arm101_ik` に `vr_follow_node.py`、`scripts/vr_follow`、`launch/vr_follow.launch.py`、`config/vr_follow.yaml` を追加。`CMakeLists.txt`（`install(PROGRAMS …)`、`install(DIRECTORY launch config …)`、試験の登録）と `package.xml`（exec_depend 13 件）を変更。bringup・controllers.yaml・URDF・MoveIt の設定・ドライバは変えていない。
 - ずれの判定を、周期ごとから**入力のメッセージごと**に直した（10 Hz・倍率 1 で 0.5 m/s の手が飛びになるのを避けるため）。`point_time_s` を `FollowConfig` に追加し、`rate_hz` の既定を 10 にした。
 - 試験: ik パッケージ 566 件（follow_calc 91、follow_machine 74、follow_static 18）、失敗 0。他のパッケージはコードを変えていないので省略。
@@ -3513,7 +3513,7 @@ F5 の結果の 5 の「未解決」（床当ては (b)(c) を支持し、R1 の
 
 ## P6b b3: モックでのシナリオ確認（2026-11-17）
 
-- `src/so_arm101_ik/examples/vr_fake_input.py`（偽の Joy・PoseStamped と監視。モック専用: ROS_DOMAIN_ID=87 と --mock が必要）を追加。line・jump・stale・range・rotation・gripper・busy の 7 シナリオが合格（rotation は期待値を直して再実行）。結果は `docs/p6_mock_check.md`。C3（BLOCKED）はモックでは出なかった（見込みどおり）。
+- `src/so_arm101_ik/examples/vr_fake_input.py`（偽の Joy・PoseStamped と監視。モック専用: ROS_DOMAIN_ID=87 と --mock が必要）を追加。line・jump・stale・range・rotation・gripper・busy の 7 シナリオが合格（rotation は期待値を直して再実行）。結果は `docs/records/p6_mock_check.md`。C3（BLOCKED）はモックでは出なかった（見込みどおり）。
 - 手順どおり前景で bringup（mock:=true use_rviz:=false）→ vr_follow.launch.py → 偽入力。停止は kill -INT のみ。ps と `ros2 node list --no-daemon` は空。
 - ik パッケージの colcon test: 576 件、失敗 0（examples の lint を含む）。他のパッケージはコードを変えていないので省略。
 
@@ -3522,7 +3522,7 @@ F5 の結果の 5 の「未解決」（床当ては (b)(c) を支持し、R1 の
 - `examples/vr_fake_input.py` に実機の入口 `--real`（`--mock` と排他、ROS_DOMAIN_ID 87 は拒否、腕に軌道を送る publisher・クライアントなし、目標の空間で ±30 mm・20 mm/s、シナリオは line・stale・jump・gripper、`scale` を `/vr_follow` から読む、Enter の確認、`controller_state` から「読み − 指令」を出す）。`--arm-read-only`（robot_description が read_only のときだけ 60 mm）、`--expect blocked|stationary`。モック専用の `--real-plans`。
 - `vr_follow.launch.py` の引数に `max_tracking_error`・`gripper_open_rad`・`gripper_closed_rad`・`floor_z` を追加。
 - **c0 の床の守り**: `FollowConfig.floor_z` の下限を 0.045 から 0.01 m に下げた。0.045 m 未満のときは、ノードが `/robot_state_publisher` の robot_description の `read_only` が true であることを確かめ、違えば起動しない（exit 2）。モックで `floor_z:=0.02` の拒否を確認（read_only の true は実機でないと確かめられない）。
-- 手順書 `docs/p6_real_check.md`（c0 は腕を支えず折りたたみのまま。`REFUSED FLOOR` のときだけ c0 に限り `floor_z:=0.02`。c1 以降は既定の床。c1 の `torque_limit:=500` と T の (0, −22, 30, 83, 0) 度は F6 の手順書の段 c と同じ値を確認）。コマンドは端末ごとに `cd` と source の 2 行つきで、フルパス。
+- 手順書 `docs/records/p6_real_check.md`（c0 は腕を支えず折りたたみのまま。`REFUSED FLOOR` のときだけ c0 に限り `floor_z:=0.02`。c1 以降は既定の床。c1 の `torque_limit:=500` と T の (0, −22, 30, 83, 0) 度は F6 の手順書の段 c と同じ値を確認）。コマンドは端末ごとに `cd` と source の 2 行つきで、フルパス。
 - モックの確認の材料: `~/so_arm101_check/p6/b4_*`（git 管理外）。sha256: `b4_mock_all.txt` `968bc9e76bea53502aecdc734575372b71d6e08e8b99d0c99ec4f13679b1d52b`、`b4_realplans.txt` `cca4765b56826ca9691dd9c0289110fb3ecc11bee7ec098e8c11ac8380b36f2c`、`b4_realplans_jump.txt` `58d948ca32b9586b293d12b23258b64dd750672f2bc8f1b2c58033ba289ea7e2`、`b4_guard_floor002.log` `df5c6da0f4ad58a2e4b9049c3e2a33425bc0752dd9c109c0b14c35c85062f414`、`b4_guard_floor0009.log` `605d0f06ba28a66a2b7f906a4867e1f28dcc02238dbc86f76f8f1da1aba4a077`、`b4_node.log` `960ce055a6b590c69ca997523644d478c8209b53170e5532a4017e8e5cc4b61f`、`b4_bringup.log` `7d910960d01c550f59b44493762bd2f1c7c37960bcd4c29e86d13f9def5d95da`。
 - 試験: ik パッケージ 642 件、失敗 0（follow_calc 94、follow_machine 82、follow_static 21、vr_fake_input 57）。他のパッケージはコードを変えていないので省略。戻し方: 直前のコミット b7a14e7 から取り出せる。
 
@@ -3535,7 +3535,7 @@ F5 の結果の 5 の「未解決」（床当ては (b)(c) を支持し、R1 の
 
 ## P6c の実機の結果（2026-11-17 23:12〜23:53。ユーザーが実施。全段合格。docs だけ）
 
-- 結果の詳細は `docs/p6_real_check.md` の 9 章。実機・launch・シリアルポートは Claude Code が動かしていない（ユーザーが実施）。材料は `~/so_arm101_check/p6_real_20261117/`（git 管理外、読むだけ）。
+- 結果の詳細は `docs/records/p6_real_check.md` の 9 章。実機・launch・シリアルポートは Claude Code が動かしていない（ユーザーが実施）。材料は `~/so_arm101_check/p6_real_20261117/`（git 管理外、読むだけ）。
 - 要点: c0（c0-1 は 60 mm で BLOCKED `TRACKING_ERROR 0.203 rad`、c0-2 は 2 回目で合格）、c1（M・T `REACHED`、line 10・30 mm、stale、jump）、c2（closed 0.05・open 1.0 を確定。yaml は変えない）、終わり（RViz で折りたたみへ）。
 - c0-2 の 1 回目の `REFUSED_WINDUP windup=0.2032` は、BLOCKED の後に JTC が最後の点を指令として持ち続けたため（読み取り専用）。クラッチの前の検査が正しく働いた。A を起動し直して合格。
 - `rate_limited=38` は、グリッパーだけ（腕の `unexpected jump for an angle joint` の WARN は 0 件）。
@@ -3670,7 +3670,7 @@ F5 の結果の 5 の「未解決」（床当ては (b)(c) を支持し、R1 の
 - 計算: スクラッチ `c4_set4.py`（`c4_0b_offline.py` を土台。材料のコピーは sha256 が `4c00e6c0…`・`a1f32bc5…` と一致）。印は後ろの辺から 0.221 m（base_link の x = 0.1999）、y = 0、pitch −91°、Δ = t = 0（仮置き）。スクリプト sha256 `e30057f166fbc33ec2f3452070dd1b2cca17c4d6a0e475dbe77cc8a6ab5155ab`、ログ `4c07c553763c4aa7d129ab272c4187d2b4c03d938c00da6994c364299fedf1b4`、`--verify-plan` のログ `59d2c128112b8f445357d1473f30c13cbe474605b1e9e8bdffcc8a3624d18344`（スクラッチ。git 管理外）。
 - 格子 30 通り（dx 5 × h 6）のうち届くのは 9 通り。4 点の組は 126 通りで、すべて有効。最悪の標準偏差 0.645°（lift 0.645、elbow 0.497）。
 - **決まった 4 点**（(dx, h)、TCP の目標、q_goal の度、最も近い関節の端）: V01 (0, 0.075)・0.1999 0 0.0726・−0.00 −10.83 13.36 88.47 0・0.114 rad、V02 (0.02, 0.062)・0.2199 0 0.0596・−0.00 −0.62 7.42 84.20 0・0.188 rad、V03 (0.02, 0.075)・0.2199 0 0.0726・−0.00 −0.83 2.15 89.68 0・0.093 rad、V04 (0.04, 0.062)・0.2399 0 0.0596・−0.00 9.62 −5.61 86.99 0・0.140 rad（最も近い端は 4 点とも wrist_flex の Q_MAX 側）。固定あごの最低点は REF_POINT と同じ z（ID 1 の面から 55.7 mm と 68.7 mm。Δ = t = 0）。`--verify-plan` と一致（目標は小数 4 桁、q_goal は小数 2 桁）。
-- 手順書 `docs/camera_c4_real_check.md`: 机の準備（印・Δ・t）、D4、調査、(a)・S01、C4-b（4 点。順番 V01 → V02 → V04 → V03）、S02、`--verify-report`。V03 を送る前の条件（余裕 0.08 rad 以上など）、定規で腕を押していないかの判定（`q_read` と move の CSV の `q_meas_after` の差 0.005 rad 以内）を入れた。
+- 手順書 `docs/records/camera_c4_real_check.md`: 机の準備（印・Δ・t）、D4、調査、(a)・S01、C4-b（4 点。順番 V01 → V02 → V04 → V03）、S02、`--verify-report`。V03 を送る前の条件（余裕 0.08 rad 以上など）、定規で腕を押していないかの判定（`q_read` と move の CSV の `q_meas_after` の差 0.005 rad 以内）を入れた。
 - **名前**: ID 1 の記録の段は「(a)・S01（と S02）」と呼ぶ。「C4-a」は使わない。**元の C4-a（ID 0 と FK の比較）は道具が無いので今回は行わない。(a) と (b) で、カメラと FK をそれぞれ定規と比べるので、目的は覆える。**
 - ID 1 の中心は見えないので、定規の X・Y は黒い枠の辺（後ろの辺・右の辺）から測り、D4 の一辺 s の半分で直す: X = ax − s/2、Y = ay − s/2。置いたあとの ID 1 の中心も、辺から測って `--mark-rear` に入れる（hover の目標はその中心から出す）。
 - 判定の数字（ユーザーの承認）: (a) は水平 10 mm 以下合格・10〜20 mm 注意・20 mm 超不合格、高さ 10 mm、傾き 10°、ばらつき 1 mm。`reference − q_goal` は 0.04 rad。S02 は S01 との差 3 mm 以下（推測）。
@@ -3678,7 +3678,7 @@ F5 の結果の 5 の「未解決」（床当ては (b)(c) を支持し、R1 の
 
 ## 別件の記録（2026-11-19。遠隔の作業者向け。コードは変えていない）
 
-- `docs/calibration_new_arm_remote.md`（別の PC・別の腕を、その腕専用の yaml のコピーで校正する手順。git で管理するファイルには触れない）を追加し、`vr_follow_quickstart.md` から参照した（コミット af934e9、ef211a3、2864406）。
+- `docs/manual/calibration_new_arm_remote.md`（別の PC・別の腕を、その腕専用の yaml のコピーで校正する手順。git で管理するファイルには触れない）を追加し、`vr_follow_quickstart.md` から参照した（コミット af934e9、ef211a3、2864406）。
 - **残課題 1（~ の件）**: ドライバが `calibration_file` の `~` を展開しない。`calibration_file:=~/…` は、ドライバに `~` のまま渡り、`cannot read calibration '~/…'; bad file` で起動に失敗する。今は docs で `$HOME` か絶対パスを使うよう注意している。ドライバの変更は別の段で扱う。
 - **残課題 2（Goal_Velocity の件）**: 遠隔の腕で、起動時に shoulder_pan の Goal_Velocity = 2400 を理由に起動が拒否された。電源の入れ直しで 0 に戻るかの確認待ち。Goal_Velocity は SRAM の項目と推定しているが、実機では未確認。
 
@@ -3816,7 +3816,7 @@ F5 の結果の 5 の「未解決」（床当ては (b)(c) を支持し、R1 の
   - システム 12 件（`test_sts3215_system.cpp` の `GripperTolerance`）: gripper の過負荷で全関節の読みと送信が続く（NaN にならない）、0x08・0x28、許容以外のビットは FAULT、gripper 以外の ID 1〜5 は 0x20・0x08 で FAULT、ラッチが残らず再起動できる、read_only は従来どおり、データの無い応答は読みの失敗、**kind で決まり ID の番号に依存しない**（gripper を id 3、elbow_flex を id 6 にした構成）、起動の INFO、WARN は 5 秒に 1 回でビットの名前が出る、許容が無ければ WARN なし、`deactivated.` の行。
   - `fake_servo.hpp` に `set_err_without_data`、`Rig` に gripper の ID の引数を足した。既存の `ServoErrorByteLatchesUntilProcessRestart` などは通る。`test_bus_stale.cpp` の `to_string` の期待値に ` tolerated_err=0` を足した（書式を変えたため）。
   - 1 回目の全体実行で、`BusFixCycleImpact`（周期の時間の試験）が 1 回落ちた（`failed_cycles` 1）。同じ試験は単独で 3 回通り、2 回目の全体実行も通った。**並列実行の負荷による不安定さの可能性がある（原因は未確認）。**
-- **前提（実機で確かめる）**: 本物のサーボが、ERR を立てた応答にも位置のデータを付けること。付けなければ `BadFrame`（読みの失敗）になり、段 1 の効果は無い。手順書 `docs/gripper_stage1_real_check.md`（柔らかいもの → 木片 5 秒以内 → 10 秒まで。温度は読まない）。**実機の確認は未実施。**
+- **前提（実機で確かめる）**: 本物のサーボが、ERR を立てた応答にも位置のデータを付けること。付けなければ `BadFrame`（読みの失敗）になり、段 1 の効果は無い。手順書 `docs/records/gripper_stage1_real_check.md`（柔らかいもの → 木片 5 秒以内 → 10 秒まで。温度は読まない）。**実機の確認は未実施。**
 - **安全上の注意**: 段 1 は、保護の ERR を FAULT にしないだけで、**掴む力は制限しない**。掴んだままだとサーボが保護の限界まで押し続ける。サーボ自身の保護（Protection_Current・Overload_Torque）が最後の砦のまま。保護でサーボがトルクを切るかは未確認（切れば monitor の Torque_Enable の確認で別の FAULT になる）。
 - **残課題（未着手）**: 段 1.5（gripper の Torque_Limit の引数化）、段 2（Present_Load・Present_Current・温度の読み取り。アドレスの確認、effort の state interface、xacro の変更）、段 3（接触での目標の戻し）。
 - 戻し方: コードの戻しは、実装のコミット 52fab96 の直前のコミット 6806627 から取り出せる。この節と手順書の追加は、この節のコミットの直前のコミット 52fab96 から取り出せる（docs だけ）。
@@ -3832,7 +3832,7 @@ F5 の結果の 5 の「未解決」（床当ては (b)(c) を支持し、R1 の
   - `g1_state_2_before.txt` `f98cf96df5cc44049e8070ffe5e64c8de3e60ba901610005f6ac4b1800f38128`（回 1 の after と同じ内容）、`g1_state_2_during.txt` `c66d01005f0f01601e1114bef4c83b6adb01cf10f9d25645ad45b0ad15ccdaf9`、`g1_state_2_after.txt` `75ce2780c94e1bc6f8e77b9f561202a67349bbbe0382f44038cf723fa86034b3`
   - `g1_state_3_during_a.txt` `e458ea9cfd77d5b39afc895e4caf21af8d87c6bd119726b4c5f16d19a2394b7e`、`g1_state_3_during_b.txt` `b2150d825aa37b1a67f1f390537b68f6f86a32f255f95c965d56218e6b9feda2`、`g1_state_3_after.txt` `236e433db8ed8794de5dfea26017afda3e35f7de1e32a91cc5e0e10d8605cc4b`
 - **起動**: `tolerating servo ERR bits 0x28 (current+overload) on joint 'gripper' id=6 (kind LinearPercent)` が 1 行（ログの 42 行目）。
-- **T への移動**: 出発点の先端 z = 0.0405 m で、`ik_move` の 1 段目の dry-run が `START_FLOOR_MEASURED` で拒否 → `docs/p6_real_check.md` の対処どおり RViz で T へ。T の読みと目標の差は、elbow_flex が最大 +0.0208 rad、ほかは 0.0125 rad 以内（`g1_T_pose.txt` から確かめた: elbow 0.5444 rad に対し T の 30° = 0.5236 rad）。
+- **T への移動**: 出発点の先端 z = 0.0405 m で、`ik_move` の 1 段目の dry-run が `START_FLOOR_MEASURED` で拒否 → `docs/records/p6_real_check.md` の対処どおり RViz で T へ。T の読みと目標の差は、elbow_flex が最大 +0.0208 rad、ほかは 0.0125 rad 以内（`g1_T_pose.txt` から確かめた: elbow 0.5444 rad に対し T の 30° = 0.5236 rad）。
 - **回 1（スポンジ）**: 保護の ERR 0x20（overload）が**約 85 秒、4325 回**（WARN の 1 回目 1795509024.7、4325 回目の行は 1795509109.9）。**閉じる目標 0.05 が、接触の位置 0.111（`g1_state_1_during.txt`）よりずっと奥なので、柔らかいものでも保護に入った。** 閉じてから開くまでが、手順の想定（数秒）より長くなった（ユーザーの操作の間）。FAULT なし、read failed なし。後で、サーボは温い程度（ほかのサーボと同程度）。
 - **回 2（木片。約 4〜5 秒。閉じる → 読む → 開く を 1 回のコマンド列）**: 閉じるのゴールは `ABORTED`（`stalled: true`、`reached_goal: false`、位置 0.1652）。overload は**5 回（約 0.1 秒）**だけ（WARN の「4326 回」と「4330 回」の間）。開くは `SUCCEEDED`。
 - **回 3（木片。約 10 秒）**: 閉じるのゴールは、開くを送る前に `ABORTED`（`stalled: true`、位置 0.1616）。**打ち切りの後も位置は 0.1616 のまま**（約 1.5 秒後の読み `during_a` と約 8 秒後の読み `during_b` が同じ値）。overload は**291 回（約 5.7 秒）**で、開く前に自然に止まった（WARN の 4331 → 4621 回）。開くは `SUCCEEDED`（位置 0.9910）。
@@ -3848,16 +3848,16 @@ F5 の結果の 5 の「未解決」（床当ては (b)(c) を支持し、R1 の
 - 打ち切り（`ABORTED`）の後も、目標は 0.05 のまま残り、サーボは押し続けうる（回 3 で位置が変わらなかったことと、ERR が 5.7 秒続いたことから）。
 - ERR が続いている間のサーボの温度・電流の値は読んでいない（段 2）。
 - **段 1.5（gripper の Torque_Limit）、段 2（Present_Load・Present_Current・温度）、段 3（接触での目標の戻し）は未着手。**
-- 手順書 `docs/gripper_stage1_real_check.md` を、今回の結果で直した（脱力するのは gripper で、腕の 5 関節は保持する／回 1 の WARN を許す／閉じる → 開くを 1 回のコマンド列にする／START_FLOOR_MEASURED の対処とコマンド A／回の間の待ちと熱の確認／ログの `tail -n +` の形）。
+- 手順書 `docs/records/gripper_stage1_real_check.md` を、今回の結果で直した（脱力するのは gripper で、腕の 5 関節は保持する／回 1 の WARN を許す／閉じる → 開くを 1 回のコマンド列にする／START_FLOOR_MEASURED の対処とコマンド A／回の間の待ちと熱の確認／ログの `tail -n +` の形）。
 
 ## C4 の計画書（2026-11-24。docs だけ。承認の前）
 
-- `docs/camera_c4_relative_plan.md` を追加した（ID 0 と ID 1 だけで、外部パラメータ 6 と δ_lift・δ_elbow・δ_wrist_flex を求める。S2: 純粋な関数と表示だけの道具、S3: 記録の道具（姿勢をその場で選んで 1 コマンドで回る）、S4: 会場の手順書と実機の確認）。S1b の判定は C2 と同じ性質の 13 点を前提にしており、今回のセッションでは新しく撮る（計画の 2 章）。ユーザーに決めてほしい点は計画の 8 章。VR のカメラで入力が途切れる件は、計画の 9 章に「後で計画する項目」として挙げた。
+- `docs/design/camera_c4_relative_plan.md` を追加した（ID 0 と ID 1 だけで、外部パラメータ 6 と δ_lift・δ_elbow・δ_wrist_flex を求める。S2: 純粋な関数と表示だけの道具、S3: 記録の道具（姿勢をその場で選んで 1 コマンドで回る）、S4: 会場の手順書と実機の確認）。S1b の判定は C2 と同じ性質の 13 点を前提にしており、今回のセッションでは新しく撮る（計画の 2 章）。ユーザーに決めてほしい点は計画の 8 章。VR のカメラで入力が途切れる件は、計画の 9 章に「後で計画する項目」として挙げた。
 - 戻し方: この節のコミットの直前のコミット 3632e1f から取り出せる（docs だけ）。
 
 ## C4 の最初の関門の見積り（2026-11-24。スクラッチ。Python は 3 回。何も書いていない）
 
-- **問い**: C2 の 13 点なしで、新しく撮る点だけ（粗い 4 点 + その場で選ぶ点）で、δ_lift・δ_elbow 0.5° 以下、δ_wrist_flex 1.5° 以下を満たすか。結果と前提は `docs/camera_c4_relative_plan.md` の 5.0 節。
+- **問い**: C2 の 13 点なしで、新しく撮る点だけ（粗い 4 点 + その場で選ぶ点）で、δ_lift・δ_elbow 0.5° 以下、δ_wrist_flex 1.5° 以下を満たすか。結果と前提は `docs/design/camera_c4_relative_plan.md` の 5.0 節。
 - **判定**: 余裕の下限 3°、TCP z ≥ 0.058 m、除外 0.09 m、σ_h 1 mm、シミュレーションのカメラ 5 通りの最悪で、**ID 1 の置き方が X（0.14, 0）と（0.35, 0）、または D1（0.16, −0.12）と（0.34, +0.12）のとき満たす**（N = 7 で lift 0.42、N = 10 で 0.36〜0.38、N = 14 で 0.32〜0.34。wrist_flex 0.52〜0.77。σ_h 2 mm でも N = 10 で満たす）。Y（0.25, ∓0.12）と D2 は満たさない（ID 1 が ID 0 の撮影領域と重なり、除外で候補が減る）。余裕 5° は一部のカメラで粗い点が出ず、余裕 8° は成り立たない。
 - **訂正（S1b の視野）**: S1b は視野の半角を 28°・16° と置いた。C2 の meta の `camera_info`（fx 612.63、fy 612.40、640 × 480）から出した実際の半角は、横 27.58°、縦 21.41°。タグ全体が入る限界は、中心が横 25.1°・縦 18.9°。S1b は横が少し楽観的、縦が保守的だった。
 - **ユーザーの数字（2026-11-24）**: ID 1 の台紙は最大 70 mm（半対角線 0.0495 m）。置く範囲は y ±0.15 m 程度、x +0.35 m 程度まで。手前の下限は仮に x = 0.14 m（推測）。
@@ -3866,7 +3866,7 @@ F5 の結果の 5 の「未解決」（床当ては (b)(c) を支持し、R1 の
 
 ## C4 の関門の見積り直し: 会場のカメラ（腕の前方・上方）（2026-11-24。スクラッチ。Python は 3 回のうち 1 回が空の heredoc の実行ミス。何も書いていない）
 
-- **背景**: 会場のカメラは腕の前方（+x）の上方に置く。y の位置は会場しだいで毎回違う。家のカメラ（C3-b）は +y 側。ID 1 は「だいたいの 2 か所」に置き、位置・向きは測らず、印にも合わせない（ユーザーの決定）。計画（`docs/camera_c4_relative_plan.md`）を、粗い外部パラメータを固定の粗い点の候補（T の近く）から出す流れに改めた。
+- **背景**: 会場のカメラは腕の前方（+x）の上方に置く。y の位置は会場しだいで毎回違う。家のカメラ（C3-b）は +y 側。ID 1 は「だいたいの 2 か所」に置き、位置・向きは測らず、印にも合わせない（ユーザーの決定）。計画（`docs/design/camera_c4_relative_plan.md`）を、粗い外部パラメータを固定の粗い点の候補（T の近く）から出す流れに改めた。
 - **結果（要点。詳しくは計画の 5.0 節）**: 固定の粗い点の候補は、16 台のカメラ（会場の想定 15 通りと家）すべてで成り立つ（粗い外部パラメータの誤差 0.3〜3.4 cm、0.4〜2.8°）。**会場のカメラが作業領域の中心から約 0.77 m（x 0.80、z 0.60）なら満たす。約 0.55 m（x 0.65、z 0.45）は条件つき（R が見つからない場合がある。lift の最悪 0.35〜0.55）。約 0.38 m（x 0.50、z 0.35）は満たさない（完全な推定でも R がない）。家は満たす。** ID 1 のだいたいの 2 か所は、置く範囲のどこでも 96〜99 % が満たす。失敗はすべて 2 か所の x（奥行き）の差が 0.02 m 以下。撮影領域は置く範囲の 73〜99 % を占めるので、「撮影領域の外に置く」は条件にしない。R の影が置く範囲の 20〜33 %。
 - **前提と推測**: 会場のカメラの位置・向きは想定（位置 15 通り、作業領域の中心を向く）。雑音 1 軸 0.895 mm、δ の誤差は +2°・−2°・+3° の 1 通り、検出失敗 10 %、視野は実際の値、台紙は最大 70 mm。ID 1 の置く範囲（x 0.14〜0.35 m、y ±0.15 m）の x の手前の下限 0.14 m は仮（台座の前の部品は未確認）。
 - 材料（`$HOME/so_arm101_check/c4_s1_20261124/`。git 管理外）の sha256: `gate2b.py` `3ee6d4eb73f894c18296490bfdbb7b1aa42af62d4eb75d3b0272f810f770885d`、`gate2b_result_run3.txt` `4a1b2ea49b1f924803d0fbf87b04afc4a664615e47cf5e948f20e3c413f2dda5`、`gate2.py`（1 回目。粗い点の候補を広がりなしで選び、粗い外部パラメータの誤差が大きく R が見つからなかった。参考）`966704afb8363dfb4dfdf68d0e74d787dc533fc69cc155743d6e5b2b363cd83b`、`gate2_result_run1.txt` `f392282ef733145b006098a22a6043f5665d5770d6a0fdc2675bbe722eb90dde`。

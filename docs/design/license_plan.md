@@ -8,11 +8,11 @@
 - 外部由来の帰属は消さない: `third_party/SO-ARM100`（TheRobotStudio、Apache-2.0）、nimiCurtis/so101_ros2 由来（MIT。`LICENSE.so101_ros2` は由来のファイルが残る間は残す）、`[diag]` の基準値・黄金表（LeRobot 0.4.2 由来、Apache-2.0）。
 - maintainer は全パッケージ `hiro`。bringup・controller・description・hardware には `<author>Nimrod</author>`。
 
-**置き場所の提案: 新しいファイル `docs/license_plan.md`（この文書）にする。** 理由: `original_urdf_plan.md` 13 章は URDF の置き換えの時系列の記録の一部で、範囲が description・moveit_config・LeRobot 由来の値に広がった今は、1 か所で読めるほうが実施と確認がしやすい。13 章には、この文書への 1 行の案内だけを足した（本文は変えていない）。
+**置き場所の提案: 新しいファイル `docs/design/license_plan.md`（この文書）にする。** 理由: `original_urdf_plan.md` 13 章は URDF の置き換えの時系列の記録の一部で、範囲が description・moveit_config・LeRobot 由来の値に広がった今は、1 か所で読めるほうが実施と確認がしやすい。13 章には、この文書への 1 行の案内だけを足した（本文は変えていない）。
 
 ## 1. 由来の一覧（git 管理下 120 ファイル）
 
-調べ方: `git log --follow` の最初のコミット（Stage 1 = `29ff6bf` は旧ワークスペースからの取り込み、2026-11-05）、ファイル中の記述、`docs/inventory.md`・`docs/original_urdf_plan.md`（5・7 章）・`docs/third_party.md` の記録、旧ワークスペース `~/ros2_so101/src`（読み取りのみ）。
+調べ方: `git log --follow` の最初のコミット（Stage 1 = `29ff6bf` は旧ワークスペースからの取り込み、2026-11-05）、ファイル中の記述、`docs/inventory.md`・`docs/design/original_urdf_plan.md`（5・7 章）・`docs/reference/third_party.md` の記録、旧ワークスペース `~/ros2_so101/src`（読み取りのみ）。
 
 | 由来 | ファイル（パッケージごと） | 根拠 |
 |---|---|---|
@@ -20,7 +20,7 @@
 | **自作（ひな形あり）** | **calibration の `package.xml`・`CMakeLists.txt`**（`39a94a6` が最初）と bringup の `package.xml`・`CMakeLists.txt`: 骨組みは `ros2 pkg create` か nimiCurtis の骨組み。bringup の `CMakeLists.txt`・`package.xml` は `29ff6bf` が最初（nimiCurtis の `so101_bringup` の改名）で、`package.xml` に `<author>Nimrod</author>` が残る | [事実] `git log --follow` が `29ff6bf`、`<author>` の記載。ファイルの中身がどこまで nimiCurtis のままかは [推測]（`package.xml`・`CMakeLists.txt` は短い定型文で、独創性は低い） |
 | **nimiCurtis（MIT）** | **hardware（2026-11-12 の確認で追加）**: `package.xml`・`CMakeLists.txt`・`so_arm101_hardware_plugins.xml`（旧 `so101_hardware_interface` の骨組み）。**controller**: `config/controllers.yaml`（冒頭のコメントに「旧 `so101_controllers.yaml` の /follower ブロック。値は全て引き継ぎ」。`3bc04f8` で整理した構成）、`CMakeLists.txt`・`package.xml`（`29ff6bf`、元の maintainer は Nimrod）。**description**: `package.xml`（author）、`CMakeLists.txt`（`29ff6bf` が元。今は URDF 生成・試験を足して書き換え済み）、`usd/` 5 本。**bringup**: `package.xml`・`CMakeLists.txt`（上の行と同じ） | [事実] LICENSE の著作権者（Copyright (c) 2025 nimiCurtis）、`<author>`、`controllers.yaml` のコメント、`29ff6bf`（旧 `so101_*` の取り込み）。**`usd/` は [推測]**（TheRobotStudio の `Simulation/SO101` に無く、nimiCurtis の `so101_description/usd` に同名のディレクトリがある。内容の一致と作成ツールは未確認。`original_urdf_plan.md` の課題に記録済み）。`bringup.launch.py` が nimiCurtis の `so101_robot.launch.py`・`follower.launch.py`（`archive/stage2a` を経て削除済み）を**参考にした部分があるか**は [推測]（コードの流用は確認していない。`3bc04f8` の統合版） |
 | **TheRobotStudio（Apache-2.0）** | `description/third_party/SO-ARM100/`（`so101_new_calib.urdf`、`LICENSE`、`SOURCE.md`、`SHA256SUMS`）、`description/meshes/*.stl` 13 本（`SHA256SUMS` で原本と一致を固定） | [事実] `SOURCE.md`（385e8d7、バイト単位で同一）、sha256 の照合試験 `urdf_original_checksums`。`SOURCE.md` と `SHA256SUMS` はこのリポジトリで作った記録（自作） |
-| **LeRobot 0.4.2 由来の値（Apache-2.0）** | `hardware/test/data/conversion_golden.csv`・`unnormalize_golden.csv`（`_normalize`/`_unnormalize` の出力の数値表。ヘッダ 2 行は自作）。`hardware/src/servo_config.cpp`・`include/servo_config.hpp`（`[diag]` の基準値 = `configure()` が書く値）。`include/calibration.hpp`・`src/calibration.cpp`（変換式の再実装）。`include/sts3215_bus.hpp`（レジスタ表・符号ビット）。`test/test_conversion.cpp`（黄金表を使う） | [事実] ファイル先頭の記述（`LeRobot 0.4.2 (Apache-2.0, Copyright 2024 The HuggingFace Inc. team)`、4 本。grep の結果）と `docs/third_party.md` の対応表。**コードそのものはコピーしていない**（式・数値・仕様を C++ で再実装）と記録されている。ただし、数値表・レジスタ表が著作物にあたるかは [推測]（事実・仕様は一般に著作権の対象外だが、保守的に帰属は残す、というユーザーの方針に従う） |
+| **LeRobot 0.4.2 由来の値（Apache-2.0）** | `hardware/test/data/conversion_golden.csv`・`unnormalize_golden.csv`（`_normalize`/`_unnormalize` の出力の数値表。ヘッダ 2 行は自作）。`hardware/src/servo_config.cpp`・`include/servo_config.hpp`（`[diag]` の基準値 = `configure()` が書く値）。`include/calibration.hpp`・`src/calibration.cpp`（変換式の再実装）。`include/sts3215_bus.hpp`（レジスタ表・符号ビット）。`test/test_conversion.cpp`（黄金表を使う） | [事実] ファイル先頭の記述（`LeRobot 0.4.2 (Apache-2.0, Copyright 2024 The HuggingFace Inc. team)`、4 本。grep の結果）と `docs/reference/third_party.md` の対応表。**コードそのものはコピーしていない**（式・数値・仕様を C++ で再実装）と記録されている。ただし、数値表・レジスタ表が著作物にあたるかは [推測]（事実・仕様は一般に著作権の対象外だが、保守的に帰属は残す、というユーザーの方針に従う） |
 | **MoveIt Setup Assistant の生成物** | **moveit_config**: `.setup_assistant`（`generated_timestamp` = 2026-04-13）、`launch/*.launch.py` 7 本（雛形のまま）、`config/*.yaml`・`moveit.rviz`・`*.srdf`・`*.xacro`、`CMakeLists.txt`、`package.xml`（description・`<license>BSD</license>`・`<url>` が雛形） | [事実] `29ff6bf` で取り込み。旧 `so101_moveit_config` の maintainer・author は `hirok <chimay_beer@outlook.jp>` = **ユーザー自身が生成したもの**（nimiCurtis のものではない。nimiCurtis の clone に moveit_config は無い）。雛形の launch 7 本はヘッダ無し |
 | **自作の変更を加えた生成物** | moveit_config の `servo.yaml`（日本語コメント。MoveIt Servo のサンプルが元か）、`so101_new_calib.ros2_control.xacro`（`mode` 切替など。nimiCurtis の `so101_new_calib.ros2_control.xacro` が元の可能性）、`moveit_controllers.yaml`・`ros2_controllers.yaml`・`joint_limits.yaml`・`so101_new_calib.srdf`・`so101_new_calib.urdf.xacro` | 履歴が複数のコミット（自分の変更）。**`servo.yaml`・`ros2_control.xacro` の元は [推測]**（`29ff6bf` 以前の履歴は無く、`git log` からは分からない。旧 `~/ros2_so101/src` と nimiCurtis の clone `/tmp/orig_nimi/repo`（`/tmp` なので消えうる）で突き合わせれば確かめられる。実施の段階で行う） |
 | **そのほか（外部のものを含まない）** | `src/so_arm101_hardware/test/data/*`（上の 2 表を除く）、`LICENSE.so101_ros2`（nimiCurtis の MIT 全文）、`third_party/SO-ARM100/LICENSE`（Apache-2.0 全文） | — |
@@ -117,7 +117,7 @@ package.xml のスキーマ（format 3）は `<license>` を複数書ける **[�
 |---|---|---|
 | `third_party/SO-ARM100`（URDF・メッシュ） | **要らない**（上流に NOTICE が無い **[事実]**） | 今のまま: `LICENSE`（写し）・`SOURCE.md`・`SHA256SUMS` を `third_party/SO-ARM100/` に置き、`install(DIRECTORY third_party …)` でパッケージと一緒にインストールされる **[事実: CMakeLists]**。URDF は無変更、生成物は XML コメント 1 行で出典と変更（パスの置換）を明記済み（§4(b)） |
 | LeRobot 0.4.2 由来の値（黄金表・基準値・変換式・レジスタ表） | **要らない**（インストール済みの配布物に NOTICE は無い **[事実]**。リポジトリ側は未確認） | 案 A（推奨・最小）: ルートに `THIRD_PARTY_NOTICES.md` を 1 つ置き（**`NOTICE` という名前は避ける**。Apache の NOTICE は上流の NOTICE を転記するものという意味を持つため）、出典（プロジェクト・バージョン・Copyright 2024 The HuggingFace Inc. team・Apache-2.0・URL）と、対象ファイルの一覧（1 章の表）を書く。ヘッダの出典の記述は残す。**Apache-2.0 の全文の写しは新しく作らない**（コードをコピーしていないため。`third_party/SO-ARM100/LICENSE` に写しがある）。案 B（保守的）: 案 A に加えて `hardware/test/data/` などに `LICENSE.lerobot`（Apache-2.0 全文）を置く。数値表を著作物と見るなら案 B。どちらでもコードは MIT のまま |
-| `docs/third_party.md` | — | 今のまま残す（開発者向けの詳細な対応表）。`THIRD_PARTY_NOTICES.md` は、配布物に付ける短い版 |
+| `docs/reference/third_party.md` | — | 今のまま残す（開発者向けの詳細な対応表）。`THIRD_PARTY_NOTICES.md` は、配布物に付ける短い版 |
 
 ### 3d. nimiCurtis 由来の MIT の扱い
 
@@ -157,7 +157,7 @@ package.xml のスキーマ（format 3）は `<license>` を複数書ける **[�
 
 | # | 変更 | 種類 | 承認 |
 |---|---|---|---|
-| 1 | `docs/license_plan.md`（この文書）、`inventory.md` への記録 | docs のみ | 今回（実施済み） |
+| 1 | `docs/design/license_plan.md`（この文書）、`inventory.md` への記録 | docs のみ | 今回（実施済み） |
 | 2 | ルートに `LICENSE`（MIT）を追加。著作権者・年はユーザーが決める（3a） | 新規ファイル（ビルドに無関係） | 承認（著作権者・年を指定） |
 | 3 | `THIRD_PARTY_NOTICES.md` を追加（3c・3d）。`LICENSE.so101_ros2` は**残す** | 新規ファイル | 承認（案 A / B の選択） |
 | 4 | **各 `package.xml` の `<license>` を変更**（description: `BSD` → `MIT` + `Apache-2.0`、moveit_config: `BSD` → `MIT`（または `MIT` + `BSD-3-Clause`）） | **package.xml の変更。実装前に承認が必要。** 変更後に `colcon build`・`colcon test`（bringup の xmllint）を確認 | **必須の承認**（変更前後の値を示す） |

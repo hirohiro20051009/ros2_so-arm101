@@ -1,6 +1,6 @@
 # 実機確認手順: F6 の補正後の確認（elbow_flex の zero_offset_deg = −6.3 を入れたあと）
 
-**F6b。** 計画: `docs/f6_plan.md`（4 章が本書の元。項目 6 の決定を含む）。コード・yaml: コミット `76d5654`（F6a）。元の計画: `docs/joint_offset_plan.md`（7.4 の R0〜R3 は本書の a〜f に置き換わる）、`docs/zero_offset_calib_plan.md`（6 章）。
+**F6b。** 計画: `docs/design/f6_plan.md`（4 章が本書の元。項目 6 の決定を含む）。コード・yaml: コミット `76d5654`（F6a）。元の計画: `docs/design/joint_offset_plan.md`（7.4 の R0〜R3 は本書の a〜f に置き換わる）、`docs/design/zero_offset_calib_plan.md`（6 章）。
 
 > **この手順書のコマンドは、Claude Code が一つも実行していない（未実行）。** 実機（腕）も launch も、Claude は動かしていない。**実行するのはユーザーだけ。**
 >

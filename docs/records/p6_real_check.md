@@ -1,6 +1,6 @@
 # 実機確認手順: VR 追従ノード（vr_follow）P6c
 
-計画: `docs/p6_plan.md`。モックの結果: `docs/p6_mock_check.md`。
+計画: `docs/design/p6_plan.md`。モックの結果: `docs/records/p6_mock_check.md`。
 
 > **この手順書のコマンドは、Claude Code が一つも実行していない。** 実機（腕）・シリアルポート・launch は、Claude は動かさない。実行するのはユーザーだけ。チャットが 1 段ずつ出す。
 >
@@ -163,7 +163,7 @@ c0 が終わったら、B を Ctrl-C で止め、**A を Ctrl-C で止め**（re
 
 **ここからトルク ON。** 腕を折りたたみ姿勢にして、前腕の下を支える。
 
-**値の出典（確認済み）**: `torque_limit:=500` は F6 の手順書（`docs/zero_offset_apply_real_check.md` の段 c、146 行）と `docs/large_move_real_check.md`（114 行）と同じ。T の関節値 (0, −22, 30, 83, 0) 度は、F6 の段 c（同 169 行。RViz の Joints タブ）と `large_move_real_check.md`（160 行。`--joints-deg 0 -22 30 83 0`）と同じ。
+**値の出典（確認済み）**: `torque_limit:=500` は F6 の手順書（`docs/records/zero_offset_apply_real_check.md` の段 c、146 行）と `docs/manual/large_move_real_check.md`（114 行）と同じ。T の関節値 (0, −22, 30, 83, 0) 度は、F6 の段 c（同 169 行。RViz の Joints タブ）と `large_move_real_check.md`（160 行。`--joints-deg 0 -22 30 83 0`）と同じ。
 
 端末 A:
 
@@ -523,9 +523,9 @@ A・B のログ、各偽入力の出力とタイムライン（CSV）、`*_pose.
 - ik_move で T → M: `REACHED` error 5.54 mm（`c5_M.log`）。
 - M → 折りたたみ (−5, −87, 90, 34, −3) 度の ik_move は、dry-run が `START_REFUSED: GOAL_FLOOR`（目標の先端 z 0.0465 m < 床 0.048 m）で拒否した（`c5_fold_dry.log`）。手順書の予告どおり、**RViz（−5, −88, 90, 34, −3 度）で戻した**。
 - `c5_fold_pose.txt` は、`/joint_states` がまだ検出できなかった一時的な失敗で、警告だけが入っている。正しい読みは `c5_fold_pose_2.txt`（約 −4.4°、−86.9°、90.1°、34.7°、−2.8°、gripper 0.0574 rad）。
-- 停止: A の `exit=0`。`[deactivate] torque OFF and Lock=1 confirmed (read back) on all joints`、`deactivated. reads=53127 … goal_writes=53127 … rate_limited=38 … bus` のカウンタはすべて 0。`move_group`・`rviz2` の終了時の exit code -11 は既知（`docs/feetech_write_check.md`）。
+- 停止: A の `exit=0`。`[deactivate] torque OFF and Lock=1 confirmed (read back) on all joints`、`deactivated. reads=53127 … goal_writes=53127 … rate_limited=38 … bus` のカウンタはすべて 0。`move_group`・`rviz2` の終了時の exit code -11 は既知（`docs/manual/feetech_write_check.md`）。
 
 ### まとめ
 
 - 計画で決めた基準のすべてを満たした。実機で、クラッチ・状態・C3（BLOCKED）・stale・jump・グリッパーが予測どおりに動いた。
-- 見つかったこと: (1) read_only の判定が大文字小文字を区別していた（d57734c で修正）。(2) BLOCKED の後、読み取り専用では指令が測定に戻らないため、次のクラッチが `REFUSED_WINDUP` になる（正しい動作。書き込みモードの見込み。**実機では未確認**: 書き込みモードで BLOCKED が出るのは、腕が何かに当たって指令に追いつけないとき。腕が追いつけないままなら、次のクラッチは `REFUSED_WINDUP` になる見込み。当たっていた物が外れると、腕は JTC が持つ最後の点（測定から最大約 0.2 rad 先）へ、クラッチなしで動く見込み。**BLOCKED の後は、障害物を外す前に腕を支えること。** 戻すには、bringup の起動し直し、または RViz・ik_move で今の位置への goal を送る。`docs/vr_follow_quickstart.md` の (6) にも入れる）。(3) HOLD 中の IK の初期値と比べる相手が、飛んだメッセージの解だった（再開時の表示 0.345 は `ik_largest`。f34a6c2 で修正。未確認）。(4) 折りたたみ姿勢へは ik_move の `GOAL_FLOOR`（0.048 m）に当たるので、RViz で戻す。
+- 見つかったこと: (1) read_only の判定が大文字小文字を区別していた（d57734c で修正）。(2) BLOCKED の後、読み取り専用では指令が測定に戻らないため、次のクラッチが `REFUSED_WINDUP` になる（正しい動作。書き込みモードの見込み。**実機では未確認**: 書き込みモードで BLOCKED が出るのは、腕が何かに当たって指令に追いつけないとき。腕が追いつけないままなら、次のクラッチは `REFUSED_WINDUP` になる見込み。当たっていた物が外れると、腕は JTC が持つ最後の点（測定から最大約 0.2 rad 先）へ、クラッチなしで動く見込み。**BLOCKED の後は、障害物を外す前に腕を支えること。** 戻すには、bringup の起動し直し、または RViz・ik_move で今の位置への goal を送る。`docs/manual/vr_follow_quickstart.md` の (6) にも入れる）。(3) HOLD 中の IK の初期値と比べる相手が、飛んだメッセージの解だった（再開時の表示 0.345 は `ik_largest`。f34a6c2 で修正。未確認）。(4) 折りたたみ姿勢へは ik_move の `GOAL_FLOOR`（0.048 m）に当たるので、RViz で戻す。

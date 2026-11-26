@@ -1,6 +1,6 @@
 # MoveIt Servo（Diff-IK）を bringup に統合する計画
 
-> **【Servo は削除済み（2026-11-13）】** MoveIt Servo 一式（`use_servo`、forward controller、`servo.yaml`、送信ツールなど）は、(d) 解析 IK の差分モードの採用（`docs/analytic_diff_plan.md`）に伴い削除した。**削除の直前のコミットは `c764829`**（`git checkout c764829 -- <path>` で取り出せる。一覧は `docs/servo_removal_plan.md`）。**以下は削除前の記録**で、書き換えていない。
+> **【Servo は削除済み（2026-11-13）】** MoveIt Servo 一式（`use_servo`、forward controller、`servo.yaml`、送信ツールなど）は、(d) 解析 IK の差分モードの採用（`docs/design/analytic_diff_plan.md`）に伴い削除した。**削除の直前のコミットは `c764829`**（`git checkout c764829 -- <path>` で取り出せる。一覧は `docs/design/servo_removal_plan.md`）。**以下は削除前の記録**で、書き換えていない。
 
 2026-11-12。**調査と計画だけ。コード・launch・設定の変更、モック・実機の起動はしていない**（ファイルを読む、`xacro` の展開、`MoveItConfigsBuilder` の Python 実行、numpy による運動学の計算、公式ソースの取得だけ。ノードもポートも使っていない）。承認が出るまで実装しない。
 
@@ -645,9 +645,9 @@ Servo の設定ファイルの置き場所:
 **S3. 実機の書き込み（ごく小さい動き）**（ユーザーが `read_only:=false` で起動。**私は実行しない**）
 - 保持のみ → 1〜2 tick 級の単発 → 5 mm/s で 2 秒 → 各軸 → 停止の試験 → 特異点の近く → MoveIt との切り替え。
 
-### 6.2 新しい手順書（実機の段階）の目次の案: `docs/servo_real_check.md`
+### 6.2 新しい手順書（実機の段階）の目次の案: `docs/records/servo_real_check.md`
 
-**この目次を元に、手順書 `docs/servo_real_check.md` を作成した（段階 R0a・R0b・R1〜R3、W0〜W6。コマンド・確認すること・合格の条件つき。14.1 の結果を止め方・停止後の確認に反映）。**
+**この目次を元に、手順書 `docs/records/servo_real_check.md` を作成した（段階 R0a・R0b・R1〜R3、W0〜W6。コマンド・確認すること・合格の条件つき。14.1 の結果を止め方・停止後の確認に反映）。**
 
 `feetech_write_check.md` と同じ形（共通の約束、1 ステップずつ、合格基準、報告してほしいもの、ログの読み方）。**実機の確認は「Python からの単発の目標に対する Servo の小さい補正」まで**。VR は目次だけ。**モード管理のノードは作らない（D17）。コントローラの切り替えは、`ros2 control switch_controllers` で手動**。
 
@@ -987,7 +987,7 @@ V. VR（解析 IK の連続出力。Servo は使わない）
 **結論: 「実機の書き込みモードで `use_servo:=true` を使うとき、後始末が終わる前に落ちる危険があるか」**:
 - **観察した範囲では、ない**。落ちたのはハードウェアの停止処理の**後**で、停止処理は同じスレッドの同期の呼び出し（`resource_manager` の `deactivate` → `on_deactivate`。実機ではトルク OFF・Lock=1 の確認がここで終わる。`sts3215_system.cpp:388-` の `shutdown_servos("deactivate")`）。クラッシュが起きうるのは、その後の終了処理。
 - **ただし、実機のドライバでは未確認**（モックにはトルクが無い）。落ちる前に `on_deactivate` が走ることは、コードの順序（ログの順）から言えるが、**実機のログで `[deactivate] torque OFF and Lock=1 confirmed` を、毎回確認する**必要がある。
-- **手順書での避け方（`docs/servo_real_check.md` の「停止したあとの確認」と止め方の表に反映した）**: (1) 止める前に、Twist の送信を止め（S1）、`pause_servo`（S2）、止まっていることを確認して forward controller を外して `arm_controller` に戻し（S3）、腕を支えてから、launch を Ctrl-C 1 回（S5）。（効果は未確認。頻度の原因が特定できていないため、予防の気休めを超えない）。(2) **停止のたびに、ログの `[deactivate] … confirmed` と `deactivated. …` の 2 行を確認**し、無ければ腕を支えて 12 V を切る（S6）。(3) 停止後に読み取り専用で起動し、`torque_enable=0 lock=1` を確認。(4) **R0b（読み取り専用）で、`use_servo:=true` の起動・停止を 3 回行い、−11 の回数を数える**（腕に書かないので安全）。(5) −11 が出たら、スタックと、直前の行の有無を報告。
+- **手順書での避け方（`docs/records/servo_real_check.md` の「停止したあとの確認」と止め方の表に反映した）**: (1) 止める前に、Twist の送信を止め（S1）、`pause_servo`（S2）、止まっていることを確認して forward controller を外して `arm_controller` に戻し（S3）、腕を支えてから、launch を Ctrl-C 1 回（S5）。（効果は未確認。頻度の原因が特定できていないため、予防の気休めを超えない）。(2) **停止のたびに、ログの `[deactivate] … confirmed` と `deactivated. …` の 2 行を確認**し、無ければ腕を支えて 12 V を切る（S6）。(3) 停止後に読み取り専用で起動し、`torque_enable=0 lock=1` を確認。(4) **R0b（読み取り専用）で、`use_servo:=true` の起動・停止を 3 回行い、−11 の回数を数える**（腕に書かないので安全）。(5) −11 が出たら、スタックと、直前の行の有無を報告。
 
 **運用の事実（手順の注意）**: シェルのバックグラウンド（`&`）で起動した launch は、**SIGINT が無視される**ことがある（非対話のシェルでは、`&` で起動したジョブが SIGINT を無視する設定を引き継ぐ）。launch は前景で動かし（`2>&1 | tee -i …`）、**別の端末から `kill -INT` する**（または launch の端末で Ctrl-C）。今回の 1 回目の再実行は `&` で起動したため `kill -INT` が効かず、launch に `kill -TERM` を送ったところ、launch の本体だけが死んで子プロセス（`ros2_control_node`・`move_group`・`servo_node_main` など）が残った。**残った子は、控えた PID（自分で起動したもの）に個別に `kill -INT` で止めた**（モックのみ。実機では起きない）。そのログ（1 回目の `servo_mock_3.log`）は上書きして取り直した。
 
@@ -1055,4 +1055,4 @@ V. VR（解析 IK の連続出力。Servo は使わない）
 
 - Servo 2.5.10（タグ）: `moveit_ros/moveit_servo/src/{servo_node,servo,servo_calcs,utilities,enforce_limits,collision_check,servo_parameters}.cpp`。行番号は本文のとおり（取得したファイルのもの）。
 - JTC 2.54.1: `joint_trajectory_controller/src/{joint_trajectory_controller,trajectory}.cpp`。forward controller 2.54.1: `forward_command_controller/src/forward_controllers_base.cpp`。ros2_control 2.54.3: `controller_manager`（コントローラごとの `update_rate`）。
-- このリポジトリ: `docs/inventory.md` 末尾の「将来の目標と IK の経緯、Servo 統合のときの記録、注意」、`docs/original_urdf_plan.md` 22.8、`docs/feetech_write_check.md`（手順書の形）、`tools/send_joint_delta.py`（送信ツールの形）、`src/so_arm101_hardware/src/sts3215_system.cpp`（ドライバの制限）、`src/so_arm101_bringup/config/controllers.yaml`。
+- このリポジトリ: `docs/inventory.md` 末尾の「将来の目標と IK の経緯、Servo 統合のときの記録、注意」、`docs/design/original_urdf_plan.md` 22.8、`docs/manual/feetech_write_check.md`（手順書の形）、`tools/send_joint_delta.py`（送信ツールの形）、`src/so_arm101_hardware/src/sts3215_system.cpp`（ドライバの制限）、`src/so_arm101_bringup/config/controllers.yaml`。

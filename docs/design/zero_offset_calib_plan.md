@@ -11,7 +11,7 @@
 | 実行の順番 | 1 番目 | 2 番目（センターキャリブの後、カメラのキャリブの前） |
 | やり直し | 関節の交換・再組み立てなど | **センターキャリブをやり直したら、オフセットキャリブもやり直す**（center が変わると 0 の意味が変わる） |
 
-- 前提: `docs/joint_offset_plan.md`（9.1 が決定）、`docs/inventory.md` の「C3 の dry 実行と elbow のずれの調査」と J1〜J4d、`docs/camera_stage_plan.md`。HEAD は 0551eaf。
+- 前提: `docs/design/joint_offset_plan.md`（9.1 が決定）、`docs/inventory.md` の「C3 の dry 実行と elbow のずれの調査」と J1〜J4d、`docs/design/camera_stage_plan.md`。HEAD は 0551eaf。
 - 書き方: **事実**（コード・docs・ログで確かめたもの）と **推測**（見立て・概算・閾値）を分ける。数値の閾値はすべて推測で、実機の後に見直す。表のセルに縦線は使わない。
 - 記号: **δ** = zero_offset_deg（度）。真の角度 = 測った角度 + δ（J1 の符号。`joint_offset_plan.md` 2.1）。**h** = 机の高さ（base_link の z、m）。**ε** = 先端の軸と机の角度（90° が真下向き、小さいほど浅い）。**向き付きで、折り返さない**（F4b）: 90° 未満が前傾（先端が手首より前）、90° 超が後傾。95° と 85° は区別される。**実物の ε（expected）** = 読んだ角度に `--expected-offset` の値を足した姿勢の ε（記録の案内にだけ使う）。**読んだ値の ε（read）** = `/joint_states` の角度そのものの ε（記録される値で、fit が使う）。目標の姿勢（0.1 の 1）は実物の ε と x で持つ。**x** = base_link の x（gripper_frame の +z 方向 6.3 mm の基準点。`reach_scan` と同じ定義）。**q_state** = `/joint_states` の値（yaml に δ があれば補正後）。**q_raw0** = yaml の δ を引き戻した値。
 
@@ -35,18 +35,18 @@
 
 | 現在の名前（本書） | 改名案 | 理由 |
 |---|---|---|
-| `docs/floor_touch_plan.md`、`docs/floor_touch_real_check.md` | `docs/zero_offset_calib_plan.md`、`docs/zero_offset_calib_real_check.md` | 題名で何のキャリブか分かる |
+| `docs/floor_touch_plan.md`、`docs/floor_touch_real_check.md` | `docs/design/zero_offset_calib_plan.md`、`docs/records/zero_offset_calib_real_check.md` | 題名で何のキャリブか分かる |
 | `tools/floor_touch_run.py`、`tools/floor_touch_fit.py` | `tools/zero_offset_record_run.py`、`tools/zero_offset_fit_run.py` | camera の `camera_record_run.py`・`camera_extrinsics_run.py` と同じ命名。center の `so_arm101_calib` と混ざらない |
 | `so_arm101_calibration/floor_touch.py` | `so_arm101_calibration/zero_offset.py`（と `zero_offset_record.py`） | モジュール名で zero_offset_deg と結びつく |
 | CSV `floor_touch_YYYYMMDD.csv`、材料の置き場 `~/so_arm101_check/floor_touch_YYYYMMDD/` | `zero_offset_YYYYMMDD.csv`、`~/so_arm101_check/zero_offset_YYYYMMDD/` | 同上 |
 
-  決定: 改名する。F1 で `git mv docs/floor_touch_plan.md docs/zero_offset_calib_plan.md`（作業ツリーを変える git の操作。F1 の承認の項目）と本書の全置換を 1 回で行う。`docs/floor_touch_real_check.md`・`tools/`・モジュール・CSV はまだ無いので、新しい名前で作る（`git mv` は計画書の 1 件だけ）。**既存の材料 `~/so_arm101_check/floor_touch_20261117/`（git 管理外。3.4.6 の sha256）は動かさず、名前も変えない**（本書の 3 章に出る名前はそのまま）。新しい記録の置き場は `~/so_arm101_check/zero_offset_YYYYMMDD/`。F1 で本文を全置換した（この節の旧名の記述と、既存の材料のパスだけが floor_touch のまま）。
+  決定: 改名する。F1 で `git mv docs/floor_touch_plan.md docs/design/zero_offset_calib_plan.md`（作業ツリーを変える git の操作。F1 の承認の項目）と本書の全置換を 1 回で行う。`docs/floor_touch_real_check.md`・`tools/`・モジュール・CSV はまだ無いので、新しい名前で作る（`git mv` は計画書の 1 件だけ）。**既存の材料 `~/so_arm101_check/floor_touch_20261117/`（git 管理外。3.4.6 の sha256）は動かさず、名前も変えない**（本書の 3 章に出る名前はそのまま）。新しい記録の置き場は `~/so_arm101_check/zero_offset_YYYYMMDD/`。F1 で本文を全置換した（この節の旧名の記述と、既存の材料のパスだけが floor_touch のまま）。
 - 道具の最初の表示: 起動時の最初の行に `[zero-offset calibration] zero_offset_record_run: records touch poses for zero_offset_deg (NOT the center calibration: center/min/max are decided by so_arm101_calib measure/apply). Read-only: nothing is written.`。fit は最初の行に `[zero-offset calibration] zero_offset_fit_run: result for zero_offset_deg (display only; the yaml is not written)`。最後の判定の行にも `[zero-offset calibration]` を付ける。
 - CSV の最初の行は `# zero-offset calibration (floor touch). Not the center calibration.`（`#` で始まる行は読み込みで飛ばす。試験 1 件）。meta に `calibration_kind: zero_offset`。fit は `calibration_kind` が違う meta を拒否する。
 - yaml のコメント案（J5 で手で入れるとき。`zero_offset_deg` を入れる関節の行の上、`joints:` の直前）:
 
 ```
-# zero_offset_deg (degrees, per joint) = result of the zero-offset calibration (floor touch; docs/zero_offset_calib_plan.md).
+# zero_offset_deg (degrees, per joint) = result of the zero-offset calibration (floor touch; docs/design/zero_offset_calib_plan.md).
 #   true angle = direction*(raw-center)*360/angle_ticks + zero_offset_deg.
 #   NOT the center calibration (center/min/max are decided by so_arm101_calib measure/apply).
 #   Redo the zero-offset calibration whenever the center calibration is redone.
@@ -55,12 +55,12 @@
   `so_arm101_calib apply` は yaml のコメントを固定の文面で作り直す（`apply.cpp:57-59`）ので、上のコメントは次の apply で消える（値は J3 の持ち越しで残る）。**決定（ユーザー、9.1）**: apply が作る yaml の先頭のコメント（固定の文面）に、次の 2 行を足す（C++ の小さな変更。段 F1b）:
 
 ```
-# zero_offset_deg は オフセットキャリブ（zero-offset calibration。docs/zero_offset_calib_plan.md）の値。
+# zero_offset_deg は オフセットキャリブ（zero-offset calibration。docs/design/zero_offset_calib_plan.md）の値。
 # center・min・max・eeprom などは センターキャリブ（so_arm101_calib measure・apply）の値。
 ```
 
   足す場所は `apply.cpp:58-59` の 2 行目（`違うと起動を拒否する）。`）の直後、`schema_version:` の前。コメントだけで、yaml の中身（キー・値・順序）は変わらない。F6 で本番の yaml に手で入れるコメント（上の 4 行）の先頭にも、この 2 行を同じ文面で入れる（apply がやり直しても同じ文面になる）。`inventory.md` の J5 の節に控える。
-- 既存の docs の呼び名: **決定（ユーザー、9.1）** 実装の段 F5 で、`so_arm101_calibration_check.md` と `joint_offset_plan.md` の冒頭に用語の注記を足す（本文は直さない。J4d と同じ注記のやり方）。文面の案: 「この文書の『キャリブ』『校正』『再校正』はセンターキャリブ（center calibration）を指す。オフセットキャリブ（zero-offset calibration）は `docs/zero_offset_calib_plan.md`。」`camera_stage_plan.md` には 6.3 の注記（手順の順序）を足す。
+- 既存の docs の呼び名: **決定（ユーザー、9.1）** 実装の段 F5 で、`so_arm101_calibration_check.md` と `joint_offset_plan.md` の冒頭に用語の注記を足す（本文は直さない。J4d と同じ注記のやり方）。文面の案: 「この文書の『キャリブ』『校正』『再校正』はセンターキャリブ（center calibration）を指す。オフセットキャリブ（zero-offset calibration）は `docs/design/zero_offset_calib_plan.md`。」`camera_stage_plan.md` には 6.3 の注記（手順の順序）を足す。
 
 ### 0.3 要点
 
@@ -79,7 +79,7 @@
 - 一番低い頂点の計算の前例（スクラッチ。読むだけ）: `~/so_arm101_check/camera_20261116_C3/lowest_point.py`。URDF（install の `so101_new_calib.urdf`）の visual のメッシュ（STL。バイナリ）の全頂点を FK で base_link に移し、z の最小を取る。床 = −0.0024 m（取り付け面）。固定あごは gripper_link の `wrist_roll_follower_so101_v1.stl`（と `sts3215_03a_v1.stl`）。
 - 出発点の物差し: 一番低い点が机から約 29 mm（±3 mm 程度。ユーザー）。補正なしの予測 4.8 mm、elbow −6.31° で 31.3 mm、1° あたり約 4.3 mm（`inventory.md` の C3 の節の 3）。
 - 既存の δ の推定（独立の相手）: カメラの当てはめ (g) は lift −0.14 ± 1.76、elbow −6.31 ± 0.38、wrist_flex −6.44 ± 3.45、roll −0.57 ± 3.70 度（線形化。概算）。物差しの elbow は −5.77（−5.07〜−6.47）。
-- 読み取り専用の起動: `ros2 launch so_arm101_bringup bringup.launch.py mock:=false read_only:=true use_rviz:=false`（`docs/camera_c2_real_check.md:208`）。ユーザーが実施。
+- 読み取り専用の起動: `ros2 launch so_arm101_bringup bringup.launch.py mock:=false read_only:=true use_rviz:=false`（`docs/records/camera_c2_real_check.md:208`）。ユーザーが実施。
 - `so_arm101_calibration`（C++。`ament_cmake`）: `CMakeLists.txt` は `ament_cmake`・`so_arm101_hardware`・`ament_index_cpp`・`yaml-cpp` を探し、ライブラリ `so_arm101_calib_core` と実行ファイル `so_arm101_calib`（`ros2 run so_arm101_calibration so_arm101_calib`）を作る。試験は gtest だけ（`ament_cmake_gtest`）。`package.xml` の依存は hardware・ament_index_cpp・yaml-cpp。Python は無い。`include/so_arm101_calibration/` はヘッダ用で、Python のパッケージ名と同名のディレクトリを別に（パッケージ直下に `so_arm101_calibration/`）作っても衝突しない（推測。F2 のビルドで確認）。
 - camera・ik の `CMakeLists.txt`: `ament_cmake_python` と `ament_python_install_package(${PROJECT_NAME})`、試験は `ament_add_pytest_test` を 1 本ずつ登録（camera の `:21-37`）。ik・description・hardware はどれも calibration に依存していない（依存の向きは 5.1）。
 - camera の道具の終了コードの前例: 0 合格、2 不合格または拒否（`camera_extrinsics_run.py` の docstring）。
@@ -514,12 +514,12 @@ ament_add_pytest_test(test_zero_offset_fit_tool test/test_zero_offset_fit_tool.p
 | F3 | `zero_offset_record.py`（記録の形式・識別。camera と同じ規則の重複）と `tools/zero_offset_record_run.py`。`package.xml` に rclpy・sensor_msgs。試験 | calibration | 不要（ROS は起動しない試験） |
 | F4 | `tools/zero_offset_fit_run.py`（表示だけ。yaml は書かない）。試験 | calibration（と全パッケージの不変の確認） | 不要 |
 | F4b | 目標の姿勢を実物の値に（`--expected-offset`、向き付きの ε、許容 ±5°、90° の σ の上乗せの既定 0）。`zero_offset.py`・`zero_offset_record.py`・両方の tools・試験・本書。pytest +39（calibration 206 → 245。守りを外す確認 13 件。ベースラインの scratch でも ProductionYaml の gtest は環境の差で落ちる） | calibration | 不要 |
-| F5 | docs: 実機の手順書 `docs/zero_offset_calib_real_check.md`、`joint_offset_plan.md` と `so_arm101_calibration_check.md` の冒頭の用語の注記（0.2）、`camera_stage_plan.md` の順序の注記と `joint_offset_plan.md` の直す所（6.3）、`inventory.md` | docs のみ | 不要 |
+| F5 | docs: 実機の手順書 `docs/records/zero_offset_calib_real_check.md`、`joint_offset_plan.md` と `so_arm101_calibration_check.md` の冒頭の用語の注記（0.2）、`camera_stage_plan.md` の順序の注記と `joint_offset_plan.md` の直す所（6.3）、`inventory.md` | docs のみ | 不要 |
 | F6（J5） | ユーザーが実機で記録 → オフラインで fit → 合格した関節の貼る行を、承認を得て私が yaml に手で入れる（0.2 のコメントつき。元の行と sha256 を inventory に控える）→ build → R0〜R3 と確認の実行 | hardware・calibration（本番の yaml の検査）。J1 の読み込みの検査と J2 の起動の INFO で確かめる | 要 |
 
 - F0〜F5 は yaml を変えないので実機の挙動は今と同じ（F1b は apply が作る yaml のコメントだけ。apply を実行しない限り何も起きない）。J5（F6）だけが挙動を変える。
 
-### 7.5 実機の手順書の骨組み（F5 で `docs/zero_offset_calib_real_check.md` に書く。ユーザーが実施。私は実機を動かさない）
+### 7.5 実機の手順書の骨組み（F5 で `docs/records/zero_offset_calib_real_check.md` に書く。ユーザーが実施。私は実機を動かさない）
 
 1. 準備: センターキャリブが済んでいること。yaml の δ_old を確認（今は無し）。URDF・メッシュ・yaml の sha256 の控え。**机の高さの確認**: 腕の取り付け面と机が同じ面か。同じなら h の事前分布は平均 −2.4 mm、σ_h 1 mm（既定）。違う台なら高さの差を物差しで測り、`--h-prior-mm` を測った値に直す（σ_h 1 mm は測定の精度による。測れなければ 2 mm）。
 2. 読み取り専用の起動（`read_only:=true`。トルク OFF）。**安全**: トルク OFF なので腕は自重で落ちる。片手で腕を支える。机にそっと当てる（押し付けない。たわみが誤差になる）。グリッパーは開かない。起動のログの「δ ≠ 0 の関節の INFO」と yaml の δ_old の一致を確認。
@@ -581,12 +581,12 @@ ament_add_pytest_test(test_zero_offset_fit_tool test/test_zero_offset_fit_tool.p
 
 | 項目 | 私の推奨 | 理由 |
 |---|---|---|
-| 1. F1 の `git mv docs/floor_touch_plan.md docs/zero_offset_calib_plan.md`（作業ツリーとインデックスを変える git の操作） | 承認する（1 件だけ） | 改名は決定済み。実装前に 1 回で行う |
+| 1. F1 の `git mv docs/floor_touch_plan.md docs/design/zero_offset_calib_plan.md`（作業ツリーとインデックスを変える git の操作） | 承認する（1 件だけ） | 改名は決定済み。実装前に 1 回で行う |
 | 2. F2 の `CMakeLists.txt`・`package.xml` の変更（5.1 の具体） | 承認する | camera・ik と同じ形 |
 | 3. lint: `ament_flake8()` と `ament_pep257()` だけを明示で足す（`ament_lint_auto` は使わない） | 足す（+9 件） | camera・ik と同じ水準を保てる。足さなければ CMake・package.xml の行が 4 行減り、件数は 9 減る |
 | 4. F1b の C++ の変更（`apply.cpp` のコメント 2 行と gtest 2 件） | 承認する | 決定済み。yaml の中身は変えない |
 
-### 注記（2026-11-17、F6b。上の記述は残す。F6 の計画は `docs/f6_plan.md`、実機の手順書は `docs/zero_offset_apply_real_check.md`）
+### 注記（2026-11-17、F6b。上の記述は残す。F6 の計画は `docs/design/f6_plan.md`、実機の手順書は `docs/records/zero_offset_apply_real_check.md`）
 
 - **6.1・6.3（「この道具で測った値を yaml に入れる」）**: 床当て（2026-11-17 の 2 回）は不合格で、さらに wrist_roll のねじが緩んだ状態のデータだったため使わない（保留）。J5（F6）は、この道具の結果でなく、**暫定の elbow_flex = −6.3°（カメラ −6.31 ± 0.38 と R1 の物差し）を yaml に入れる**ことに変わった。lift・wrist_flex は書かない（未測定）。F6a（コミット `76d5654`）で入れた。
 - **6.2（当てはめ後の確認の実行。閉ループ）**: 床当てが前提なので行わない。代わりに、物差し（出発点 31.3 mm、T 53.3 mm）が確認の役目で、決着は C4（机の ID 1）。

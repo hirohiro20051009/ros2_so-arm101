@@ -90,7 +90,7 @@
 前提: 実装と偽サーボの試験が通り、コミットされている（C4 の前）。**実機のコマンドは、ユーザーが実行する**（Claude は実行しない）。
 1. **読み取り専用の運転（腕は触らない。トルク OFF）**: `bringup.launch.py mock:=false` を 10 分ほど動かして、Ctrl-C で止める（約 3 万回の読み取り）。`deactivated.` の行で、**`retried=0`、`failed_cycles=0`、`bus:` の `drained_bytes=0`、`id_mismatch=0`**（健全なバスでは、捨てるものが無い＝A・B は何もしない）。正常な経路が遅くなっていないこと: 同じ時間での `reads` の数が、修正前（22 万回の記録、約 50 Hz）と同じ。
 2. **C4 の W0（書き込みモードの起動）を、起動と停止を 5 回繰り返す**（W0 の失敗は 4 回中 2 回だった。今は 0 が続いている）。各回の `startup_read_retries` と `[diag]`・`bus:` の行を記録する。`checksum mismatch` が出たら、`rx=` と `flushed_before_request=` の行を全部報告する（6 章）。
-3. **C4 の W1〜W4**（手順書 `docs/feetech_write_check.md`）を、通常どおり行う。各回の `deactivated.` の `retried`・`failed_cycles`・`monitors`・`bus:` を記録する。**合格の基準**: 今までの記録（`retried=0`、`failed_cycles=0`、`rate_limited=0`、`port_contention=0`）を満たし、`bus:` の `id_mismatch`・`answered_first` が 0（健全なバスでは 0 のはず。0 でなければ、報告して原因を見る）。
+3. **C4 の W1〜W4**（手順書 `docs/manual/feetech_write_check.md`）を、通常どおり行う。各回の `deactivated.` の `retried`・`failed_cycles`・`monitors`・`bus:` を記録する。**合格の基準**: 今までの記録（`retried=0`、`failed_cycles=0`、`rate_limited=0`、`port_contention=0`）を満たし、`bus:` の `id_mismatch`・`answered_first` が 0（健全なバスでは 0 のはず。0 でなければ、報告して原因を見る）。
 4. `measure`（C1c と同じ手順）の記録の `記録:` の行に、`bus:` の項目が出る。失敗 0、間隔が従来（約 21.7 ms）と同じ。
 5. **A の有無の比較（問題が出たとき）**: ハードウェアパラメータ `drain_quiet_ms:=0` で A を無効にして、同じ運転で `retried`・`failed_cycles` を比べる（再ビルド不要）。
 6. **実機でのエラーの注入はしない**（バスのバイトを壊す・止めるのは危険）。エラー時の挙動は、偽サーボの試験（4 章）で確かめる。

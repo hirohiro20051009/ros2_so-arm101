@@ -1,10 +1,10 @@
 # F6 の計画: yaml に elbow_flex の zero_offset_deg = −6.3 を入れる（床当ては保留の前提）
 
-> **2026-11-17 夜の判定の見直し（ユーザーの判断: 商業用アームほどの精度は求めない。サーボの遊びと自重の影響が大きく、最終的には差分 IK や学習で詰める）。判定の正は `docs/zero_offset_apply_real_check.md`。** この計画書の表と文（項目 6、段 c・e の「着いた後の関節の読み」の行を含む）の古い値は、次のとおり読み替える。(1) RViz の終点の差（T、段 e）の止める条件は 0.02 → 0.04 rad（0.0082 は目安。elbow の大きい側 +0.05 は変えない）。(2) gripper の許容は ±0.005 → ±0.01。(3) 出発点の比較の pan・lift は 0.03 → 0.05 rad。(4) T の物差しの判定は固定あごだけ（54.89 mm ± 4 mm）。動くあご（53.3 mm）は記録だけで、判定に使わない。(5) wrist_roll の判定と elbow の上限 +92.20°（+91° 以下）は変えない。
+> **2026-11-17 夜の判定の見直し（ユーザーの判断: 商業用アームほどの精度は求めない。サーボの遊びと自重の影響が大きく、最終的には差分 IK や学習で詰める）。判定の正は `docs/records/zero_offset_apply_real_check.md`。** この計画書の表と文（項目 6、段 c・e の「着いた後の関節の読み」の行を含む）の古い値は、次のとおり読み替える。(1) RViz の終点の差（T、段 e）の止める条件は 0.02 → 0.04 rad（0.0082 は目安。elbow の大きい側 +0.05 は変えない）。(2) gripper の許容は ±0.005 → ±0.01。(3) 出発点の比較の pan・lift は 0.03 → 0.05 rad。(4) T の物差しの判定は固定あごだけ（54.89 mm ± 4 mm）。動くあご（53.3 mm）は記録だけで、判定に使わない。(5) wrist_roll の判定と elbow の上限 +92.20°（+91° 以下）は変えない。
 
 2026-11-17。**計画だけ**。yaml・コード・手順書・既存の計画書は、この文書を書く以外は触っていない（読み取りだけ。Python・実機・launch・モック・ビルドは使っていない）。実装は承認後。HEAD は 4f5beb8。コミットは承認を得てから。docs だけの変更なので colcon test は省略。
 
-- 前提（読んだもの）: `docs/inventory.md` の J1〜J4d、F1〜F5、「F5 の実機の結果とその後の検討」。`docs/joint_offset_plan.md`（7 章、8.4 の J5・J6、9.1）。`docs/zero_offset_calib_plan.md`（6 章、7.4 の F6 の行、7.5、9.1）。
+- 前提（読んだもの）: `docs/inventory.md` の J1〜J4d、F1〜F5、「F5 の実機の結果とその後の検討」。`docs/design/joint_offset_plan.md`（7 章、8.4 の J5・J6、9.1）。`docs/design/zero_offset_calib_plan.md`（6 章、7.4 の F6 の行、7.5、9.1）。
 - 書き方: **事実**（ファイル・ログで確かめたもの）と **推測・計算**を分ける。表のセルに縦線は使わない。
 - 記号: δ = `zero_offset_deg`（度。真の角度 = 読んだ角度 + δ）。
 - **決定（2026-11-17、ユーザー。F6 の計画への回答）**: 1 本書に置き、既存は注記だけ。2 lift・wrist は書かない（コメントに未測定と書く）。3 試験 1 件（帯の値）を足す。4 古い手順書は 3 つだけ直す。5 戻し先の上限は +91°。7 docs だけでコミット（A〜D を反映したあと）。6（T の許容）は保留で、F6a の FK の結果のあとに決める。A〜D の直し（段 a の上限、Python 2 回を F6a の中へ、symlink の書き方、δ の符号と low・high の根拠）を反映した（本書の A・B・C・D の印の所）。
@@ -32,7 +32,7 @@
 後（`zero_offset_deg` は center の直後。`joint_offset_plan.md` 2.1 の例と同じ位置。J3 の apply の持ち越しもこの位置に書く）:
 
 ```
-  # zero_offset_deg: elbow_flex = -6.3 deg（暫定。2026-11-17 の決定。F6）。根拠: カメラ C2 の当てはめ -6.31 ± 0.38 と、R1 の物差し（出発点の机との間隔 29 ± 3 mm。予測 31.3 mm）。オフセットキャリブ（床当て）は 2026-11-17 に不合格で保留。C4 で机の ID 1 を使って決着させる。lift・wrist_flex は未測定なので書かない（既定 0）。詳細は docs/f6_plan.md と docs/inventory.md の F6。
+  # zero_offset_deg: elbow_flex = -6.3 deg（暫定。2026-11-17 の決定。F6）。根拠: カメラ C2 の当てはめ -6.31 ± 0.38 と、R1 の物差し（出発点の机との間隔 29 ± 3 mm。予測 31.3 mm）。オフセットキャリブ（床当て）は 2026-11-17 に不合格で保留。C4 で机の ID 1 を使って決着させる。lift・wrist_flex は未測定なので書かない（既定 0）。詳細は docs/design/f6_plan.md と docs/inventory.md の F6。
   elbow_flex: {id: 3, kind: angle, direction: 1, center: 1969.5, zero_offset_deg: -6.3, min: 849, max: 3090, eeprom: {homing_offset: 119, min_limit: 849, max_limit: 3090}}
 ```
 
@@ -57,12 +57,12 @@
 
 | 案 | 内容 | 良い点 | 悪い点 |
 |---|---|---|---|
-| 1（推奨） | 本書（`docs/f6_plan.md`）に F6 の計画を全部置く。既存の 2 つの計画書には、元の記述を残したまま**注記だけ**足す（J4d・F5 と同じやり方） | 元の記述が消えない。「保留になった前提」の文脈が 1 か所にまとまる。直す所が少なく、差分が読みやすい | 読む人が本書へ飛ぶ必要がある |
+| 1（推奨） | 本書（`docs/design/f6_plan.md`）に F6 の計画を全部置く。既存の 2 つの計画書には、元の記述を残したまま**注記だけ**足す（J4d・F5 と同じやり方） | 元の記述が消えない。「保留になった前提」の文脈が 1 か所にまとまる。直す所が少なく、差分が読みやすい | 読む人が本書へ飛ぶ必要がある |
 | 2 | `joint_offset_plan.md` の 7.4・8.4 と、`zero_offset_calib_plan.md` の 6 章を、本文ごと書き直す | 1 つの文書で完結 | 当時の決定の経緯（床当てが主役だった計画）が本文から消える。J4d で採った「元の記述は残す」に反する |
 
 案 1 の注記の置き場所（実装のときに足す。1 行ずつ）:
 
-- `joint_offset_plan.md`: 冒頭の用語の注記の下に「F6 の計画は `docs/f6_plan.md`」、7.2 の「elbow +96°」の行、7.4（R0〜R3 は本書 4 章の a〜f に置き換わる）、8.4 の J5・J6 の行（J5 = 本書の F6a・F6b、J6 = C3-b の別の計画）、9.1 の項目 3。
+- `joint_offset_plan.md`: 冒頭の用語の注記の下に「F6 の計画は `docs/design/f6_plan.md`」、7.2 の「elbow +96°」の行、7.4（R0〜R3 は本書 4 章の a〜f に置き換わる）、8.4 の J5・J6 の行（J5 = 本書の F6a・F6b、J6 = C3-b の別の計画）、9.1 の項目 3。
 - `zero_offset_calib_plan.md`: 6.1・6.3（「この道具で測った値を yaml に入れる」→ 床当ては保留で、暫定の −6.3 を入れる）、7.4 の F6 の行、7.5 の 6。
 - `inventory.md`: 末尾に F6 の節（戻すためのコミット、元の行、sha256、試験の件数、守りを外す確認）。
 
@@ -108,7 +108,7 @@ colcon test-result --verbose
 
 ## 4. 実機の手順書（補正後の確認。項目 3）
 
-**実機はユーザーだけが動かす。Claude は動かさない。** 手順書の本体は F6b で `docs/zero_offset_apply_real_check.md` に書く（今は書かない）。ここは骨組みと、各段の予測値・止める条件。共通は `camera_c2_real_check.md` の「端末の準備」「止め方」「中止・相談の基準」を使う（同じ端末 A・D、`ROS_DOMAIN_ID`・cyclonedds の設定、`tee -i` と `exit=`）。保存先は `~/so_arm101_check/zero_offset_apply_<日付>/`。同名のファイルを書く前に `ls`。
+**実機はユーザーだけが動かす。Claude は動かさない。** 手順書の本体は F6b で `docs/records/zero_offset_apply_real_check.md` に書く（今は書かない）。ここは骨組みと、各段の予測値・止める条件。共通は `camera_c2_real_check.md` の「端末の準備」「止め方」「中止・相談の基準」を使う（同じ端末 A・D、`ROS_DOMAIN_ID`・cyclonedds の設定、`tee -i` と `exit=`）。保存先は `~/so_arm101_check/zero_offset_apply_<日付>/`。同名のファイルを書く前に `ls`。
 
 共通の止める条件（どの段でも）: A のログに `FAULT:`・`COMMUNICATION LOST`・`read failed`・`step limit`・**`clamp: '`**（J2 の WARN。`sts3215_system.cpp` の文面は `clamp: 'elbow_flex' command maps to raw …`）が出たら、その場で止めて、腕を支えて Ctrl-C。原因を報告してから再開する。異音・腕の予期しない動きも同じ。**RViz の Joints タブで elbow_flex を +91° より上にしない**（段 c の T・段 e の戻し先を含む。補正後の真の上限は +92.20°。+91° を超える Goal は Plan しない）。
 
@@ -362,7 +362,7 @@ ros2 node list --no-daemon
 
 **決定済み（ユーザー）**: wrist_roll の 0.02〜0.052 rad（1.1〜3.0°）は注意域（続行して記録）のまま（後の承認を正とする）。0.15 rad の境目と A の理由の文面もそのまま。
 
-**項目 6 は決定**（段 c の T の物差し。予測 53.3 mm、許容 ±4 mm、6 mm 超または 45 mm 未満で中止、4〜6 mm は記録して報告）。**残っている決めてほしいこと: なし。** F6b（手順書 `docs/zero_offset_apply_real_check.md`、3 つの手順書の更新、2 つの計画書の注記）は済み。
+**項目 6 は決定**（段 c の T の物差し。予測 53.3 mm、許容 ±4 mm、6 mm 超または 45 mm 未満で中止、4〜6 mm は記録して報告）。**残っている決めてほしいこと: なし。** F6b（手順書 `docs/records/zero_offset_apply_real_check.md`、3 つの手順書の更新、2 つの計画書の注記）は済み。
 
 ## 9. 未確認・保留（事実でないもの）
 

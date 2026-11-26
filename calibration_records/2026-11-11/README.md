@@ -1,7 +1,7 @@
 # calibration_records/2026-11-11 — サーボキャリブレーション（段階2c）の記録
 
 SO-ARM101（フォロワー）の EEPROM（Homing_Offset・Min/Max_Position_Limit）を、ROS のツール（`so_arm101_calib`）で測った値にそろえたときの記録。
-`src/so_arm101_hardware/config/follower_calibration.yaml` の `source` が、ここのファイルを指す。手順と結果は `docs/so_arm101_calibration_check.md` と `docs/inventory.md`。
+`src/so_arm101_hardware/config/follower_calibration.yaml` の `source` が、ここのファイルを指す。手順と結果は `docs/records/so_arm101_calibration_check.md` と `docs/inventory.md`。
 
 | ファイル | 内容 | 使い道 | sha256 |
 |---|---|---|---|

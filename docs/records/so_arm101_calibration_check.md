@@ -1,8 +1,8 @@
 # 実機確認手順: サーボキャリブ（段階2c）— C0〜C3
 
-> **用語の注記（2026-11-17、F5。本文は直さない）**: この文書の「キャリブ」「校正」「再校正」は**センターキャリブ（center calibration）**を指す（`so_arm101_calib measure`・`apply` が決める center・min・max・EEPROM）。オフセットキャリブ（zero-offset calibration。`zero_offset_deg` を先端を机に当てた姿勢から決める）は別物で、`docs/zero_offset_calib_plan.md` と `docs/zero_offset_calib_real_check.md`。
+> **用語の注記（2026-11-17、F5。本文は直さない）**: この文書の「キャリブ」「校正」「再校正」は**センターキャリブ（center calibration）**を指す（`so_arm101_calib measure`・`apply` が決める center・min・max・EEPROM）。オフセットキャリブ（zero-offset calibration。`zero_offset_deg` を先端を机に当てた姿勢から決める）は別物で、`docs/design/zero_offset_calib_plan.md` と `docs/records/zero_offset_calib_real_check.md`。
 
-対象: `so_arm101_calib`（`so_arm101_calibration` パッケージ）。計画は `docs/stage2c_plan.md`。
+対象: `so_arm101_calib`（`so_arm101_calibration` パッケージ）。計画は `docs/design/stage2c_plan.md`。
 **実行するのはユーザーだけ**（Claude は実機を動かさない。EEPROM の読み出しもシリアルポートを開くので、実行しない）。
 C0（バックアップ）→ C0.5（復元経路と待ち時間）→ C1（測定 2 回。旧版は実施済み。改善したツールで C1c としてやり直す）→ 判断 → C2（gripper に適用して戻す）→ C3（全関節に適用）。**C0.6**（読み戻しを 2 回一致にした `restore`/`apply` の確認。バス層の修正 案 C。C3 の後、C4 の前に 1 回）。C4（書き込みモードでの W 系の再確認）は C3 合格後に、`feetech_write_check.md` を直してから行う。**前の段階が合格するまで次へ進まない。**
 
@@ -396,7 +396,7 @@ ls calibration_records/2026-11-11/
    python3 tools/pose_margin.py --pose start=<pan>,<lift>,<elbow>,<wrist_flex>,<wrist_roll>,<gripper> \
      2>&1 | tee -i ~/so_arm101_check/calib_C3_margin.log; echo "exit=${PIPESTATUS[0]}"
    ```
-   （値は手順 5 の `position`。順序は pan, lift, elbow, wrist_flex, wrist_roll, gripper。`--calibration` は新しい yaml（既定）。）校正した範囲の両端と URDF の範囲の差、姿勢ごとの URDF の上限・下限までの残りが出る。範囲の外（OUT）や余裕が小さい（LOW。仮の目安 0.05 rad）関節があれば、**C4 の前に Claude へ報告して判断を仰ぐ**（URDF・SRDF は変えない）。**C3 の実測（2026-11-11）: 出発点（新座標）で OUT は elbow_flex だけ（+1.69009。上限 +1.69 を約 0.00009 rad 超える）。ユーザーの判断で、(a) 何も変えない（OMPL は `FixStartStateBounds`（0.1）で扱える。MotionPlanning では OMPL を使い、Pilz を選ばない。`docs/feetech_write_check.md`）。** 今後の再校正で LOW・OUT が出たら、報告して判断を仰ぐ（URDF・SRDF は変えない）。
+   （値は手順 5 の `position`。順序は pan, lift, elbow, wrist_flex, wrist_roll, gripper。`--calibration` は新しい yaml（既定）。）校正した範囲の両端と URDF の範囲の差、姿勢ごとの URDF の上限・下限までの残りが出る。範囲の外（OUT）や余裕が小さい（LOW。仮の目安 0.05 rad）関節があれば、**C4 の前に Claude へ報告して判断を仰ぐ**（URDF・SRDF は変えない）。**C3 の実測（2026-11-11）: 出発点（新座標）で OUT は elbow_flex だけ（+1.69009。上限 +1.69 を約 0.00009 rad 超える）。ユーザーの判断で、(a) 何も変えない（OMPL は `FixStartStateBounds`（0.1）で扱える。MotionPlanning では OMPL を使い、Pilz を選ばない。`docs/manual/feetech_write_check.md`）。** 今後の再校正で LOW・OUT が出たら、報告して判断を仰ぐ（URDF・SRDF は変えない）。
 - 合格基準: 手順 2 が終了コード 0（6 関節 `[新]`、yaml 更新）。手順 3 で 12 V を入れ直した後も値が残る。手順 4 が 6/6 MATCH（2 行とも）。手順 0 と手順 5 の前後の差が、`zero_shift` からの見込みと 0.003 rad（約 2 tick）以内。手順 6 のログが取れている（LOW・OUT は報告して判断）。
 - 報告してほしいもの（**コミットはまだしない**。Claude が確認してから）: `calib_C3_before_launch.log`、`calib_C3_pose_before.log`（手順 0）、`calib_C3_dryrun.log`、`calib_C3_apply.log`、`calib_C3_after.log`、`calib_C3_readonly.log`、`calib_C3_start_pose.log`（手順 5）、`calib_C3_margin.log`、各ログの `exit=` の値、`git diff --stat` の出力、手順 5 の比較の表。Claude が yaml の差分を確認して commit し、手順書の出発点の姿勢などを直す（C4 の前）。
 

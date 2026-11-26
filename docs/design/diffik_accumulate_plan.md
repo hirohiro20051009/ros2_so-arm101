@@ -1,14 +1,14 @@
 # Diff-IK の積算方式の検討（`so101_diffik.py` の読み取りと、このリポジトリへの載せ方の案）
 
-> **【Servo は削除済み（2026-11-13）】** MoveIt Servo 一式（`use_servo`、forward controller、`servo.yaml`、送信ツールなど）は、(d) 解析 IK の差分モードの採用（`docs/analytic_diff_plan.md`）に伴い削除した。**削除の直前のコミットは `c764829`**（`git checkout c764829 -- <path>` で取り出せる。一覧は `docs/servo_removal_plan.md`）。**以下は削除前の記録**で、書き換えていない。
+> **【Servo は削除済み（2026-11-13）】** MoveIt Servo 一式（`use_servo`、forward controller、`servo.yaml`、送信ツールなど）は、(d) 解析 IK の差分モードの採用（`docs/design/analytic_diff_plan.md`）に伴い削除した。**削除の直前のコミットは `c764829`**（`git checkout c764829 -- <path>` で取り出せる。一覧は `docs/design/servo_removal_plan.md`）。**以下は削除前の記録**で、書き換えていない。
 
-> **【保留（(d) を採用）（2026-11-13、ユーザーの決定）】** (c)（`so101_diffik.py` の方式を `tools/` に載せる）の計画は止める。採用するのは (d) 解析 IK の差分モード（`docs/analytic_diff_plan.md`）。この文書は書きかけのまま残す（旧 `so101_diffik.py` の読み取り・JTC のキャンセルが測った位置で保持する事実・接近軸の傾きの計算・(a') の案は、(d) でも参照できる）。
+> **【保留（(d) を採用）（2026-11-13、ユーザーの決定）】** (c)（`so101_diffik.py` の方式を `tools/` に載せる）の計画は止める。採用するのは (d) 解析 IK の差分モード（`docs/design/analytic_diff_plan.md`）。この文書は書きかけのまま残す（旧 `so101_diffik.py` の読み取り・JTC のキャンセルが測った位置で保持する事実・接近軸の傾きの計算・(a') の案は、(d) でも参照できる）。
 
 作成: 2026-11-13。**読み取りと計画だけ。コード・設定の変更、ビルド、モック・ノードの起動、シリアルポートを開く操作はしていない。** 旧ワークスペースのファイルは**読むだけ**（実行・import なし）。
 区別: **[事実]** はソース・ログ・設定で確認したこと。**[推測]** は未確認。
-方針の変更（ユーザー、2026-11-13）: Servo は削除せず、**積算方式で使えるようにする方向を検討**する。`docs/accuracy_measurement_plan.md`（精度の測定）と絶対目標の道具の話は**保留**（後で「MoveIt だけで、2〜3 姿勢 × 各 3 回、先端 ±3 mm」の簡単な形に書き直す予定）。背景: SO-ARM101 は剛性が低く、一発の精度にはこだわらない（関節の目標に対して先端で ±3 mm なら十分。超えるときは値を見て判断）。足りない分は、カメラの画像で差を見ながら Diff-IK のハイブリッドで追い込む（カメラの歪み・キャリブのずれもそこで吸収）。以前、リアルタイムのフィードバックでは「ずれ」と「移動」が区別できず追い込めなかった。そこで、**リアルタイムのフィードバックをやめ、積算方式で目的地に追い込んだ**。そのコードが `~/ros2_so101/test/so101_diffik.py`。
+方針の変更（ユーザー、2026-11-13）: Servo は削除せず、**積算方式で使えるようにする方向を検討**する。`docs/design/accuracy_measurement_plan.md`（精度の測定）と絶対目標の道具の話は**保留**（後で「MoveIt だけで、2〜3 姿勢 × 各 3 回、先端 ±3 mm」の簡単な形に書き直す予定）。背景: SO-ARM101 は剛性が低く、一発の精度にはこだわらない（関節の目標に対して先端で ±3 mm なら十分。超えるときは値を見て判断）。足りない分は、カメラの画像で差を見ながら Diff-IK のハイブリッドで追い込む（カメラの歪み・キャリブのずれもそこで吸収）。以前、リアルタイムのフィードバックでは「ずれ」と「移動」が区別できず追い込めなかった。そこで、**リアルタイムのフィードバックをやめ、積算方式で目的地に追い込んだ**。そのコードが `~/ros2_so101/test/so101_diffik.py`。
 
-> **【決定（ユーザー、2026-11-13）】載せ方は (c)**（`so101_diffik.py` の方式を `tools/` の道具として）。(a)・(b)（連続方式）は今は扱わない。**道具の計画は `docs/diffik_tool_plan.md`**（(a') の案も 9 章）。
+> **【決定（ユーザー、2026-11-13）】載せ方は (c)**（`so101_diffik.py` の方式を `tools/` の道具として）。(a)・(b)（連続方式）は今は扱わない。**道具の計画は `docs/design/diffik_tool_plan.md`**（(a') の案も 9 章）。
 
 ## 1. `so101_diffik.py` の読み取り
 
@@ -161,4 +161,4 @@ Twist → servo_node → /servo_node の出力（Float64MultiArray。測った�
 
 ## 6. 参照
 
-- `docs/servo_w3_investigation_plan.md`（W3 の原因。D-1 の項から、この文書を参照）。`docs/servo_integration_plan.md`（Servo 統合、D1〜D30、3.1.1 の切り替え）。`docs/accuracy_measurement_plan.md`（保留）。
+- `docs/design/servo_w3_investigation_plan.md`（W3 の原因。D-1 の項から、この文書を参照）。`docs/design/servo_integration_plan.md`（Servo 統合、D1〜D30、3.1.1 の切り替え）。`docs/design/accuracy_measurement_plan.md`（保留）。

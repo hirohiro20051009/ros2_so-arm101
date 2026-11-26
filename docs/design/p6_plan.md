@@ -95,9 +95,9 @@ action: `/gripper_controller/gripper_cmd`。
 - b0: JTC の応答の実測（`examples/jtc_probe.py`。モック、ROS_DOMAIN_ID=87、rmw_cyclonedds_cpp）。周期 {20, 12.5, 10} Hz × time_from_start {0.05, 0.10, 0.12} s。結果は `~/so_arm101_check/p6/`。update_rate の変更が要るなら、止めて報告する。
 - b1: ノード `vr_follow_node.py`（薄い ROS の殻。単一スレッド）。b2: `launch/vr_follow.launch.py` と `config/vr_follow.yaml`（ノード 1 つ）。b3: `examples/vr_fake_input.py`（line・jump・stale・range・rotation・gripper）。
 - CMakeLists.txt（`install(PROGRAMS …)`、`install(DIRECTORY launch config …)`）、package.xml（rclpy・sensor_msgs・geometry_msgs・std_msgs・trajectory_msgs・control_msgs・action_msgs・tf2_ros_py・tf2_geometry_msgs・launch・launch_ros）。
-- モックの確認の記録は `docs/p6_mock_check.md`。
+- モックの確認の記録は `docs/records/p6_mock_check.md`。
 
-### P6c: 実機（ユーザーが動かす。手順書 docs/p6_real_check.md）
+### P6c: 実機（ユーザーが動かす。手順書 docs/records/p6_real_check.md）
 
 - 実機を使い始める前に、ユーザーが知らせる。それ以降は、モックの起動とビルドをしない。
 - c0: `read_only:=true` で偽入力を流す。サーボには書かないので、**指令だけ進み、測定は動かない**。そのため C3（BLOCKED）が出るのが正常。**合格の条件: TRACKING → 指令が 0.2 rad 進んだところで BLOCKED。** 次に C3 を無効（`max_tracking_error:=0`）にした状態で、遷移（TRACKING → HOLD_JUMP → 再開、STALE、RELEASED、IDLE）を確認する。
@@ -107,7 +107,7 @@ action: `/gripper_controller/gripper_cmd`。
 
 ### P6d: 簡易説明書（P6c の後）
 
-`docs/vr_follow_quickstart.md`。別の設計者が別のマシンで確認・修正するための最低限の説明書（前提とビルド、腕の校正、起動、VR 側のトピックとボタン、基準の取り方、状態と再開、停止、暫定の値と残課題）。zero_offset_deg は別のマシンではすべて 0 から始める（この腕の elbow_flex -6.3 は暫定なので書かない。値の測り方と決め方は「後で対応」として残課題に入れる）。docs だけなので colcon test は省略。
+`docs/manual/vr_follow_quickstart.md`。別の設計者が別のマシンで確認・修正するための最低限の説明書（前提とビルド、腕の校正、起動、VR 側のトピックとボタン、基準の取り方、状態と再開、停止、暫定の値と残課題）。zero_offset_deg は別のマシンではすべて 0 から始める（この腕の elbow_flex -6.3 は暫定なので書かない。値の測り方と決め方は「後で対応」として残課題に入れる）。docs だけなので colcon test は省略。
 
 ## 5. 変えないもの
 

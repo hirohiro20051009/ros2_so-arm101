@@ -1,13 +1,13 @@
 # 実機確認手順: MoveIt Servo（Diff-IK。use_servo）
 
-> **【Servo は削除済み（2026-11-13）】** MoveIt Servo 一式（`use_servo`、forward controller、`servo.yaml`、送信ツールなど）は、(d) 解析 IK の差分モードの採用（`docs/analytic_diff_plan.md`）に伴い削除した。**削除の直前のコミットは `c764829`**（`git checkout c764829 -- <path>` で取り出せる。一覧は `docs/servo_removal_plan.md`）。**以下は削除前の記録**で、書き換えていない。
+> **【Servo は削除済み（2026-11-13）】** MoveIt Servo 一式（`use_servo`、forward controller、`servo.yaml`、送信ツールなど）は、(d) 解析 IK の差分モードの採用（`docs/design/analytic_diff_plan.md`）に伴い削除した。**削除の直前のコミットは `c764829`**（`git checkout c764829 -- <path>` で取り出せる。一覧は `docs/design/servo_removal_plan.md`）。**以下は削除前の記録**で、書き換えていない。
 
 対象: `use_servo:=true` の実機。段階 R（読み取り専用。腕は動かない）と段階 W（書き込みモード。**腕が動く。サーボにトルクが入る**）。**実行するのはユーザーだけ**（Claude は実機を動かさない）。
-計画と根拠: `docs/servo_integration_plan.md`（6.2 がこの手順書の目次。14 章がモックの結果）。書き込みモードの基本は `docs/feetech_write_check.md`（W0〜W4。この手順書は、その共通の約束と止め方を引き継ぐ）。校正の状態は `docs/so_arm101_calibration_check.md`。
+計画と根拠: `docs/design/servo_integration_plan.md`（6.2 がこの手順書の目次。14 章がモックの結果）。書き込みモードの基本は `docs/manual/feetech_write_check.md`（W0〜W4。この手順書は、その共通の約束と止め方を引き継ぐ）。校正の状態は `docs/records/so_arm101_calibration_check.md`。
 
 **範囲**: 「出発点から MoveIt（OMPL）で中間の姿勢に出る → 止まっていることを確かめて Servo（forward controller）に切り替える → Python から単発の小さい補正（`tools/send_servo_twist.py`）→ Servo を止めて JTC に戻す → MoveIt で出発点へ戻す」まで。**VR・共通の層（ユーザーのブリッジ）・モード管理ノード・解析 IK は、この手順書の範囲外**（末尾の「後の段階」に目次だけ）。
 
-> **【注（2026-11-13）W3 以降は、Servo の見直しが決まるまで実行できない。** 実機の W 段階（W0・W1・W2・W5・W6 は合格、W4 は省略）で、**W3 は腕が動かなかった**（Servo の status は全周期 0）。結果と調査の計画は `docs/servo_w3_investigation_plan.md`。この手順書の W3・W4 と Q1〜Q6 は、見直しの結論が出るまで保留（直しは見直しのあとに 1 回）。**以下の実測値は、2026-11-13 の W 段階の実測で訂正した。**
+> **【注（2026-11-13）W3 以降は、Servo の見直しが決まるまで実行できない。** 実機の W 段階（W0・W1・W2・W5・W6 は合格、W4 は省略）で、**W3 は腕が動かなかった**（Servo の status は全周期 0）。結果と調査の計画は `docs/design/servo_w3_investigation_plan.md`。この手順書の W3・W4 と Q1〜Q6 は、見直しの結論が出るまで保留（直しは見直しのあとに 1 回）。**以下の実測値は、2026-11-13 の W 段階の実測で訂正した。**
 
 段階は R0 → R1 → R2 → R3 → W0 → W1 → W2 → W3 → W4 → W5 → W6。**前の段階が合格するまで次へ進まない。** 各ステップに「実行するコマンド」「確認すること」「合格の条件」がある。
 

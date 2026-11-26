@@ -44,9 +44,9 @@
 | `THIRD_PARTY_NOTICES.md:21` | controller の `controllers.yaml`・`package.xml`・`CMakeLists.txt` | 帰属の表 |
 | `src/so_arm101_controller/package.xml:4`、`CMakeLists.txt:2` | 自分自身の名前 | 削除するファイル |
 
-**変更の要らないもの**（[事実] すべて grep で 0 件を確認）: `src/so_arm101_bringup/CMakeLists.txt`（`so_arm101_controller` を**参照していない**。ここで要るのは参照の変更ではなく、`config/` の **install の追加**。4 章 b1）、`tools/`、`CLAUDE.md`（最終構成の一覧に controller は無く、この変更で目標に近づく）、`src/so_arm101_calibration/`、`src/so_arm101_moveit_config/`、手順書（`docs/so_arm101_calibration_check.md`・`docs/feetech_write_check.md`・`docs/feetech_readonly_check.md`・`docs/feetech_servo_config_check.md`）、`docs/stage2c_plan.md`・`docs/bus_layer_fix_plan.md`・`docs/third_party.md`。`sts3215_system.hpp:32` は「`controllers.yaml`」と名前をコメントに書くだけ。ワークスペース外の `~/so_arm101_check/*.sh` と `setup_so101.sh`（git 管理外）にも参照なし。
+**変更の要らないもの**（[事実] すべて grep で 0 件を確認）: `src/so_arm101_bringup/CMakeLists.txt`（`so_arm101_controller` を**参照していない**。ここで要るのは参照の変更ではなく、`config/` の **install の追加**。4 章 b1）、`tools/`、`CLAUDE.md`（最終構成の一覧に controller は無く、この変更で目標に近づく）、`src/so_arm101_calibration/`、`src/so_arm101_moveit_config/`、手順書（`docs/records/so_arm101_calibration_check.md`・`docs/manual/feetech_write_check.md`・`docs/records/feetech_readonly_check.md`・`docs/records/feetech_servo_config_check.md`）、`docs/design/stage2c_plan.md`・`docs/design/bus_layer_fix_plan.md`・`docs/reference/third_party.md`。`sts3215_system.hpp:32` は「`controllers.yaml`」と名前をコメントに書くだけ。ワークスペース外の `~/so_arm101_check/*.sh` と `setup_so101.sh`（git 管理外）にも参照なし。
 
-**docs の歴史的な記録（書き換えない。当時の事実の記録なので）**: `docs/inventory.md`（26 か所。168・1083・1102・1669 行など）、`docs/lerobot_removal_plan.md:232,251,274`、`docs/original_urdf_plan.md`（125・212・214・250・319・466・470・590・610・616・648 行）、`docs/hardware_arg_removal_plan.md:129,165`、`docs/license_plan.md`（21・25・40・106・125・126・164 行）。旧パスを探す人が新パスにたどり着けるよう、`inventory.md` の末尾に「旧→新」の記録を足す（D6）。
+**docs の歴史的な記録（書き換えない。当時の事実の記録なので）**: `docs/inventory.md`（26 か所。168・1083・1102・1669 行など）、`docs/design/lerobot_removal_plan.md:232,251,274`、`docs/design/original_urdf_plan.md`（125・212・214・250・319・466・470・590・610・616・648 行）、`docs/design/hardware_arg_removal_plan.md:129,165`、`docs/design/license_plan.md`（21・25・40・106・125・126・164 行）。旧パスを探す人が新パスにたどり着けるよう、`inventory.md` の末尾に「旧→新」の記録を足す（D6）。
 
 **テスト**: `so_arm101_controller` の試験は 0 件。ほかの試験が `so_arm101_controller` という名前を使うことは無い（hardware の試験は上のソースのパスだけ）。bringup の `test_launch_arg_check.py`（34 件）は launch を読むが、古い install が残る間は `get_package_share_directory("so_arm101_controller")` が成功してしまうため、**参照の取りこぼしを見つけられない**（[推測]。D4）。
 
@@ -89,11 +89,11 @@
 
 ### 2.6 ライセンス・帰属（調査項目 6）
 
-**[事実]** `controllers.yaml` の値は nimiCurtis/so101_ros2（MIT）の `so101_controllers.yaml`（/follower ブロック）由来（冒頭コメント、`docs/license_plan.md:21`）。`LICENSE.so101_ros2`（Copyright (c) 2025 nimiCurtis）が許諾文を持つ。controller の `package.xml`・`CMakeLists.txt` も nimiCurtis の骨組み（`29ff6bf`）。
+**[事実]** `controllers.yaml` の値は nimiCurtis/so101_ros2（MIT）の `so101_controllers.yaml`（/follower ブロック）由来（冒頭コメント、`docs/design/license_plan.md:21`）。`LICENSE.so101_ros2`（Copyright (c) 2025 nimiCurtis）が許諾文を持つ。controller の `package.xml`・`CMakeLists.txt` も nimiCurtis の骨組み（`29ff6bf`）。
 
 - `controllers.yaml` は**移動するだけで nimiCurtis 由来のまま** → **`LICENSE.so101_ros2` は残す**（変更なし）。`THIRD_PARTY_NOTICES.md:21` のパスを直す（4 章 c2）。
 - 削除する controller の `package.xml`・`CMakeLists.txt` は、同じ行から外す。`<author>Nimrod</author>` の記録の文（「bringup, controller, description and hardware」）から controller を外す（c3）。bringup・description・hardware の `package.xml` は残るので、「`LICENSE.so101_ros2` は、これらが 1 つも残らなくなったときだけ削除できる」という文言は変えない。
-- MIT の条件は「著作権表示と許諾文を**コピーに残すこと**」。`controllers.yaml` の冒頭に出所の 1 行（`値の出典: nimiCurtis/so101_ros2（MIT。LICENSE.so101_ros2）`）を足す案は `docs/license_plan.md:164`（5 番、別承認）にある。移動と**同じコミットにしない**（sha256 の確認を単純にするため。D5）。
+- MIT の条件は「著作権表示と許諾文を**コピーに残すこと**」。`controllers.yaml` の冒頭に出所の 1 行（`値の出典: nimiCurtis/so101_ros2（MIT。LICENSE.so101_ros2）`）を足す案は `docs/design/license_plan.md:164`（5 番、別承認）にある。移動と**同じコミットにしない**（sha256 の確認を単純にするため。D5）。
 - **履歴を残すために `git mv` を使う**（推奨）。内容が同一なら類似度 100% のリネームとして検出される（実装で `git show --stat -M` で確認）。`package.xml`・`CMakeLists.txt` は `git rm`（直前のコミットから取り出せる）。
 
 ## 3. 案の比較と推奨
@@ -143,9 +143,9 @@ CLAUDE.md の規則どおり、**承認を得てから実行**し、`docs/invent
 | c2 | `THIRD_PARTY_NOTICES.md:21` | `src/so_arm101_controller/config/controllers.yaml` (values from upstream `so101_controllers.yaml`), `src/so_arm101_controller/package.xml`, `CMakeLists.txt` | `src/so_arm101_bringup/config/controllers.yaml` (values from upstream `so101_controllers.yaml`; moved from the removed `so_arm101_controller` with `git mv`)。controller の `package.xml`・`CMakeLists.txt` は外す |
 | c3 | `THIRD_PARTY_NOTICES.md`（`<author>Nimrod</author>` の文） | `… of bringup, controller, description and hardware …` | `… of bringup, description and hardware …` |
 | c4 | `docs/inventory.md`（末尾に追記） | — | 「E の実施」: 実装のコミット、削除の直前のコミット、旧→新のパス、6 章の控え、7 章の前後の表、モック・実機の確認の結果 |
-| c5 | `docs/lerobot_removal_plan.md:251`・`docs/original_urdf_plan.md:610`・`docs/license_plan.md` の `so_arm101_controller` の行 | 「保留」「外せない」など | **書き換えない**（当時の記録）。c4 の追記から、この計画へ案内する |
+| c5 | `docs/design/lerobot_removal_plan.md:251`・`docs/design/original_urdf_plan.md:610`・`docs/design/license_plan.md` の `so_arm101_controller` の行 | 「保留」「外せない」など | **書き換えない**（当時の記録）。c4 の追記から、この計画へ案内する |
 | c6（別コミット。D5） | `src/so_arm101_bringup/config/controllers.yaml` の冒頭コメント | `#   - so_arm101_moveit_config/config/ros2_controllers.yaml （MoveIt Setup Assistant 生成。無変更・未使用）` ほか | 「実行時に読まれるのはこのファイルだけ。`ros2_controllers.yaml` は Setup Assistant 用」と、出所の 1 行（`license_plan.md` 5 番）を足す。値は変えない |
-| — | 手順書 `docs/so_arm101_calibration_check.md`・`docs/feetech_write_check.md` ほか | 記載なし | **変更なし** |
+| — | 手順書 `docs/records/so_arm101_calibration_check.md`・`docs/manual/feetech_write_check.md` ほか | 記載なし | **変更なし** |
 | — | `CLAUDE.md`、`LICENSE`、`LICENSE.so101_ros2` | | 変更なし |
 
 ## 5. 戻し方
@@ -193,7 +193,7 @@ CLAUDE.md の規則どおり、**承認を得てから実行**し、`docs/invent
 
 1. **オフライン**: 7 章の 1〜7。`colcon build` が通る（5 パッケージ）。`colcon list` と `ros2 pkg list | grep so_arm101` が 5 個。案 B のときは `ros2 pkg prefix so_arm101_controller` が**失敗する**こと。
 2. **モック**（**ユーザーが「実機を使っていない」と返事をした後**、`mock:=true` に限る）: 1 回起動し、`ros2 control list_controllers` で **3 つ（`joint_state_broadcaster`・`arm_controller`・`gripper_controller`）が active**。`ros2 param get /arm_controller open_loop_control` → True、`ros2 param get /arm_controller update_rate` → 25。止めるのは、自分で起動した PID への `kill -INT` だけ（`pkill`・`killall` は使わない）。`ps` と `ros2 node list` の**両方**で残りが無いことを確認（`ros2 node list` だけに残り `ps` が空なら `ros2 daemon stop; ros2 daemon start` の後にもう一度）。
-3. **実機の読み取り専用の起動**: **ユーザーに依頼する**（私は実行しない。`read_only:=true` の既定のまま。手順は `docs/feetech_readonly_check.md`）。見るもの: 3 つのコントローラが active、`open_loop_control` が True。終了時の `move_group`・`rviz2` の Segmentation fault は、`inventory.md` の「無視してよい出力の一覧」にある。
+3. **実機の読み取り専用の起動**: **ユーザーに依頼する**（私は実行しない。`read_only:=true` の既定のまま。手順は `docs/records/feetech_readonly_check.md`）。見るもの: 3 つのコントローラが active、`open_loop_control` が True。終了時の `move_group`・`rviz2` の Segmentation fault は、`inventory.md` の「無視してよい出力の一覧」にある。
 4. **コミットの前**: `colcon build`、関係するパッケージ（bringup・hardware。念のため全体）の `colcon test`。失敗があればコミットの**前に**報告する。
 
 ## 9. 実施の段階（案）
@@ -227,4 +227,4 @@ CLAUDE.md の規則どおり、**承認を得てから実行**し、`docs/invent
 - **[推測]** bringup の `colcon build` で `install/…/config/controllers.yaml` がリンクとして作られること（symlink-install の通常の動作）。
 - **[推測]** `test_launch_arg_check.py` は、古い install が残っていても通ること（2.2）。
 - **[推測]** c1 の後も bringup の lint の失敗の名前が変わらないこと（行数は変えない。実装で `colcon test-result` の名前を前後で比べる）。
-- `usd/` の由来、`servo.yaml` の元は、今回の範囲外（`docs/license_plan.md`）。
+- `usd/` の由来、`servo.yaml` の元は、今回の範囲外（`docs/design/license_plan.md`）。

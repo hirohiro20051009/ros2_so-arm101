@@ -1,10 +1,10 @@
 # 実機確認手順: 大きな移動の道具（`tools/ik_move_run.py`）
 
-計画と結果: `docs/large_move_plan.md`（決定は 1 章、実機の段は 11 章と 16.8、モックの結果は 16.6・16.8、実機で見る点は 16.9）。コミットは `72ffa2e`（道具）と `a8c6ca0`（Ctrl-C の行、`ALREADY_AT_GOAL`）。
+計画と結果: `docs/design/large_move_plan.md`（決定は 1 章、実機の段は 11 章と 16.8、モックの結果は 16.6・16.8、実機で見る点は 16.9）。コミットは `72ffa2e`（道具）と `a8c6ca0`（Ctrl-C の行、`ALREADY_AT_GOAL`）。
 
-> **実機を動かす段（M1 以降）はユーザーだけが実行する。Claude Code は実機に対して実行しない。** Claude が実行したのはモック（`ROS_DOMAIN_ID=87`）だけ。**この手順書の M0〜M3' は、2026-11-15 にユーザーが実機で実施し、すべて合格した（結果は `docs/large_move_plan.md` 17 章）。**
+> **実機を動かす段（M1 以降）はユーザーだけが実行する。Claude Code は実機に対して実行しない。** Claude が実行したのはモック（`ROS_DOMAIN_ID=87`）だけ。**この手順書の M0〜M3' は、2026-11-15 にユーザーが実機で実施し、すべて合格した（結果は `docs/design/large_move_plan.md` 17 章）。**
 
-この道具: 解析 IK で関節の目標を出し、MoveIt に **計画だけ**させ（`plan_only`）、検査した軌道を `ExecuteTrajectory` で実行する。到達の判定は、止まってから測った関節角（`SUCCEEDED` は到達の根拠にしない。`open_loop_control: true`）。大きな移動の道具で、細かい補正（±3 mm）は `DiffMode`（`docs/diff_mode_real_check.md`）とカメラの段の仕事。
+この道具: 解析 IK で関節の目標を出し、MoveIt に **計画だけ**させ（`plan_only`）、検査した軌道を `ExecuteTrajectory` で実行する。到達の判定は、止まってから測った関節角（`SUCCEEDED` は到達の根拠にしない。`open_loop_control: true`）。大きな移動の道具で、細かい補正（±3 mm）は `DiffMode`（`docs/records/diff_mode_real_check.md`）とカメラの段の仕事。
 
 ## 共通の約束（この手順書で参照する元）
 
@@ -166,7 +166,7 @@ python3 -u tools/ik_move_run.py --joints-deg 0 -22 30 83 0 \
   | tee -i ~/so_arm101_check/large_<日付>_M/M2_return.log; echo "exit=${PIPESTATUS[0]}"
 ```
 
-- 見るもの・合格・扱いは M2 と同じ。**この戻しの終点が、整数度の目標（0、−22、30、83、0 度）からどれだけずれるか**が、`docs/large_move_plan.md` 12 章の「終点のずれ」の実機の確認（`last vs goal` と `ARRIVAL` の `q_meas − q_goal`、`reference − 目標`の 3 つ）。V2b・V8 の RViz では最大 0.0082 rad ずれた。この道具の許容 0.001 では、計画の終点は 0.001 以内のはず（モックで確認済み）。
+- 見るもの・合格・扱いは M2 と同じ。**この戻しの終点が、整数度の目標（0、−22、30、83、0 度）からどれだけずれるか**が、`docs/design/large_move_plan.md` 12 章の「終点のずれ」の実機の確認（`last vs goal` と `ARRIVAL` の `q_meas − q_goal`、`reference − 目標`の 3 つ）。V2b・V8 の RViz では最大 0.0082 rad ずれた。この道具の許容 0.001 では、計画の終点は 0.001 以内のはず（モックで確認済み）。
 - `ALREADY_AT_GOAL`（終了コード 2）は、すでに T の許容以内にいて、何も動かなかったという意味（報告だけ）。
 
 ## M3'. 約 90 mm の動き（`--goal 0.230 0.060 0.060`）
@@ -183,7 +183,7 @@ python3 -u tools/ik_move_run.py --goal 0.230 0.060 0.060 --pitch-deg -91.0 --rol
 - 手順は M2 と同じ。**計画の長さは 5 秒ほど**（モックで 4.96〜5.11 秒）。**動いている間、片手を 12 V の電源の近くに置く**（腕は軌道の最後まで進む。止まらない）。
 - **見るもの**: M2 と同じ。加えて、`lowest z`（0.045 以上）、`stuck`（手前止まり）の最大、**先端の誤差が 10 mm を超えるか**。
 - **`SHORT` がありうる**。**[推測]** 実機の T から M3' へは、lift +0.54、elbow −0.61 rad（elbow が開く向き＝自重に逆らう向きに約 0.61 rad）、wrist_flex +0.07、pan −0.30 rad 動き、腕も伸びる。手前止まりが T の 0.034 rad より大きくなりうる。10 mm を超えれば `SHORT`（終了コード 4）。失敗ではない。値を記録して報告する（手前止まりの大きさと、先端の誤差の向き）。
-- **着いた点（測定）について見る点**（`docs/large_move_plan.md` 16.9）: ① `FK(q_meas).z` と 0.045 m の差（`DiffMode.start` の `FLOOR_MEASURED` の余裕は、目標の床 0.048 との差で 3 mm しかない）。② `desired − q_meas` の最大（`NOT_SETTLED` は 0.06 rad で拒否。T では 0.034 だった）。どちらも記録する。
+- **着いた点（測定）について見る点**（`docs/design/large_move_plan.md` 16.9）: ① `FK(q_meas).z` と 0.045 m の差（`DiffMode.start` の `FLOOR_MEASURED` の余裕は、目標の床 0.048 との差で 3 mm しかない）。② `desired − q_meas` の最大（`NOT_SETTLED` は 0.06 rad で拒否。T では 0.034 だった）。どちらも記録する。
 - 合格: `REACHED` または `SHORT`（記録つき）、先端 z ≥ 0.045 m、`FAULT`・WARN・異音なし。
 
 **T へ戻す**:
@@ -199,7 +199,7 @@ python3 -u tools/ik_move_run.py --joints-deg 0 -22 30 83 0 \
 
 ## 最後: RViz で出発点へ戻す（V8）
 
-**出発点は床の下（先端 z ≈ 0.033 m）なので、この道具では戻せない**（`START_FLOOR_MEASURED` ではなく、目標の `GOAL_FLOOR` で拒否される）。`diff_mode_real_check.md` の V8（`:140-146`）と同じに、RViz で戻す。2026-11-15 の V8 の実績の目標: **shoulder_pan −4、shoulder_lift −85、elbow_flex +96、wrist_flex +25、wrist_roll −3 度**（出発点との差は最大 0.0184 rad だった）。**これは補正前の座標の実績で、F6 の補正（elbow_flex の `zero_offset_deg = -6.3`）の後は使わない**（elbow +96° は補正後の真の上限 +92.2° を超える。`docs/f6_plan.md`）。**補正後の戻し先は、起動直後（`zero_offset_apply_real_check.md` の段 a）の読みを四捨五入した整数の度**（elbow_flex は約 +90°）。
+**出発点は床の下（先端 z ≈ 0.033 m）なので、この道具では戻せない**（`START_FLOOR_MEASURED` ではなく、目標の `GOAL_FLOOR` で拒否される）。`diff_mode_real_check.md` の V8（`:140-146`）と同じに、RViz で戻す。2026-11-15 の V8 の実績の目標: **shoulder_pan −4、shoulder_lift −85、elbow_flex +96、wrist_flex +25、wrist_roll −3 度**（出発点との差は最大 0.0184 rad だった）。**これは補正前の座標の実績で、F6 の補正（elbow_flex の `zero_offset_deg = -6.3`）の後は使わない**（elbow +96° は補正後の真の上限 +92.2° を超える。`docs/design/f6_plan.md`）。**補正後の戻し先は、起動直後（`zero_offset_apply_real_check.md` の段 a）の読みを四捨五入した整数の度**（elbow_flex は約 +90°）。
 
 1. コマンド A で `STOPPED`。実測を読む。
 2. RViz の MotionPlanning: OMPL、Scaling 0.1。Planning タブで **Start State と Goal State を `<current>` に選び直してから**、Joints タブで上の整数の度に設定。Plan → アニメーションを見る（先端が床に近づきすぎない）→ Execute。**elbow_flex は +91°（+1.588 rad）を超える値には戻さない**（補正後の真の上限は +92.2° = +1.6093 rad。+1.69009 rad は補正前の座標の値で、`servo_real_check.md:341` も補正前の記述）。実行の開始位置と実測の差が 0.01 rad 以内であること（`allowed_start_tolerance` 0.01。超えると実行が拒否される。拒否されたら、実測を読み直して計画し直す）。

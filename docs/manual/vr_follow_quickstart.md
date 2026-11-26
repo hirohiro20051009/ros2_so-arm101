@@ -1,6 +1,6 @@
 # VR 追従（vr_follow）簡易説明書 P6d
 
-対象: 別のマシンで、VR 機器から SO-ARM101 を動かして確認・修正する設計者。最低限の説明だけ。詳細は計画 `docs/p6_plan.md`、モックの結果 `docs/p6_mock_check.md`、実機の結果 `docs/p6_real_check.md`（9 章）。
+対象: 別のマシンで、VR 機器から SO-ARM101 を動かして確認・修正する設計者。最低限の説明だけ。詳細は計画 `docs/design/p6_plan.md`、モックの結果 `docs/records/p6_mock_check.md`、実機の結果 `docs/records/p6_real_check.md`（9 章）。
 
 > **状態**: このノード（`so_arm101_ik` の `vr_follow`）は、**偽入力（Joy と PoseStamped を作るスクリプト）でだけ**、モックと実機（2026-11-17、全段合格）で確かめた。**実際の VR 機器では、まだ何も確かめていない。** 値はすべて暫定（8 章）。
 >
@@ -28,9 +28,9 @@ source install/setup.bash
 
 - **同じこの腕を、別のマシンにつなぐ場合**: リポジトリの `follower_calibration.yaml` を**そのまま使う**。腕の EEPROM と一致しているので、**校正のやり直しは不要（EEPROM は書き直さない）**。変えるのは `zero_offset_deg` だけ: 0 にする（行ごと消してもよい。下の項）。
 - **別の腕の場合**: リポジトリの yaml は使えない。**その腕で校正をやり直す**（下の手順）。`zero_offset_deg` は 0。
-  - `src` の yaml を書き換えず、コピーで校正する方法（遠隔の作業者向けのコマンド一覧）: `docs/calibration_new_arm_remote.md`。
+  - `src` の yaml を書き換えず、コピーで校正する方法（遠隔の作業者向けのコマンド一覧）: `docs/manual/calibration_new_arm_remote.md`。
 
-別の腕の校正の手順は `docs/so_arm101_calibration_check.md`（C0〜C3）と `docs/stage2c_plan.md`。要点（ツールは `ros2 run so_arm101_calibration so_arm101_calib`）:
+別の腕の校正の手順は `docs/records/so_arm101_calibration_check.md`（C0〜C3）と `docs/design/stage2c_plan.md`。要点（ツールは `ros2 run so_arm101_calibration so_arm101_calib`）:
 
 1. **ros2_control（launch）を止めてから使う**（シリアルポートを占有する）。腕はトルク OFF。
 2. `backup`: 全関節の EEPROM を保存する（読み取りだけ。`restore` の元になるので消さない）。
@@ -57,7 +57,7 @@ ros2 launch so_arm101_bringup bringup.launch.py mock:=false read_only:=false tor
 ros2 launch so_arm101_bringup bringup.launch.py mock:=true
 ```
 
-- `calibration_file:=` は、**別の腕では `docs/calibration_new_arm_remote.md` で作ったコピー（`$HOME/so_arm101_check/follower_calibration_new_arm.yaml`）を指定する。開発用の腕では省略できる**（省略するとリポジトリの yaml が使われる）。別の腕で省略すると、リポジトリの yaml（開発用の腕のもの）が使われ、書き込みモードは起動を拒否する。
+- `calibration_file:=` は、**別の腕では `docs/manual/calibration_new_arm_remote.md` で作ったコピー（`$HOME/so_arm101_check/follower_calibration_new_arm.yaml`）を指定する。開発用の腕では省略できる**（省略するとリポジトリの yaml が使われる）。別の腕で省略すると、リポジトリの yaml（開発用の腕のもの）が使われ、書き込みモードは起動を拒否する。
 - **引数のパスに `~` を使わない（`$HOME` か絶対パスを使う。`:=` の後ろの `~` は展開されない）。** `calibration_file:=~/…` と書くと、ドライバに `~` のまま渡り、`cannot read calibration '~/…'; bad file` で起動に失敗する。
 - `read_only:=true`（既定）の実機は、サーボに書かない（腕は動かない。指令は進むが測定は動かない）。
 - bringup は、**俯瞰カメラを起動しない**（`so_arm101_camera` は別。ここでは使わない）。
@@ -80,7 +80,7 @@ ros2 launch so_arm101_ik vr_follow.launch.py scale:=0.5
 
 折りたたみ姿勢のままクラッチを押すと、先端の高さが床（0.045 m）に近く、**クラッチの前の検査が `REFUSED FLOOR` で拒否しうる**（F6 の読みからの手計算で余裕は約 4 mm。たたみ方で変わる）。作業姿勢（例: T = 関節 0, −22, 30, 83, 0 度。先端が約 x 0.177 m、z 0.059 m）へ移してから追従を始める。
 
-**モックも同じ。** モックの初期姿勢は、先端 z が約 0.03 m で、クラッチが `REFUSED FLOOR` になる（`docs/p6_mock_check.md` の準備）。モックでも、RViz か ik_move で作業姿勢 T へ移してから始める。
+**モックも同じ。** モックの初期姿勢は、先端 z が約 0.03 m で、クラッチが `REFUSED FLOOR` になる（`docs/records/p6_mock_check.md` の準備）。モックでも、RViz か ik_move で作業姿勢 T へ移してから始める。
 
 - **ik_move の 2 段**（折りたたみから T への 1 回は、各関節 1.0 rad の上限で拒否されるため、中間の姿勢 M を経由）。各段の前に `--dry-run`（何も送らない）を見る。腕を支える:
 
@@ -95,7 +95,7 @@ python3 -u tools/ik_move_run.py --joints-deg 0 -22 30 83 0
 ```
 
   結果は `REACHED`（終了コード 0）。実行のたびに、軌道の確認の Enter を聞かれる。**dry-run が拒否したら（折りたたみの出発点の z が 0.045 m 未満の `START_FLOOR_MEASURED` など）、実行しない。**
-- **RViz**（bringup が起動する RViz の Joints タブで、同じ関節値へ動かす。実績あり。手順は `docs/zero_offset_apply_real_check.md` の段 c）。**elbow は +91° より上にしない。**
+- **RViz**（bringup が起動する RViz の Joints タブで、同じ関節値へ動かす。実績あり。手順は `docs/records/zero_offset_apply_real_check.md` の段 c）。**elbow は +91° より上にしない。**
 - 折りたたみへ戻すときは、ik_move が `GOAL_FLOOR`（先端 z が 0.048 m 未満）で拒否することがある。そのときは RViz で戻す。
 
 ### 実際の VR を接続するとき（2026-11-20 の遠隔の実機の結果。**リポジトリでは未確認の部分あり**）
@@ -111,7 +111,7 @@ ros2 run tf2_ros static_transform_publisher --x 0 --y 0 --z 0 --qx 0 --qy 0 --qz
 - **クラッチの前に T へ移す**: 折りたたみ姿勢のままだと、クラッチが `REFUSED RANGE`（や `REFUSED FLOOR`）で拒否される。上の「作業姿勢への移り方」で T（0, −22, 30, 83, 0 度）へ移してから押す。遠隔でも、これで解決した。
 - **範囲の端**: 手を大きく動かすと、関節の範囲の端で `HOLD_RANGE`（`JOINT_RANGE`）になって止まり、手を戻すと急に再開する。使い勝手の課題として記録している（8 章）。対策は未定。
 - **orientation（コードで確かめたことだけ。実機で向きを確かめていない）**: 目標の姿勢は、手の基準からの相対の回転（倍率はかけない）を `input_rotation_rpy_deg` の R_fix で `base_link` の軸に直し、腕の基準の姿勢にかけたもの。腕は pitch と roll だけを作り、手の yaw は伝わらない（5 章）。**手を傾けたとき、腕がどちらへ傾くかは、実機で確かめていない。**
-- **硬いものを掴むとき（注意）**: 今のドライバは、**gripper が電流・過負荷の保護（ERR）を出すと、FAULT がラッチされて全関節の書き込みが止まり、再起動するまで戻らない**（その後、読みの失敗が 10 回続くと関節の値が NaN になり、TF の `gripper_link` が NaN の `TF_DENORMALIZED_QUATERNION` が出る）。**木片のような硬いものを閉じたまま強く掴むと、これが起きうる**（遠隔で、木片を掴むと全体が止まった。ERR のログは取れていない）。柔らかいものでの様子は、報告を受けていない。グリッパーへの `max_effort` は Humble のコントローラでは使われず、掴む力は制限できない。対策（段 1: gripper の電流・過負荷の ERR は FAULT にしない）は**コードに入れた（試験は通った）が、実機では未確認**。確認の手順は `docs/gripper_stage1_real_check.md`。確認が済むまでは、強く掴まない。**掴む力は、段 1 でも制限されない**（サーボは保護の限界まで押し続ける。長く掴んだままにしない）。止まったら、bringup を再起動する。
+- **硬いものを掴むとき（注意）**: 今のドライバは、**gripper が電流・過負荷の保護（ERR）を出すと、FAULT がラッチされて全関節の書き込みが止まり、再起動するまで戻らない**（その後、読みの失敗が 10 回続くと関節の値が NaN になり、TF の `gripper_link` が NaN の `TF_DENORMALIZED_QUATERNION` が出る）。**木片のような硬いものを閉じたまま強く掴むと、これが起きうる**（遠隔で、木片を掴むと全体が止まった。ERR のログは取れていない）。柔らかいものでの様子は、報告を受けていない。グリッパーへの `max_effort` は Humble のコントローラでは使われず、掴む力は制限できない。対策（段 1: gripper の電流・過負荷の ERR は FAULT にしない）は**コードに入れた（試験は通った）が、実機では未確認**。確認の手順は `docs/records/gripper_stage1_real_check.md`。確認が済むまでは、強く掴まない。**掴む力は、段 1 でも制限されない**（サーボは保護の限界まで押し続ける。長く掴んだままにしない）。止まったら、bringup を再起動する。
 - `max_consecutive_failures` の説明は、launch の引数にした後に書く。
 
 ## 4. VR 側が出すもの、ノードが出すもの
@@ -185,7 +185,7 @@ ros2 topic echo --no-daemon /vr_follow/status
 
 ### BLOCKED の後（注意）
 
-- BLOCKED の後も、**JTC は最後の点（測定から最大約 0.2 rad 先）を指令として持ち続ける。** そのため、次のクラッチは、指令と測定の差が `clutch_windup`（0.06 rad）を超えるあいだ `IDLE REFUSED WINDUP` になる。実機の読み取り専用で確かめた（`docs/p6_real_check.md` 9 章の c0-2。腕は指令に追いつかないので、差は 0.203 rad のまま残った）。
+- BLOCKED の後も、**JTC は最後の点（測定から最大約 0.2 rad 先）を指令として持ち続ける。** そのため、次のクラッチは、指令と測定の差が `clutch_windup`（0.06 rad）を超えるあいだ `IDLE REFUSED WINDUP` になる。実機の読み取り専用で確かめた（`docs/records/p6_real_check.md` 9 章の c0-2。腕は指令に追いつかないので、差は 0.203 rad のまま残った）。
 - **書き込みモードの見込み（実機では未確認）**: BLOCKED が出るのは、腕が何かに当たって指令に追いつけないとき。追いつけないままなら、次のクラッチも `REFUSED WINDUP` になる見込み。**当たっていた物が外れると、腕は JTC が持つ最後の点へ、クラッチなしで動く見込み。BLOCKED の後は、障害物を外す前に腕を支えること。**
 - **戻し方**: bringup（端末 A）の起動し直し（支えてから Ctrl-C）、または、RViz か `ik_move_run.py` で**今の位置への goal** を送る（指令が測定に戻る）。そのあと、クラッチを押し直す。
 - HOLD_JUMP・HOLD_RANGE・STALE の再開では、再開の周期で、解が最後に受け付けた解から 0.35 rad 以上離れていないことも見る。HOLD 中は、各メッセージを最後に受け付けた解から解き、それと比べる（f34a6c2。実機では未確認）。
@@ -226,10 +226,10 @@ ros2 node list --no-daemon
 
 1. **VR の座標の合わせ込み**（`input_rotation_rpy_deg`、`frame_id`、VR の原点・向き）。実際の VR の機器で、手の動きと腕の動きの向きを合わせる。未確認。
 2. **閾値の見直し**（0.5 rad/s、50 mm・30°、C1〜C4）。実際の手の動きの記録（rosbag2 で `/vr/right/pose`、`/vr_follow/status` を記録）から決める。
-3. **`update_rate` 25 Hz と、10 Hz 送信**。JTC は 20 Hz だと reference が 0.1 rad ずつ飛ぶため、10 Hz 送信・`point_time_s` 0.08 s にした（`docs/p6_plan.md` 7 章）。`update_rate` を上げる案は、`controllers.yaml` とドライバの試験に関わるので、行っていない。
+3. **`update_rate` 25 Hz と、10 Hz 送信**。JTC は 20 Hz だと reference が 0.1 rad ずつ飛ぶため、10 Hz 送信・`point_time_s` 0.08 s にした（`docs/design/p6_plan.md` 7 章）。`update_rate` を上げる案は、`controllers.yaml` とドライバの試験に関わるので、行っていない。
 4. **1 周期（100 ms）より短いボタンの押しの取りこぼし**（クラッチもグリッパーも）。VR のボタンの出し方（保持する、長めに出す）か、ノードの受け方（立ち上がりの保持）の改善。
 5. **lift・elbow の追従の残り**: 追従中、lift と elbow は指令に少し追いつかない（`windup` に出る。T で 0.032 rad 程度）。補正の要否を見る。
-6. **`zero_offset_deg` の測り方と決め方**: **後で対応。** 計画は `docs/zero_offset_calib_plan.md`（床当ての方法。この腕の実機では不合格で保留）。別の方法（カメラの当てはめ、`docs/camera_stage_plan.md`）もある。決まるまでは 0 のままにする。
+6. **`zero_offset_deg` の測り方と決め方**: **後で対応。** 計画は `docs/design/zero_offset_calib_plan.md`（床当ての方法。この腕の実機では不合格で保留）。別の方法（カメラの当てはめ、`docs/design/camera_stage_plan.md`）もある。決まるまでは 0 のままにする。
 7. **書き込みモードの BLOCKED の後の動き**（腕が追いつけないまま・障害物が外れたときの動き）は、実機で未確認（6 章）。
 8. **HOLD 中の IK の比べ方の修正**（f34a6c2）は、実機・モックで未確認。次に jump を行うときに、再開の瞬間の `ik_jump` が小さいことを見る。
 9. **手の yaw は腕に伝わらない**（5 関節。設計上の制約）。

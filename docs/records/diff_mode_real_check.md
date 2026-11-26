@@ -1,9 +1,9 @@
 # 実機確認手順: 解析 IK の差分モード（P5。`tools/diff_mode_run.py`）
 
-> **【範囲の変更（2026-11-15。ユーザーの方針）】** 実機の確認は **V1、V2a〜V2c、V3、V3b、V8** だけ。V4〜V6 は取りやめ。V7 は V3・V3b の記録の整理だけ（**2026-11-15 に済み。結果は `docs/analytic_diff_plan.md` 7.16**）。`docs/analytic_diff_plan.md` 7.15 の 9。
+> **【範囲の変更（2026-11-15。ユーザーの方針）】** 実機の確認は **V1、V2a〜V2c、V3、V3b、V8** だけ。V4〜V6 は取りやめ。V7 は V3・V3b の記録の整理だけ（**2026-11-15 に済み。結果は `docs/design/analytic_diff_plan.md` 7.16**）。`docs/design/analytic_diff_plan.md` 7.15 の 9。
 
-計画と根拠: `docs/analytic_diff_plan.md` の 7.14（決定は 7.14.7、反映の記録は 7.14.9）。この手順書の V0〜V8 は 7.14.5 の表と同じ。
-止め方 S1〜S6、12 V を切る条件、止まっていることの確認（**コマンド A**）、停止したあとの確認は **`docs/servo_real_check.md` と同じ**（このファイルでは繰り返さない）。出発点・T の関節角と実測は下のとおり。
+計画と根拠: `docs/design/analytic_diff_plan.md` の 7.14（決定は 7.14.7、反映の記録は 7.14.9）。この手順書の V0〜V8 は 7.14.5 の表と同じ。
+止め方 S1〜S6、12 V を切る条件、止まっていることの確認（**コマンド A**）、停止したあとの確認は **`docs/records/servo_real_check.md` と同じ**（このファイルでは繰り返さない）。出発点・T の関節角と実測は下のとおり。
 
 > **【実機を動かす段（V2a 以降）はユーザーだけが実行する。Claude Code は実機に対して実行しない。】** Claude が実行するのは、モック（ROS_DOMAIN_ID=87）と、V7 の bag・CSV の整理だけ。**実機の確認は V1、V2a〜V2c、V3、V3b、V8 だけ**（V4〜V6 は取りやめ）。
 
@@ -75,7 +75,7 @@ ros2 launch so_arm101_bringup bringup.launch.py mock:=false read_only:=false tor
 
 ## V2b. T へ移動（W1 の手順。ユーザーが実行）
 
-`docs/servo_real_check.md` の W1（RViz の MotionPlanning で OMPL、Velocity・Acceleration Scaling 0.1、Goal State を整数の度で T に設定 → Plan → Execute）。出発点の実測を控える（V8 で戻す先）。この段で P5 の道具は使わない。合格は W1 の基準（T に着いた／止まった／WARN なし／先端 z ≥ 0.04 m）。
+`docs/records/servo_real_check.md` の W1（RViz の MotionPlanning で OMPL、Velocity・Acceleration Scaling 0.1、Goal State を整数の度で T に設定 → Plan → Execute）。出発点の実測を控える（V8 で戻す先）。この段で P5 の道具は使わない。合格は W1 の基準（T に着いた／止まった／WARN なし／先端 z ≥ 0.04 m）。
 
 ## V2c. T で動かさない確認
 
@@ -112,7 +112,7 @@ python3 tools/diff_mode_run.py --route direct --max-steps 1 --offset -0.005 0 0 
 
 ## V3b. JTC 直接・積み上げの確認（2 歩目以降）
 
-V3 は 1 ステップなので、2 歩目の積み上げ（前回の `desired` に積み上がるか）を確かめられない。V3 が合格してから行う。**`--auto` は使わない**（1 ステップごとに Enter）。**本来は、各実行を T から始める（実行のあと、V2b と同じ手順で T へ戻す）。2026-11-15 は、T に入れ直さず V3 の続きから実行した**（ユーザーの判断）。V3 の +x・−x のあと、desired は V2c と同じ値に戻っていたが、測定は +x に動いたままだった（lift +0.0199、elbow −0.0199）。V3b +x の 1 歩目の `q_cmd` は V3 +x と同じ値で、動きは 0 だった（lift は既にそこにあり、elbow は送る前の `q_cmd − q_meas` が −0.0317 rad）。入れ直さなかったことは結果の解釈に関わるので、記録に書く（`docs/analytic_diff_plan.md` 7.16.5 の f）。
+V3 は 1 ステップなので、2 歩目の積み上げ（前回の `desired` に積み上がるか）を確かめられない。V3 が合格してから行う。**`--auto` は使わない**（1 ステップごとに Enter）。**本来は、各実行を T から始める（実行のあと、V2b と同じ手順で T へ戻す）。2026-11-15 は、T に入れ直さず V3 の続きから実行した**（ユーザーの判断）。V3 の +x・−x のあと、desired は V2c と同じ値に戻っていたが、測定は +x に動いたままだった（lift +0.0199、elbow −0.0199）。V3b +x の 1 歩目の `q_cmd` は V3 +x と同じ値で、動きは 0 だった（lift は既にそこにあり、elbow は送る前の `q_cmd − q_meas` が −0.0317 rad）。入れ直さなかったことは結果の解釈に関わるので、記録に書く（`docs/design/analytic_diff_plan.md` 7.16.5 の f）。
 
 ```bash
 python3 tools/diff_mode_run.py --route direct --max-steps 4 --offset 0.008 0 0 --csv ~/so_arm101_check/diff_<日付>_V2/V3b_px.csv
@@ -129,17 +129,17 @@ python3 tools/diff_mode_run.py --route direct --max-steps 4 --offset -0.008 0 0 
 
 ## V4〜V6（取りやめ。2026-11-15。ユーザーの方針）
 
-±3 mm への追い込み（V4）、MoveIt 経由（V5）、交互の比較（V6）は、実機では行わない。大きな移動は MoveIt の姿勢の目標（経路計画）が基本で、細かい補正は俯瞰カメラの画像との差分で `DiffMode` を回す。**画像なしで、実機で ±3 mm に追い込む確認はしない**。この手順書の目的は、「積み上げでサーボが実際に動くか」を、カメラの誤差と混ぜずに確かめること（V3）。`--route moveit` と `--auto` は道具に残っているが、実機の手順では使わない（`docs/analytic_diff_plan.md` 7.15 の 9・11）。
+±3 mm への追い込み（V4）、MoveIt 経由（V5）、交互の比較（V6）は、実機では行わない。大きな移動は MoveIt の姿勢の目標（経路計画）が基本で、細かい補正は俯瞰カメラの画像との差分で `DiffMode` を回す。**画像なしで、実機で ±3 mm に追い込む確認はしない**。この手順書の目的は、「積み上げでサーボが実際に動くか」を、カメラの誤差と混ぜずに確かめること（V3）。`--route moveit` と `--auto` は道具に残っているが、実機の手順では使わない（`docs/design/analytic_diff_plan.md` 7.15 の 9・11）。
 
 ## V7. V3・V3b の記録の整理（Claude が bag と CSV から。実機を使わない。2026-11-15 に済み）
 
-結果は **`docs/analytic_diff_plan.md` 7.16**（表 T1〜T6、読み取り、手順書との食い違い）と、`docs/inventory.md` の「実機の確認 V1〜V8」の節（材料のパス・sha256・スクリプト）。ここには結果を重ねない。
+結果は **`docs/design/analytic_diff_plan.md` 7.16**（表 T1〜T6、読み取り、手順書との食い違い）と、`docs/inventory.md` の「実機の確認 V1〜V8」の節（材料のパス・sha256・スクリプト）。ここには結果を重ねない。
 
 次回以降にやり直すときの手順: V3・V3b の CSV と bag（`/joint_states`・`/arm_controller/controller_state`）から、①ステップごとの先端の動き ÷ δ（`tip_move_over_delta`）、②送る前後 1 秒の `desired − measured`、③整定の秒数、④止まったあとの `q_desired` と `q_cmd` の差、⑤`windup_after`、⑥関節ごとの `q_cmd − q_meas_before` と実際の動き（自重に逆らう向きかどうかを分ける）を表にする。CSV に時刻の列がないので、bag の reference の動きを `q_cmd` の終点で CSV の行に結びつける。数字は、リポジトリの外のスクリプトで計算する。`max_dq`・abs(D) の見直しの材料は、V3・V3b では足りないので、カメラの段で決める。
 
 ## V8. 出発点へ戻す（W6 の手順。ユーザーが実行）
 
-`docs/servo_real_check.md` の W6: 動きが止まっているのを確認 → 実測を読む → 戻し先は V2b で控えた出発点の実測 → OMPL（Scaling 0.1）で戻す（**elbow_flex は +91°（+1.588 rad）を超える値には戻さない**。補正後の真の上限は +92.2° = +1.6093 rad で、+1.69009 は補正前の座標の値。実行の開始位置と実測の差が 0.01 rad 以内）。戻したら S5（腕を折りたたみ姿勢で支えて Ctrl-C 1 回）、bag を止める。
+`docs/records/servo_real_check.md` の W6: 動きが止まっているのを確認 → 実測を読む → 戻し先は V2b で控えた出発点の実測 → OMPL（Scaling 0.1）で戻す（**elbow_flex は +91°（+1.588 rad）を超える値には戻さない**。補正後の真の上限は +92.2° = +1.6093 rad で、+1.69009 は補正前の座標の値。実行の開始位置と実測の差が 0.01 rad 以内）。戻したら S5（腕を折りたたみ姿勢で支えて Ctrl-C 1 回）、bag を止める。
 
 2026-11-15 の実績（**補正前の座標。F6 の補正の後は使わない。補正後の戻し先は、起動直後の読みを四捨五入した整数の度で、elbow は約 +90°。`zero_offset_apply_real_check.md` の段 e**）: RViz の Joints タブで目標（pan −4、lift −85、elbow +96、wrist_flex +25、roll −3 度）を入れて戻した（`send_joint_delta.py` は使っていない）。出発点（`V2a_start_pose.txt`）との差は最大 0.0184 rad（pan）。MoveIt の終点は、RViz の目標から最大 0.0082 rad ずれた（V2b でも同じ。原因は未確認。7.16.4 の 3）。
 

@@ -26,13 +26,13 @@
 
 | 順 | ステップ | 腕・トルク | 何をするか | 報告してほしいもの |
 |---|---|---|---|---|
-| 1 | **C0.6**（案 C の確認。`docs/so_arm101_calibration_check.md`） | トルク OFF。EEPROM に書く（gripper、同じ値） | 手順 0（新しいバックアップ `eeprom_backup_before_C0.6.json` を取り、`eeprom_after_C3.json` と全関節が一致することを確かめる）→ 1（dry-run で gripper が 547/1454/2944 を確かめる）→ 2・3（書く・状態確認）→ 4（待ち 0 ms）。戻す方法と終了コードごとの対応は C0.6 の節。**実行前に Claude に伝えて確認を得る** | 手順 0 の `MATCH`/`DIFF`、dry-run の gripper の 3 値、各ログと `exit=`、`time` の出力、失敗時は `bus:` の行 |
+| 1 | **C0.6**（案 C の確認。`docs/records/so_arm101_calibration_check.md`） | トルク OFF。EEPROM に書く（gripper、同じ値） | 手順 0（新しいバックアップ `eeprom_backup_before_C0.6.json` を取り、`eeprom_after_C3.json` と全関節が一致することを確かめる）→ 1（dry-run で gripper が 547/1454/2944 を確かめる）→ 2・3（書く・状態確認）→ 4（待ち 0 ms）。戻す方法と終了コードごとの対応は C0.6 の節。**実行前に Claude に伝えて確認を得る** | 手順 0 の `MATCH`/`DIFF`、dry-run の gripper の 3 値、各ログと `exit=`、`time` の出力、失敗時は `bus:` の行 |
 | 2 | **読み取り専用の運転 10 分**（バス層の修正の健全性） | トルク OFF。腕は触らない | 下の「2. 読み取り専用 10 分」 | `deactivated (no register was written)` の行の全文（`reads`・`retried`・`failed_cycles`・`bus:`）、経過時間 |
 | 3 | **読み値のばらつきの確認**（出発点） | トルク OFF | 腕をたたみ切った姿勢に作り直して、読み取り専用の起動を 3 回（各 5 秒）。`[diag]` と `/joint_states` の elbow_flex を比べる | 3 回の elbow_flex の読み値（出発点 +1.69009 との差） |
 | 4 | **W0 を 5 回**（起動と停止の繰り返し） | トルク ON（保持のみ）。腕を両手で支える | 下の「4. W0 を 5 回」 | 各回の `startup_read_retries`・`deactivated.` の行（`bus:` を含む）、`checksum mismatch` が出たら `rx=` と `flushed_before_request=` の行を全部 |
 | 5 | **W1 → W2 → W3 → W3.5 → W4**（本文の各段階どおり。**W4 は 10 分**） | 各段階の支え方どおり | 各段階の合格基準を満たしてから次へ。W4 は OMPL、目標は elbow_flex を + に動かさない | 各段階の抜き出し（報告してほしいもの）＋ `deactivated.` の `retried`・`failed_cycles`・`monitors`・`rate_limited`・`port_contention`・`bus:` |
 | 6 | **RViz の重なり・問題2・`allowed_start_tolerance` の確認、範囲をわずかに超えた出発点からの計画の確認**（`inventory.md` の「未確認として残すもの」） | W4 と同じ起動で | 下の「6. 範囲を超えた出発点からの計画」（W3.5 の前、elbow が開いていない状態で行う）。その後、W4 の最初の Execute の前に、MotionPlanning の現在の状態で upper_arm_link と wrist_link の重なりを見る。Plan & Execute が実機で通るか | 下の「6」の報告項目、重なりの有無、Plan & Execute の結果（成功／中止の表示） |
-| 7 | **`measure` の記録**（任意。EEPROM には書かない。トルク OFF、ros2_control を止める） | トルク OFF | C1c と同じ手順（`docs/so_arm101_calibration_check.md`） | `記録:` の行と `bus:` の行（失敗 0、間隔 約 21.7 ms、`drained_bytes=0 id_mismatch=0 answered_first=0`） |
+| 7 | **`measure` の記録**（任意。EEPROM には書かない。トルク OFF、ros2_control を止める） | トルク OFF | C1c と同じ手順（`docs/records/so_arm101_calibration_check.md`） | `記録:` の行と `bus:` の行（失敗 0、間隔 約 21.7 ms、`drained_bytes=0 id_mismatch=0 answered_first=0`） |
 | 8 | **`drain_quiet_ms:=0` との比較**（問題が出たときだけ） | 問題の出た段階と同じ | **今は実施できない**: 起動引数 `drain_quiet_ms` が launch・xacro に無い（ドライバはコードの既定値 2 で動く）。引数を足すには `bringup.launch.py`・`so101_new_calib.urdf.xacro`・`so101_new_calib.ros2_control.xacro` の差分が要り、**ユーザーの承認が要る**（差分は Claude が示す）。承認されたら、`drain_quiet_ms:=0` を足した同じ起動で、同じ運転の `retried`・`failed_cycles`・`bus:` を比べる | 比較の表（0 と 2 の `retried`・`failed_cycles`・`bus:`） |
 
 ### 2. 読み取り専用 10 分
@@ -49,7 +49,7 @@ ros2 launch so_arm101_bringup bringup.launch.py mock:=false use_rviz:=false \
 ### 4. W0 を 5 回
 W0 の手順（本文の「W0. 保持のみ」）を**起動と停止を 5 回繰り返す**（W0 の失敗は過去に 4 回中 2 回だった。直近は 0 が続いている）。毎回、腕を折りたたみ姿勢で両手で支え、10 秒保持して Ctrl-C、`[deactivate] torque OFF and Lock=1 confirmed` を確認。ログは `write_C4_W0_1.log`〜`_5.log`。
 - 各回の記録: `startup_read_retries`、`[diag]` の行、`deactivated.` の行（`bus:` を含む）。
-- 合格: 5 回とも起動し、腕が動かず、`startup_read_retries=0`、`bus:` の `id_mismatch=0 answered_first=0 drained_bytes=0`。`checksum mismatch` が出たら、`flushed_before_request` が 0 より大きいか（要求の前に古いバイトがあった）0 か（配線・USB の化け）を見て、**`rx=` と `flushed_before_request=` の行を全部報告**する（W0 の過去の失敗の原因の切り分け。`docs/bus_layer_fix_plan.md` の 6 章）。
+- 合格: 5 回とも起動し、腕が動かず、`startup_read_retries=0`、`bus:` の `id_mismatch=0 answered_first=0 drained_bytes=0`。`checksum mismatch` が出たら、`flushed_before_request` が 0 より大きいか（要求の前に古いバイトがあった）0 か（配線・USB の化け）を見て、**`rx=` と `flushed_before_request=` の行を全部報告**する（W0 の過去の失敗の原因の切り分け。`docs/design/bus_layer_fix_plan.md` の 6 章）。
 - 5 回の後に、読み取り専用で状態を確認する（本文の W0 の最後と同じ。`torque_enable=0 lock=1`）。
 
 ### 6. 範囲をわずかに超えた出発点（elbow_flex +1.69009）からの計画

@@ -55,7 +55,7 @@ grep -a "tolerating servo ERR" $D/g1_launch.log
 
 ## 3. 作業姿勢 T へ移す（端末 B）
 
-作業姿勢 T = 関節 0, −22, 30, 83, 0 度。**腕を支える。** 各段で先に `--dry-run` を見て、拒否されなければ別に実行する（`docs/vr_follow_quickstart.md` の「作業姿勢への移り方」と同じ）。
+作業姿勢 T = 関節 0, −22, 30, 83, 0 度。**腕を支える。** 各段で先に `--dry-run` を見て、拒否されなければ別に実行する（`docs/manual/vr_follow_quickstart.md` の「作業姿勢への移り方」と同じ）。
 
 ```bash
 cd ~/ros2_so-arm101
@@ -69,13 +69,13 @@ python3 -u tools/ik_move_run.py --joints-deg 0 -22 30 83 0
 
 結果は `REACHED`。**dry-run が拒否したら、実行しない。**
 
-- **出発点の先端 z が 0.045 m 未満だと、1 段目の dry-run が `START_FLOOR_MEASURED` で拒否される**（2026-11-24 は z = 0.0405 m。出発点の折りたたみ方で変わる）。そのときは、`docs/p6_real_check.md` の対処どおり、**ik_move を使わず、RViz で T へ行く**（`docs/zero_offset_apply_real_check.md` の段 c の「T へ」の設定。**elbow_flex は +91° より上にしない**）。腕を支える。
-- T に着いたら、**コマンド A**（`docs/servo_real_check.md` の「止まっていることの確認」。位置を 0.6 秒あけて 2 回読み、5 関節の差が 0.003 rad 以内）で `STOPPED` を確かめてから、グリッパーを動かす。
+- **出発点の先端 z が 0.045 m 未満だと、1 段目の dry-run が `START_FLOOR_MEASURED` で拒否される**（2026-11-24 は z = 0.0405 m。出発点の折りたたみ方で変わる）。そのときは、`docs/records/p6_real_check.md` の対処どおり、**ik_move を使わず、RViz で T へ行く**（`docs/records/zero_offset_apply_real_check.md` の段 c の「T へ」の設定。**elbow_flex は +91° より上にしない**）。腕を支える。
+- T に着いたら、**コマンド A**（`docs/records/servo_real_check.md` の「止まっていることの確認」。位置を 0.6 秒あけて 2 回読み、5 関節の差が 0.003 rad 以内）で `STOPPED` を確かめてから、グリッパーを動かす。
 - 着いた後の読みと T の目標の差の目安（2026-11-24 の実績）: elbow_flex が最大 +0.0208 rad、ほかは 0.0125 rad 以内。**0.04 rad を超えたら、止めて報告。**
 
 ## 4. グリッパーを動かすコマンド（端末 B）
 
-GripperCommand のアクション（`/gripper_controller/gripper_cmd`）。位置は rad で、**全開 1.0、全閉 0.05**（`docs/vr_follow_quickstart.md` の 4 章）。`max_effort` は、Humble のコントローラでは使われない（0.0 のまま）。
+GripperCommand のアクション（`/gripper_controller/gripper_cmd`）。位置は rad で、**全開 1.0、全閉 0.05**（`docs/manual/vr_follow_quickstart.md` の 4 章）。`max_effort` は、Humble のコントローラでは使われない（0.0 のまま）。
 
 ```bash
 # 開く
@@ -119,7 +119,7 @@ ros2 action send_goal /gripper_controller/gripper_cmd control_msgs/action/Grippe
 | 3 | 木片 | **10 秒まで**（それより長くしない） | 同上 |
 
 - 回 2 から先は、**問題が無ければ**進む。問題があれば、そこで止めて記録する。
-- 回と回の間は、グリッパーを開いたまま 1 分以上あける（サーボを冷ます。温度は読まない）。**掴んだ時間が長かった回（保護の ERR が数十秒続いた回など）の後は、1 分より長く待ち、gripper のサーボに指で触れて、熱くないことを確かめる**（`docs/servo_real_check.md` の止める条件 (b)「触れない熱さ」）。熱ければ次へ進まず、冷めるまで待つ。
+- 回と回の間は、グリッパーを開いたまま 1 分以上あける（サーボを冷ます。温度は読まない）。**掴んだ時間が長かった回（保護の ERR が数十秒続いた回など）の後は、1 分より長く待ち、gripper のサーボに指で触れて、熱くないことを確かめる**（`docs/records/servo_real_check.md` の止める条件 (b)「触れない熱さ」）。熱ければ次へ進まず、冷めるまで待つ。
 
 ## 6. 各回の確認（ログから）
 

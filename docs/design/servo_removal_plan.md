@@ -3,7 +3,7 @@
 作成: 2026-11-13。**【実行済み（2026-11-13。削除の直前のコミット `c764829`。結果は `docs/inventory.md` の「Servo 一式の削除」の節）】** 以下は実行前の計画のまま。
 （当初の記述: 計画だけ。削除・ファイルの変更・ビルド・モック・ノードの起動はしていない。） ユーザーの承認を得てから実行する（CLAUDE.md の削除の規則: 一覧と理由を示し、承認を得てから `git rm`）。
 **承認と決定（ユーザー、2026-11-13）: 削除を承認。J1: `servo_math.py` は削除。J2: `moveit_config` 側の `servo.launch.py`・`servo.yaml` と、`moveit_config/package.xml` の `moveit_servo` の依存も削除（R6・R7・E7 を追加）。bringup のクリーンビルドを承認（実機は使っていない。ビルドの直前に `ps` で launch・`ros2_control_node` などが動いていないことを確認し、動いていれば自分では止めずに報告）。以前 moveit_config の Servo を残した理由は `docs/inventory.md` に記録として残す。削除の直前のコミットは `c764829`。コミットは削除だけで 1 つ。**
-前提（ユーザーの決定、2026-11-13）: (d) 解析 IK の差分モードを採用する。**(d) が実現できる見込みがある**と判断できたら Servo 一式を削除する。**判断と根拠は `docs/analytic_diff_plan.md` の 5 章**（見込みあり・条件つき: 解析 IK の定数の更新、ラッパーの姿勢の対応、実機での摩擦の確認）。この計画はその続き。
+前提（ユーザーの決定、2026-11-13）: (d) 解析 IK の差分モードを採用する。**(d) が実現できる見込みがある**と判断できたら Servo 一式を削除する。**判断と根拠は `docs/design/analytic_diff_plan.md` の 5 章**（見込みあり・条件つき: 解析 IK の定数の更新、ラッパーの姿勢の対応、実機での摩擦の確認）。この計画はその続き。
 区別: **[事実]** はリポジトリの確認、**[推測]** は未確認。
 
 ## 1. 戻すための印
@@ -36,7 +36,7 @@
 | E4 | `src/so_arm101_bringup/test/test_launch_arg_check.py` | `len(DECLARED) == 22` → 21、名前の列から `'use_servo'`（`:66-70`） |
 | E5 | `src/so_arm101_bringup/CMakeLists.txt` | `ament_add_pytest_test(test_servo_integration …)` とそのコメント（`:37-39`） |
 | **E7** | `src/so_arm101_moveit_config/package.xml` | `<exec_depend>moveit_servo</exec_depend>`（`:24`）。**J2 の決定で追加**（`moveit_servo` への依存がリポジトリから消える） |
-| E6 | `src/so_arm101_description/…` / `so_arm101_moveit_config/config/so101_new_calib.urdf.xacro` のコメント | `docs/servo_integration_plan.md 3.3.2` を参照するコメント（L1 の説明）。**L1 の値・引数は残す**。コメントは「Servo の」の語を整える程度（**判断 J3**。コメントだけなので省略可） |
+| E6 | `src/so_arm101_description/…` / `so_arm101_moveit_config/config/so101_new_calib.urdf.xacro` のコメント | `docs/design/servo_integration_plan.md 3.3.2` を参照するコメント（L1 の説明）。**L1 の値・引数は残す**。コメントは「Servo の」の語を整える程度（**判断 J3**。コメントだけなので省略可） |
 
 ### 2.3 判断を仰ぐもの（別扱い）
 

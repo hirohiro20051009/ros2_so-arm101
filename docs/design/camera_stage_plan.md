@@ -22,7 +22,7 @@ D1〜D6（計画の下書きで挙げた判断。すべて推奨どおりに決�
 | D2 | 全点で pitch・roll を同じにしたまま、オフラインの検討（pitch の候補ごとの届く範囲と見え方）で決める |
 | D3 | 点の範囲は約 70×120×40 mm の格子 12 点（推測）から。広げるなら pitch を変える（D2 と一緒に決める） |
 
-**D2・D3 の決定（2026-11-16、ユーザー。上の表の元の記述は残す）**: オフラインの検討（`docs/camera_pose_study.md`）の結果、D2 は pitch −30°・roll 0（実機の C2 で見え方が悪ければ −15° に切り替える。そのときは別に相談）。D3 は 70×120 mm の 2×3 を 2 層、dz 0.08 の 12 点（約 70×120×80 mm。上の「約 70×120×40 mm」は 2 層の間隔 0.04 の場合で、dz 0.08 に変えた）。中心は (0.280, 0.040, 0.100) m、点の x は 0.245 と 0.315、y は −0.020・0.040・0.100、2 層の z は 0.060 と 0.140。12 点の `--goal` つきの表は camera_pose_study.md の 1.1。
+**D2・D3 の決定（2026-11-16、ユーザー。上の表の元の記述は残す）**: オフラインの検討（`docs/design/camera_pose_study.md`）の結果、D2 は pitch −30°・roll 0（実機の C2 で見え方が悪ければ −15° に切り替える。そのときは別に相談）。D3 は 70×120 mm の 2×3 を 2 層、dz 0.08 の 12 点（約 70×120×80 mm。上の「約 70×120×40 mm」は 2 層の間隔 0.04 の場合で、dz 0.08 に変えた）。中心は (0.280, 0.040, 0.100) m、点の x は 0.245 と 0.315、y は −0.020・0.040・0.100、2 層の z は 0.060 と 0.140。12 点の `--goal` つきの表は camera_pose_study.md の 1.1。
 | D4 | タグ（ID 0 と ID 1）の一辺 60 mm が黒い正方形の外縁かを、ノギスで測って確かめる |
 | D5 | キャリブの間はカメラを固定し、位置が変わったら C2〜C4 をやり直す |
 | D6 | 深度（depth 640x480x15、align_depth）は旧起動と同じに残す |
@@ -129,8 +129,8 @@ C1 の時点では camera_extrinsics.yaml は存在しない（概算の値は�
 
 - `~/ros2_so-arm101` の build・install・log・.git を除く全体を、名前に apriltag・realsense・camera・usb_cam を含むパスで find した結果は 0 件。build/install にも残りは無い。
 - apriltag_test は、コミット 759893f（`Remove unused candidates: apriltag_test (A), …`）で git rm 済み。戻し方は、削除の直前のコミット 3a3b0c2 から取り出す（`docs/inventory.md:1795-1797`）。`inventory.md:39` は、旧ワークスペースの調査の表の行（`apriltag_test` は自作・雛形のまま、依存の宣言なし）で、削除の記録は 1794-1813 行にある。
-- カメラ起動のコード（`so_arm101_bringup/launch/include/camera.launch.py` と `config/so101_cameras.yaml`・`so101_realsense2.yaml`・`so101_usb_cam.yaml`）は、コミット b95cc8c（L2）で git rm 済み（`docs/lerobot_removal_plan.md:32`）。
-- `bringup_with_cameras.launch.py` も L1（7b5360b）で削除済み（`docs/bringup_lint_fix_plan.md:48`）。
+- カメラ起動のコード（`so_arm101_bringup/launch/include/camera.launch.py` と `config/so101_cameras.yaml`・`so101_realsense2.yaml`・`so101_usb_cam.yaml`）は、コミット b95cc8c（L2）で git rm 済み（`docs/design/lerobot_removal_plan.md:32`）。
+- `bringup_with_cameras.launch.py` も L1（7b5360b）で削除済み（`docs/design/bringup_lint_fix_plan.md:48`）。
 - 追跡ファイルに残るカメラ系の語は、`so_arm101_bringup/package.xml:18-21` の `usb_cam`・`realsense2_camera`・`realsense2_description` の exec_depend だけ（ほかは ik_move.py:490 の文言と moveit.rviz の RViz のクラス名で、無関係）。
 
 **未確認**: 段階 1 で「カメラ系は残す」とした記録は、grep（`カメラ系`、`カメラ.*残`）では見つからなかった。ユーザーの記憶している記録の場所があれば教えてもらう。
@@ -190,7 +190,7 @@ C1 の時点では camera_extrinsics.yaml は存在しない（概算の値は�
 - **事実**: 旧 apriltag_test はユーザーの自作（package.xml:8 の maintainer が hirok、license は TODO。`inventory.md:39`）。readme.txt もユーザーの文章。
 - **事実**: apriltag_ros（MIT）と realsense2_camera（Apache-2.0）は、実行時に使う apt の依存で、リポジトリにコードを入れない（コピーも改名もしない）。rs_launch.py も include で参照する。
 - **推測**: 旧 tags_36h11.yaml は、apt の apriltag_ros の cfg/tags_36h11.yaml（例）を雛形に作られた可能性がある（detector の 5 項目のキーとほとんどの値が一致）。差は、キー（`/**` と apriltag）、size（0.173 と 0.06）、threads（1 と 2）、qos_profile と pose_estimation_method の有無、tag の中身。
-- **決め**: apriltag.yaml は新しく書く（例のコメント・本文は持ち込まない。キー名はノードのパラメータ名で、値は 1 章の旧の値）。THIRD_PARTY_NOTICES.md には足さない（コードを配布しないため）。`docs/third_party.md` に「実行時に使う apt パッケージ（配布しない）」として、realsense2_camera 4.58.4（Apache-2.0）と apriltag_ros 3.4.0（MIT）を 2 行足す。
+- **決め**: apriltag.yaml は新しく書く（例のコメント・本文は持ち込まない。キー名はノードのパラメータ名で、値は 1 章の旧の値）。THIRD_PARTY_NOTICES.md には足さない（コードを配布しないため）。`docs/reference/third_party.md` に「実行時に使う apt パッケージ（配布しない）」として、realsense2_camera 4.58.4（Apache-2.0）と apriltag_ros 3.4.0（MIT）を 2 行足す。
 - もし yaml に例のコメントや本文を写した場合は、NOTICES に MIT の帰属（第 5 節）を足す。判断はユーザー。
 - 新しいコードのヘッダは、他のファイルと同じ MIT の許諾文（Copyright 2026 hiro）。
 
@@ -256,7 +256,7 @@ Kabsch は C3 で、光学フレームの点を base_link の点に写す R、t 
 
 **推測（手計算）: pitch −91° の範囲**: 手首までの距離が L1 と L2 の和 0.251 m に近づくので、先端の高さは約 0.12 m が上限。使える範囲は x が約 0.15〜0.23 m、z が約 0.06〜0.10 m、y が ±0.06 m くらい。100 mm の立方体は入らない（D3）。
 
-**訂正（2026-11-16。オフラインの計算。上の推測の元の記述は残す）**: pitch −91° の z の上限は約 0.12 m ではなく 0.078 m だった（格子 0.01 m 刻みの 4186 点。x は 0.10〜0.27 m）。pitch −91° では、dz 0.04 の 2 層の箱（12 点）も通らない。詳しくは `docs/camera_pose_study.md` の 3.1。D2 は pitch −30° に決まった（上の 0 章の注記）。
+**訂正（2026-11-16。オフラインの計算。上の推測の元の記述は残す）**: pitch −91° の z の上限は約 0.12 m ではなく 0.078 m だった（格子 0.01 m 刻みの 4186 点。x は 0.10〜0.27 m）。pitch −91° では、dz 0.04 の 2 層の箱（12 点）も通らない。詳しくは `docs/design/camera_pose_study.md` の 3.1。D2 は pitch −30° に決まった（上の 0 章の注記）。
 
 **推測（手計算）: 見え方**: T でのタグの中心は TCP から前へ約 36 mm、上へ約 54 mm、つまり (0.213, 0, 0.113) m ほど。タグの法線は +x（水平で前向き）。旧のカメラ位置の当て推量 (0.416, 0.331, 0.646) m（readme.txt:59）を仮に使うと、法線と視線の角度は約 72°（斜めすぎる）。同じ計算で pitch 0°（旧、collect_cal.py:31）は 36° で、旧の実測の法線 (−0.23, −0.52, −0.82)（35°）とほぼ一致するので、幾何の見立ては当たっていそう。旧の 9 点のうち見えなかった 2 点（行 2・3）は、どちらも y が約 −49 mm（事実。旧 CSV の tag_ok）。見えた点のカメラからの距離は 0.45〜0.58 m。
 
@@ -429,7 +429,7 @@ Claude が実行するのは、オフラインの試験、ビルド、モック�
 
 **C4 の実機**: C4-a は C2 と同じ端末の構成で、camera.launch.py はキャリブ済みの TF つき。C4-b は C4-a の続きで、ID 1 のタグを使い、定規で測る。
 
-**注記（2026-11-17、F5。`docs/zero_offset_calib_plan.md` の 6.3。上の手順の元の記述は残す）**: 実行の順序は、**センターキャリブ → オフセットキャリブ → カメラのキャリブ（C2・C3）**。オフセットキャリブ（lift・elbow・wrist_flex の `zero_offset_deg`。先端を机に当てた 4 姿勢。手順は `docs/zero_offset_calib_real_check.md`）で得た δ を、J5（F6）で yaml に入れてから、カメラの C2・C3 を行う（pan のずれは外部パラメータに入る）。C3 の再計算（J6）は、J5 の後に、δ を `--joint-offset` で渡すか、yaml 反映後の新しい記録で行う。センターキャリブをやり直したら、オフセットキャリブもやり直す。
+**注記（2026-11-17、F5。`docs/design/zero_offset_calib_plan.md` の 6.3。上の手順の元の記述は残す）**: 実行の順序は、**センターキャリブ → オフセットキャリブ → カメラのキャリブ（C2・C3）**。オフセットキャリブ（lift・elbow・wrist_flex の `zero_offset_deg`。先端を机に当てた 4 姿勢。手順は `docs/records/zero_offset_calib_real_check.md`）で得た δ を、J5（F6）で yaml に入れてから、カメラの C2・C3 を行う（pan のずれは外部パラメータに入る）。C3 の再計算（J6）は、J5 の後に、δ を `--joint-offset` で渡すか、yaml 反映後の新しい記録で行う。センターキャリブをやり直したら、オフセットキャリブもやり直す。
 
 ## 11. colcon test の件数の見込み
 
@@ -470,7 +470,7 @@ Claude が実行するのは、オフラインの試験、ビルド、モック�
 
 - 新しいパッケージ（so_arm101_camera 一式）、package.xml、CMakeLists.txt、launch/camera.launch.py、config の yaml、新しい tools/*.py。
 - C2 での package.xml の依存の追加。
-- CLAUDE.md の最終構成の 2 行（0 章の提案。別の承認）。`docs/third_party.md` の 2 行。
+- CLAUDE.md の最終構成の 2 行（0 章の提案。別の承認）。`docs/reference/third_party.md` の 2 行。
 - bringup の 3 つの exec_depend の削除（2.5。C4 のあとの別の段）。
 - 触らないもの: so_arm101_bringup、so_arm101_ik、MoveIt の設定（URDF、関節リミット、planning_frame、IK solver）。旧ワークスペース `~/ros2_so101` は読むだけ。
 
@@ -478,9 +478,9 @@ Claude が実行するのは、オフラインの試験、ビルド、モック�
 
 | 段 | 内容 | コミット |
 |---|---|---|
-| 計画 | docs/camera_stage_plan.md | docs だけ。colcon test は省略 |
-| C1-a | so_arm101_camera、launch、config 2 つ、試験、docs/third_party.md | build と test のあと |
-| C1-b | docs/camera_real_check.md（手順書）。実機の結果は別の docs コミット | docs だけ |
+| 計画 | docs/design/camera_stage_plan.md | docs だけ。colcon test は省略 |
+| C1-a | so_arm101_camera、launch、config 2 つ、試験、docs/reference/third_party.md | build と test のあと |
+| C1-b | docs/records/camera_real_check.md（手順書）。実機の結果は別の docs コミット | docs だけ |
 | C2-a | tag_mount.yaml、record、points、2 つの tools、package.xml の依存、試験 | build と test のあと |
 | C2-b | 実機の結果の記録 | docs だけ |
 | C3-a | extrinsics.py、tools/camera_extrinsics_run.py、試験 | build と test のあと |
@@ -504,7 +504,7 @@ Claude が実行するのは、オフラインの試験、ビルド、モック�
 
 **注記（2026-11-19、C4 の計画の改訂。ユーザーの決定。上の 9.2 の元の記述は残す）**
 
-- **検証モードが要る**: 9.2 の「新しい道具は増やさない」は成り立たない。`tools/camera_record_run.py` に検証モード、`record.py` に純粋な関数、`test_record.py` に試験を足す（CMakeLists.txt・package.xml・launch・URDF は変えない）。手順書は `docs/camera_c4_real_check.md`。
+- **検証モードが要る**: 9.2 の「新しい道具は増やさない」は成り立たない。`tools/camera_record_run.py` に検証モード、`record.py` に純粋な関数、`test_record.py` に試験を足す（CMakeLists.txt・package.xml・launch・URDF は変えない）。手順書は `docs/records/camera_c4_real_check.md`。
 - **δ を二重にかけない**: F6a 以降、/joint_states の読みにはドライバが δ を足した値が出る。C4 の FK は読みをそのまま入れる（δ の引数を持たない）。`camera_extrinsics_run.py --joint-offset` が δ を足すのは、補正前の C2 の CSV を計算し直すときだけで、C4 の記録には使わない。試験で、入口に δ の引数が無いこと、二重にかけると約 23 mm（x 方向に約 18 mm）外れることを見る。
 - **C4-b の比較は 2 つ**: (a) 定規で測った ID 1（台座の決めた角から x・y。机に印）と tfb_tag1 の差（カメラの確認）。(b) 定規で測った固定あごの先端と ID 1 の相対から出した物理の TCP と、FK(読み)・FK(reference) の差（A・B・δ の判定。カメラは使わない）。台座の角と base_link の関係は URDF から出し、手順書に図と式で書く。角は C4-0 の出力（台座の外形）を見てユーザーが決める。
 - **hover の目標は、定規で測った ID 1 の位置から出す**。tfb_tag1 は (a) の比較にだけ使う（カメラの誤差が目標に入らないように）。

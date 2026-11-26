@@ -253,7 +253,7 @@ SO-ARM101 統合ランチャー（ルート名前空間）。
 ### 6.4 未宣言の引数の検査（ノードは起動しない）
 
 - 既存の pytest（`test_launch_arg_check.py`、34 件）が、この検査を試験している。これが 34 件すべて通ること。
-- 実際の launch でも確認する: `ros2 launch so_arm101_bringup bringup.launch.py mock:=true use_rviz:=false hardware:=x` が **exit 1** で、`process started` が **0 行**であること（`docs/hardware_arg_removal_plan.md` の確認 #3・#4 と同じ。SIGINT を既定に戻すラッパーを使い、PID を控える。止めた後は `ps` と `ros2 node list` の両方で残りがないことを確認する）。
+- 実際の launch でも確認する: `ros2 launch so_arm101_bringup bringup.launch.py mock:=true use_rviz:=false hardware:=x` が **exit 1** で、`process started` が **0 行**であること（`docs/design/hardware_arg_removal_plan.md` の確認 #3・#4 と同じ。SIGINT を既定に戻すラッパーを使い、PID を控える。止めた後は `ps` と `ros2 node list` の両方で残りがないことを確認する）。
 - 宣言済みの引数だけで `--show-args` が通ること（6.2）。
 
 ### 6.5 モック（`mock:=true`）で 3 コントローラ active

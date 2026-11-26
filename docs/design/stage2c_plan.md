@@ -1,6 +1,6 @@
 # 段階2c 計画（サーボキャリブ。2026-11-11 承認版）
 
-> **【注記】** この計画の「LeRobot 経路と bridge を `archive/` へ移す」は、**実施しなかった**。2026-11-12 の方針で、`archive/` は作らず **`git rm` で削除**した（段階 L1〜L2。`docs/lerobot_removal_plan.md`）。戻すときはタグ `stage2c-done` から取り出す。
+> **【注記】** この計画の「LeRobot 経路と bridge を `archive/` へ移す」は、**実施しなかった**。2026-11-12 の方針で、`archive/` は作らず **`git rm` で削除**した（段階 L1〜L2。`docs/design/lerobot_removal_plan.md`）。戻すときはタグ `stage2c-done` から取り出す。
 
 目的: 脱力 → 中央 → MIN/MAX の手順で、EEPROM の `Homing_Offset` と `Min/Max_Position_Limit` を書き、yaml に保存する。LeRobot のコードにもキャリブファイルにも依存しない。
 規則: 実機（シリアルポートを開く操作を含む。EEPROM の読み出しも）を動かすのはユーザーだけ。Claude は偽サーボ（pty）までを実行する。EEPROM への最初の書き込み（C0.5）の前に、ユーザーの確認を取る。
@@ -78,7 +78,7 @@
 | 手順書内の姿勢の数値（W2・W3 など） | C4 の前に grep で洗い出して直す |
 
 ## 8. LeRobot との違いと出典
-- 式・レジスタ・順序の考え方は LeRobot 0.4.2（`so101_follower.calibrate()`、`motors_bus.py`、`feetech.py`）と同じ。コードはコピーせず再実装する。出典とライセンス（Apache-2.0）を実装時に `docs/third_party.md` に追記する。
+- 式・レジスタ・順序の考え方は LeRobot 0.4.2（`so101_follower.calibrate()`、`motors_bus.py`、`feetech.py`）と同じ。コードはコピーせず再実装する。出典とライセンス（Apache-2.0）を実装時に `docs/reference/third_party.md` に追記する。
 - 違い: 中間の 0/0/4095 を書かない／測定と適用を分け、測定ファイルを残す／適用の前にバックアップとの一致を確認／書き込みは各項目を読み戻し／失敗時は全関節を戻す／終了時に Lock=1／dry-run 既定／yaml は成功後に 1 回だけ。
 
 ## 9. 完了後
@@ -86,7 +86,7 @@ LeRobot 経路と bridge を `archive/stage2c_lerobot/` へ移す（`git mv`、1
 
 
 ## 追記（2026-11-11）: C1 の判断とツールの改善（2c-3a〜3c）
-C1（旧版）の結果、判断は「新しい値を書く」。ただし先にツールを改善し、C1 をやり直す（C1b）。経緯と結果は `docs/inventory.md`、手順は `docs/so_arm101_calibration_check.md`。
+C1（旧版）の結果、判断は「新しい値を書く」。ただし先にツールを改善し、C1 をやり直す（C1b）。経緯と結果は `docs/inventory.md`、手順は `docs/records/so_arm101_calibration_check.md`。
 - `compare` の再現性は、生のエンコーダ値（`actual_min`/`actual_max`）で比べる（`d_amin`・`d_amax`・`d_zero`。`d_cent` は参考）。gripper は端だけ。
 - `measure` の Enter は 2 回（中央の姿勢で Enter → そのまま記録開始 → Enter で終了。トルクが入っていれば腕を支える Enter が先に 1 回）。記録中に「前回の端まで あと N tick」を表示（端末は `/dev/tty`、ログは 1 秒ごと）。読み取りの間隔は表示を足しても変わらない。
 - 測定ファイルは `schema_version` 2（項目は 1 と同じ。2 以上ではチェックサムに schema も含める）。1（旧版）は `compare` で読めるが、`apply` は終了コード 4 で拒否する。

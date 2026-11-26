@@ -158,7 +158,7 @@ CLAUDE.md の最終構成には **`so_arm101_ik`（解析 IK + Diff-IK）** と 
 | 6 | **床（先端 z ≥ 0.045）は `DiffMode` で検査**。プランニングシーンへの床の追加は**不要**（設定を変えない） | 床 | 変更なし |
 | 7 | **ブリッジ（`so_arm101_bridge`）**: 通信方式（TCP / rosbridge）を決めて作る | CLAUDE.md の最終構成 | 別の計画 |
 
-**Servo の削除（ユーザーの決定）**: 5 章と `docs/servo_removal_plan.md`。
+**Servo の削除（ユーザーの決定）**: 5 章と `docs/design/servo_removal_plan.md`。
 
 ## 5. (d) が実現できる見込みか（Servo 削除の判断の根拠）
 
@@ -170,7 +170,7 @@ CLAUDE.md の最終構成には **`so_arm101_ik`（解析 IK + Diff-IK）** と 
 4. **[推測] 摩擦を破れる**: 積み上げた目標が測定から不感帯（開く向きで 17〜27 tick、閉じる向きで約 3 tick）を超えれば動く。**ステップ方式（止まってから測る）で、ユーザーが旧ワークスペースで積算方式を成功させた経験**（`so101_diffik.py`）と同じ構造。**実機で確認が要る**（ステップ数、`gap` の分布、反転での不感帯）。
 5. **残るリスク**: ① ラッパーのクォータニオンの対応（1.2 注意 1）。② 定数の更新（1.2）と、roll ≠ 0 の TCP のずれ（最大 約 8 mm。ユーザーが別に対処）。③ MoveIt 経由の最初の区間（測った位置へ戻る。2.2）。④ JTC 直接の衝突チェック（`/check_state_validity`）。⑤ 連続の VR は JTC のトピック経路になる（forward controller が無くなる。2.7）。**どれも、Servo を残す理由にはならない**（Servo は W3 で実機に不合格。(d) は別の道）。
 
-→ **Servo 一式の削除の計画を `docs/servo_removal_plan.md` に出した**（削除はまだ実行しない）。
+→ **Servo 一式の削除の計画を `docs/design/servo_removal_plan.md` に出した**（削除はまだ実行しない）。
 
 ## 6. 決めてほしいこと
 
@@ -299,7 +299,7 @@ MoveIt 経由の最初の区間の「垂れ」（軌道が測った位置から�
 | `src/so_arm101_ik/test/test_constants.py` | 手書きの定数 = 導いた値 |
 | `src/so_arm101_ik/test/test_fk_chain.py` | 鎖の FK、模型の FK との一致 |
 | `src/so_arm101_ik/test/test_ik_roundtrip.py` | IK の往復、除く条件の別の試験 |
-| `docs/inventory.md`・`docs/analytic_diff_plan.md` | 記録 |
+| `docs/inventory.md`・`docs/design/analytic_diff_plan.md` | 記録 |
 
 **2. 依存（`package.xml`）**: `exec_depend`: `python3-numpy`。`test_depend`: `ament_index_python`、`so_arm101_description`、`ament_cmake_pytest`、`ament_lint_auto`、`ament_lint_common`。**これだけ**（URDF は標準の `xml.etree.ElementTree` で読む。`urdf_parser_py`・KDL・MoveIt は使わない）。URDF は `so_arm101_description` がインストールする `urdf/so101_new_calib.urdf`（robot_description と同じファイル。`ament_index_python` で場所を引く。**試験だけ**。ライブラリは URDF の文字列を受け取る）。
 
@@ -453,7 +453,7 @@ MoveIt 経由の最初の区間の「垂れ」（軌道が測った位置から�
 | `src/so_arm101_ik/test/test_ik_roundtrip.py`（変更） | `test_roll_other_than_zero_is_not_supported_at_this_stage` を、roll が使えることの試験に置き換え（件数は変わらない）。`_random_poses` はそのまま（roll = 0 の P1 の試験を残す） |
 | `src/so_arm101_ik/test/test_ik_limits.py`（新規。`test_ik_roll.py` と 1 つにまとめてもよい） | `q_min`・`q_max` の引数（既定は厳密、出発点の姿勢が ε = 0.02 で戻る・厳密では `IKJointLimitError`、範囲外へ出さない）。出発点の FK の数値（33.9 mm など）を固定 |
 | `src/so_arm101_ik/CMakeLists.txt`（変更） | `foreach(test_name …)` に新しい試験名を足す（19 行目。試験名を明示しているため） |
-| `docs/inventory.md`・`docs/analytic_diff_plan.md` | 記録（実装後） |
+| `docs/inventory.md`・`docs/design/analytic_diff_plan.md` | 記録（実装後） |
 
 - **新しい依存: なし**（`package.xml` は変更しない。numpy・標準ライブラリだけ）。
 - **試験の件数の見込み [推測]**: pytest **+10〜14 件**（新規ファイルの分）、lint **+2〜4**（新しい `.py` ごとに copyright・pep257 が 1 件ずつ）、CTest の要約 **+1〜2**。**`colcon test-result` の合計は 295 → 約 310〜315**。実装後に実数を記録する。**numpy 1.21.5（システム）と 1.26.4（`~/.local`）の両方で通すことを、ビルド後に確認する**（7.7 の 6）。
@@ -922,7 +922,7 @@ MoveIt 経由の最初の区間の「垂れ」（軌道が測った位置から�
 | `src/so_arm101_ik/test/test_diff_mode.py`（新規） | `start`・`step` の順・境界（`AT_LIMIT`。**6 種類の境界は表を回す 1 つの試験**）・複数の境界・margin の帯・停止の各理由・枝の番号・反転・分割の数え方・`suggest_delta`・空回りの止め方・`LIMITED_DONE` の 2 種・`Outcome`・設定の検査 |
 | `src/so_arm101_ik/test/test_diff_mode_safety.py`（新規） | `verify_command` の単独の試験（`BRANCH_SWITCH` を含む）、**固定の乱数の種のランダムウォーク**（有限・厳密な範囲・床を、**URDF の鎖（`urdf_kinematics`）で独立に確認**）、ROS・ファイル・時刻・`subprocess` を import しないことの静的な試験、**7.12.4 の数値の再現** |
 | `src/so_arm101_ik/CMakeLists.txt`（変更） | 試験名 2 つの追加だけ（下） |
-| `docs/analytic_diff_plan.md`・`docs/inventory.md` | 結果の記録（実装後） |
+| `docs/design/analytic_diff_plan.md`・`docs/inventory.md` | 結果の記録（実装後） |
 
 **`CMakeLists.txt` の変更**（18〜20 行目の `foreach` のリスト。`)` を最後の行に移して 1 行足す。インデントは既存の行と同じ 10 スペース）
 
@@ -1119,7 +1119,7 @@ MoveIt 経由の最初の区間の「垂れ」（軌道が測った位置から�
 |---|---|
 | `src/so_arm101_ik/so_arm101_ik/step_runner.py`（新規。numpy と標準ライブラリだけ。ROS・時計・I/O を持たない） | ① 純粋な補助: 止まっている判定、`JointState`・`controller_state` の名前から 5 関節の並びへの変換、古さの判定、軌道の 1 点を作る、速度の検査（direct の 1 点の軌道・MoveIt の計画の軌道）、**計画の軌道の最初の点・最後の点の検査**、**`/move_action` のゴールを組み立てる `build_plan_goal_spec`（`plan_only` は常に真。引数で変えられない。7.14.3）**、`q_desired` と `q_cmd` の一致の検査（経路ごとの許容）、起点の球の検査、**引数の組み合わせの検査 `validate_run_options`**（7.14.2）、ゴールの結果の分類、1 ステップの記録の行。② **`StepLoop`**: 1 ステップずつの流れ（7.14.2）。**入出力は注入する**（`io`: 読む・送る・待つ・確認する・今の時刻）。実機・ROS なしで、偽の入出力と偽の腕（摩擦つき）で試験できる |
 | `tools/diff_mode_run.py`（新規。実機を動かす。**ユーザーだけが実行**） | ROS ノード。`io` の本物の実装（購読・action クライアント・端末の確認・`time.monotonic`）と、引数の読み込みだけ。**引数の検査は `validate_run_options` を呼ぶだけ**で、流れの判断は `StepLoop` に任せる（道具の中に判断を書かない） |
-| `docs/diff_mode_real_check.md`（新規。承認後） | 実機の手順書（7.14.5。止め方・コマンド A・各段の合格の基準） |
+| `docs/records/diff_mode_real_check.md`（新規。承認後） | 実機の手順書（7.14.5。止め方・コマンド A・各段の合格の基準） |
 
 **名前の案**: `diff_mode_run.py`（`DiffMode` を回す道具）。代案 `diff_step.py`。推奨は前者。
 
@@ -1206,7 +1206,7 @@ MoveIt 経由の最初の区間の「垂れ」（軌道が測った位置から�
 
 > **【変更の注記 2026-11-15】** 実機で行うのは **V1、V2a〜V2c、V3、V3b、V8** だけ（**V3b を追加**: +x 8 mm を `--max-steps 4`・1 ステップごとに Enter、続けて −x 8 mm。2 歩目以降の積み上げを確かめる。7.15 の 14）。**V3 の offset は +x 5 mm、続けて −x 5 mm**（下の表の 2 mm は不感帯 3 mm の内側で何も送られないため。7.15 の 8）。**V3 は `--max-steps 1` なので、`Outcome` は `LIMITED`（`MAX_STEPS`）か、残りの誤差が 3 mm 以内なら `CONVERGED` で終わる（どちらも正常。7.15 の 8 の訂正）**。V4〜V6 は取りやめ、V7 は V3・V3b の記録の整理だけ。表の V4〜V6 の行は、計画の記録として残す。
 
-**見直した点**: ① **最初は読み取り専用**（V1。`tools/ik_model_check.py` を実機に使う。**腕は手で支えず、置いたままの出発点で行う**）。② **`read_only:=false` の起動はトルク ON で書き込みの起動なので、V2 を 3 つに分けた**（V2a 起動のみ・V2b T へ移動・V2c T で動かさない確認）。**V3（最初の指令の送信）の前に、ユーザーの「進む」**。③ 7.3 の「小さな絶対目標を `send_joint_delta.py` で送る」は、**P5 の道具の 1 ステップ（V3）に置き換える**。④ 7.3 の V5（整理）は V7。**最後に出発点へ戻す段（V8）を足した**。**手順書は `docs/diff_mode_real_check.md`（承認後に書く）。起動・停止・止め方・コマンド A は `servo_real_check.md` と同じ**。出発点・T の座標は **`start (W1)` `[-0.0951, -1.4952, 1.6901, 0.4219, -0.0453]`、`T (W1)` `[0.0031, -0.3813, 0.5501, 1.4454, -0.0069]`**（`test_fk_chain.py`。**[実測]** 2026-11-13）。
+**見直した点**: ① **最初は読み取り専用**（V1。`tools/ik_model_check.py` を実機に使う。**腕は手で支えず、置いたままの出発点で行う**）。② **`read_only:=false` の起動はトルク ON で書き込みの起動なので、V2 を 3 つに分けた**（V2a 起動のみ・V2b T へ移動・V2c T で動かさない確認）。**V3（最初の指令の送信）の前に、ユーザーの「進む」**。③ 7.3 の「小さな絶対目標を `send_joint_delta.py` で送る」は、**P5 の道具の 1 ステップ（V3）に置き換える**。④ 7.3 の V5（整理）は V7。**最後に出発点へ戻す段（V8）を足した**。**手順書は `docs/records/diff_mode_real_check.md`（承認後に書く）。起動・停止・止め方・コマンド A は `servo_real_check.md` と同じ**。出発点・T の座標は **`start (W1)` `[-0.0951, -1.4952, 1.6901, 0.4219, -0.0453]`、`T (W1)` `[0.0031, -0.3813, 0.5501, 1.4454, -0.0069]`**（`test_fk_chain.py`。**[実測]** 2026-11-13）。
 
 | 段 | 内容 | 起動・書き込み | 合格の基準 |
 |---|---|---|---|
@@ -1237,9 +1237,9 @@ MoveIt 経由の最初の区間の「垂れ」（軌道が測った位置から�
 | `src/so_arm101_ik/test/test_diff_mode_run_static.py`（新規） | **道具のソース `tools/diff_mode_run.py` の静的な試験**（AST。ROS を import しない。既存の `test_ik_model_check_static.py` と同じ形で、`Path(__file__).resolve().parents[3] / 'tools'` から読む）。**`send_goal_async` が 3 か所（計画するだけ 1・動かす 2。型で区別）、`MoveGroup` のゴールが `build_plan_goal_spec` から作られ `plan_only` が `spec.plan_only` だけで決まること、`cancel_goal`・`create_publisher`・`pkill`・`subprocess` が無い**、`--route` 必須・既定なし、`--yes`・Scaling の引数が無い、クライアントを 1 つだけ作る、`validate_run_options` が最初のクライアントより前に呼ばれる、`assume_desired_is_measured` の使い方、`step_runner.py` が ROS を import しない |
 | `tools/diff_mode_run.py`（新規） | ROS の入出力と引数だけ |
 | `src/so_arm101_ik/CMakeLists.txt`（変更） | 試験名 3 つの追加だけ（`test_step_runner test_step_loop test_diff_mode_run_static`） |
-| `docs/diff_mode_real_check.md`（新規）・`docs/analytic_diff_plan.md`・`docs/inventory.md` | 手順書と結果の記録 |
+| `docs/records/diff_mode_real_check.md`（新規）・`docs/design/analytic_diff_plan.md`・`docs/inventory.md` | 手順書と結果の記録 |
 
-- **新しく作るファイルの全部（6 つ）**: ① パッケージ内の `.py`: `step_runner.py`（1）。② 試験ファイル: `test_step_runner.py`・`test_step_loop.py`・`test_diff_mode_run_static.py`（3）。③ `tools/diff_mode_run.py`（1）。④ 手順書 `docs/diff_mode_real_check.md`（1）。⑤ 実装のあとに書く記録: `docs/analytic_diff_plan.md`・`docs/inventory.md` は**既存のファイルの追記**（新規ではない）。**変更する既存のファイルは `CMakeLists.txt`（試験名 3 つ）だけ**（記録の docs を除く）。**パッケージ内の新しい `.py` は 4 つ（①と②）で、lint は 4 × 2 = +8、CTest の要約は試験ファイル 3 つで +3**。
+- **新しく作るファイルの全部（6 つ）**: ① パッケージ内の `.py`: `step_runner.py`（1）。② 試験ファイル: `test_step_runner.py`・`test_step_loop.py`・`test_diff_mode_run_static.py`（3）。③ `tools/diff_mode_run.py`（1）。④ 手順書 `docs/records/diff_mode_real_check.md`（1）。⑤ 実装のあとに書く記録: `docs/design/analytic_diff_plan.md`・`docs/inventory.md` は**既存のファイルの追記**（新規ではない）。**変更する既存のファイルは `CMakeLists.txt`（試験名 3 つ）だけ**（記録の docs を除く）。**パッケージ内の新しい `.py` は 4 つ（①と②）で、lint は 4 × 2 = +8、CTest の要約は試験ファイル 3 つで +3**。
 - **`tools/diff_mode_run.py` は lint（copyright・pep257・flake8）の対象外**
 - **変更しない**: `diff_mode.py`・`analytic_ik.py`・`model_check.py`・`urdf_kinematics.py`・`package.xml`・`controllers.yaml`・URDF・MoveIt の設定・既存の試験・`tools/` の既存のファイル。
 - **新しい依存: `package.xml` には無し**（`step_runner.py` は numpy と標準ライブラリだけ）。`tools/diff_mode_run.py` は `rclpy`・`sensor_msgs`・`control_msgs`・`trajectory_msgs`・`moveit_msgs` を import する（**[事実]** `send_joint_delta.py` と `ik_model_check.py` が既に使う。`ExecuteTrajectory` と `MoveGroup` は `moveit_msgs`）。`tools/` は `source install/setup.bash` が前提。
@@ -1329,14 +1329,14 @@ MoveIt 経由の最初の区間の「垂れ」（軌道が測った位置から�
 | 16 | **W1 の T では elbow が約 0.0265 rad（17 tick）手前で止まっていた [実測。inventory の W3 調査の訂正。T の elbow の手前止まり]**。**MoveIt の計画が測った位置から始まるなら、最初の点は `q_desired` から、許容の候補（0.003・0.005・0.01 rad）のどれより大きくずれ、`moveit` 経路は T では拒否される見込み [推測]**。モックの 3a（どちらから始まるか）と V5 で確かめる。拒否されたステップは、不合格ではなく結果として CSV に記録する | 7.14.3、7.14.6 の 3a、7.14.5 の V5 |
 | 17 | **最初の点が「`q_desired` から 0.005 rad 以内」と「`q_meas` から 0.01 rad 以内」を同時に満たすのは、`desired` と `q_meas` の差が 0.015 rad 以内のとき（関節ごと）だけ** [計算。三角不等式: 差 ≤ 0.005 + 0.01]。手前止まりが 0.015 rad を超える関節があれば、どの最初の点でも少なくとも一方の検査に落ちる | 7.14.3 |
 | 18 | **案 B（計画の始まりを `q_desired` にし、MoveIt の `allowed_start_tolerance` を上げる）は、V5 の結果を見てから別の計画にする。P5 では MoveIt の設定（`allowed_start_tolerance` を含む）を変えない** | 7.14.3、7.14.8 |
-| 19 | **実装の承認**（ユーザー、2026-11-15）。作成・変更してよいファイル: `src/so_arm101_ik/so_arm101_ik/step_runner.py`、`test/test_step_runner.py`、`test/test_step_loop.py`、`test/test_diff_mode_run_static.py`、`tools/diff_mode_run.py`、`src/so_arm101_ik/CMakeLists.txt`（試験名 3 つ）、`docs/diff_mode_real_check.md`、`docs/analytic_diff_plan.md`、`docs/inventory.md`。**これ以外の変更が必要になったら止めて報告。`diff_mode.py`（P4）は変えない**。3a の一回限りの送信は**リポジトリの外のスクラッチ**で行い、コミットしない。ビルド・モックの起動は、ユーザーが「実機を使っていない」と答えた後だけ（許可を求めるときに【実機の状態】を聞く）。コミットの前に `colcon test`（`/opt/ros/humble/setup.bash` と `install/setup.bash` を source）を実行し、件数を見込みと突き合わせる（他のパッケージの件数が変わったら止める）。numpy の 2 版（`python3 -s` と `python3`）で pytest。**新しい守り（排他・古さ・一致・`plan_only`・最初の点・速さ・`--assume-desired-is-measured` の拒否）は、リポジトリの外の写しで 1 つずつ外し、対応する試験が落ちることを確かめる（P4 の M1〜M10 と同じ方法）**。コミットはコード → docs の順の 2 つ。コミット前に承認を求め、コミット後に `git show --stat` を報告 | — |
+| 19 | **実装の承認**（ユーザー、2026-11-15）。作成・変更してよいファイル: `src/so_arm101_ik/so_arm101_ik/step_runner.py`、`test/test_step_runner.py`、`test/test_step_loop.py`、`test/test_diff_mode_run_static.py`、`tools/diff_mode_run.py`、`src/so_arm101_ik/CMakeLists.txt`（試験名 3 つ）、`docs/records/diff_mode_real_check.md`、`docs/design/analytic_diff_plan.md`、`docs/inventory.md`。**これ以外の変更が必要になったら止めて報告。`diff_mode.py`（P4）は変えない**。3a の一回限りの送信は**リポジトリの外のスクラッチ**で行い、コミットしない。ビルド・モックの起動は、ユーザーが「実機を使っていない」と答えた後だけ（許可を求めるときに【実機の状態】を聞く）。コミットの前に `colcon test`（`/opt/ros/humble/setup.bash` と `install/setup.bash` を source）を実行し、件数を見込みと突き合わせる（他のパッケージの件数が変わったら止める）。numpy の 2 版（`python3 -s` と `python3`）で pytest。**新しい守り（排他・古さ・一致・`plan_only`・最初の点・速さ・`--assume-desired-is-measured` の拒否）は、リポジトリの外の写しで 1 つずつ外し、対応する試験が落ちることを確かめる（P4 の M1〜M10 と同じ方法）**。コミットはコード → docs の順の 2 つ。コミット前に承認を求め、コミット後に `git show --stat` を報告 | — |
 
 **次**: 実装（コードと試験を書き、リポジトリの外の写しで守りを外す確認まで。ビルド・モックは【実機の状態】を聞いてから）。**この節は計画の記録。**
 
 
 ## 7.15 P5 の実装の結果（2026-11-15。コード: コミット `10e3a6f`。docs は次のコミット。実機は使われていない。モックの確認 1〜7 は実施済み（12））
 
-**1. 作ったもの（承認された範囲だけ。`diff_mode.py` ほか既存のコードは変更なし）**: `so_arm101_ik/step_runner.py`、`test/test_step_runner.py`（17 件）、`test/test_step_loop.py`（27 件）、`test/test_diff_mode_run_static.py`（9 件）、`tools/diff_mode_run.py`、`CMakeLists.txt`（試験名 3 つの追加だけ）、`docs/diff_mode_real_check.md`（手順書。V0〜V8）。ビルドは `colcon build --symlink-install --packages-select so_arm101_ik` だけ（1.4 秒）。
+**1. 作ったもの（承認された範囲だけ。`diff_mode.py` ほか既存のコードは変更なし）**: `so_arm101_ik/step_runner.py`、`test/test_step_runner.py`（17 件）、`test/test_step_loop.py`（27 件）、`test/test_diff_mode_run_static.py`（9 件）、`tools/diff_mode_run.py`、`CMakeLists.txt`（試験名 3 つの追加だけ）、`docs/records/diff_mode_real_check.md`（手順書。V0〜V8）。ビルドは `colcon build --symlink-install --packages-select so_arm101_ik` だけ（1.4 秒）。
 
 **2. 計画から変えた点（ユーザーの事後承認 1 件。ほかは記録）**
 
@@ -1465,11 +1465,11 @@ T の値で計算した（`q_desired` = T の目標 (0, −0.3840, 0.5236, 1.448
 - **古さの検査 0.3 秒（`MAX_AGE`）は、`controller_state` の周期の 7.5 倍、`/joint_states` の 15 倍**。25 Hz でも、メッセージを 7 つ続けて失うまで「新しい」と判定される。**検査は受信してからの経過時間**（道具の単調時計）なので、レートが 25 Hz か 50 Hz かには依らず動く。レートが下がると「新しい」の幅が狭まるだけで、**0.3 秒を変える必要はない**（値は [推測]。実機で WARN や `STALE_INPUT` が出るなら見直す）。
 - **この値の注意**: Enter を待つ間は、道具が `spin_once` で入力を受け続ける（待つ間も受信時刻が更新される）ので、30 秒待っても古くならない。受信が止まれば（コントローラの停止）、0.3 秒後に `STALE_INPUT` になる。
 
-**13. 次**: **ユーザーが `docs/diff_mode_real_check.md` で行う実機の確認（V1 → V2a〜V2c → V3 → V3b → V8。V7 は Claude が V3・V3b の記録を整理）**。その後に、カメラの段の前の「**解析 IK で関節の目標を出して MoveIt で動かす道具**」の計画（10 の 3）。コードのコミットは `10e3a6f`（`step_runner.py`、試験 3 つ、`tools/diff_mode_run.py`、`CMakeLists.txt`。`colcon test` 498 件、失敗 0）、docs は `bdb4871` とこの直しのコミット。
+**13. 次**: **ユーザーが `docs/records/diff_mode_real_check.md` で行う実機の確認（V1 → V2a〜V2c → V3 → V3b → V8。V7 は Claude が V3・V3b の記録を整理）**。その後に、カメラの段の前の「**解析 IK で関節の目標を出して MoveIt で動かす道具**」の計画（10 の 3）。コードのコミットは `10e3a6f`（`step_runner.py`、試験 3 つ、`tools/diff_mode_run.py`、`CMakeLists.txt`。`colcon test` 498 件、失敗 0）、docs は `bdb4871` とこの直しのコミット。
 
 ## 7.16 実機の確認 V1〜V8 の結果の整理（2026-11-15。V7。実機はユーザーが動かした。Claude は CSV・ログ・bag を読み取りだけで整理した。コードは変更していない）
 
-手順書は `docs/diff_mode_real_check.md`。材料のパス・大きさ・sha256・bag の要点は `docs/inventory.md` の「実機の確認 V1〜V8」の節。**事実**（CSV・ログ・bag からの計算）と **[推測]** を分けて書く。数字は、スクラッチのスクリプトの出力（`tables.txt`）から取った（手で打ち直していない）。
+手順書は `docs/records/diff_mode_real_check.md`。材料のパス・大きさ・sha256・bag の要点は `docs/inventory.md` の「実機の確認 V1〜V8」の節。**事実**（CSV・ログ・bag からの計算）と **[推測]** を分けて書く。数字は、スクラッチのスクリプトの出力（`tables.txt`）から取った（手で打ち直していない）。
 
 ### 7.16.1 方法
 
@@ -1550,7 +1550,7 @@ T の値で計算した（`q_desired` = T の目標 (0, −0.3840, 0.5236, 1.448
 
 1. **積み上げと遅れ**: 〔事実〕10 回の送信で、先端の動き ÷ δ は 0 と 1 前後の間（0、0.26、0.66、0.68、0.78、0.91、1.015、1.54）。`windup_after` は 0.0179〜0.0349 rad で、V3b の 2 歩目以降は 0.0286〜0.0349。4 歩では「頭打ち」とは断定できない。〔事実〕T6 のとおり、逆らう向きの関節は、`e` の大きさが 0.0138〜0.0317 の 5 例では 1 tick も動かず、0.0401〜0.0532 の 7 例では動いた（0.040 で指令の 0.47 倍、0.05 付近で約 1 倍）。0.0317 と 0.0401 の間のデータはない。〔事実〕V3 +x は 1 歩目から動き、V3b +x の 1 歩目は動かなかった。V3 +x の `e` は elbow −0.0516（始めの垂れ −0.0337 に dq −0.0179）。V3b +x 1 の `q_cmd` は V3 +x と同じ値で、lift は既にそこまで動いており（`e` = +0.0022）、elbow の `e` は −0.0317 だった。**[推測] 動くかどうかは歩数ではなく、送る前の `e`（自重に逆らう向きで約 0.04〜0.05 rad 以上）で決まる**（ユーザーの仮説。当初の「最初の 1〜2 歩は遅れを埋める」は、V3 +x が 1 歩目から動いたことと合わないので改める）。「閾値」とは書かず、**観察した範囲**として扱う。lift と elbow の違い、直前の動きの履歴は、この表では分けられない。
 2. **V3 −x と V3b −x**: 〔事実〕V3 −x は lift の `e` = −0.0179 で動かず、V3b −x 1 は −0.0203 で動かず、2 歩目は `e` = −0.0401 で lift が −0.0092（指令の 0.47 倍。動き始めは 1.24 秒と遅い）、3・4 歩目は −0.0505・−0.0518 でほぼ指令どおり。
-3. **V2b・V8 の終点（MoveIt の reference の最後の点と、RViz の整数度の目標のずれ）**: 〔事実〕reference の終点 − T の目標（pan 0、lift −22°、elbow 30°、wrist_flex 83°、roll 0）は、pan +0.00705、lift +0.00319、elbow +0.00499、wrist_flex +0.00438、roll −0.00216 rad。V8 も、reference の終点 − 目標が pan +0.00008、lift +0.00476、elbow +0.00217、wrist_flex −0.00815、roll −0.00044 rad で、**V2b と V8 の両方でずれが出た**（最大 0.0082 rad）。reference の最後の 8 点は 0.004 から 0 へ滑らかに収束していた。Goal State の入力は **RViz の Joints タブのスライダー**。W1 では JTC の目標が T の値のままだった（`docs/servo_w3_investigation_plan.md` 36 行目）。**原因は未確認**（MoveIt の計画の終点の許容、スライダーの値の丸めなどが候補だが、bag と launch のログからは決まらない）。MoveIt の設定は変えない。
+3. **V2b・V8 の終点（MoveIt の reference の最後の点と、RViz の整数度の目標のずれ）**: 〔事実〕reference の終点 − T の目標（pan 0、lift −22°、elbow 30°、wrist_flex 83°、roll 0）は、pan +0.00705、lift +0.00319、elbow +0.00499、wrist_flex +0.00438、roll −0.00216 rad。V8 も、reference の終点 − 目標が pan +0.00008、lift +0.00476、elbow +0.00217、wrist_flex −0.00815、roll −0.00044 rad で、**V2b と V8 の両方でずれが出た**（最大 0.0082 rad）。reference の最後の 8 点は 0.004 から 0 へ滑らかに収束していた。Goal State の入力は **RViz の Joints タブのスライダー**。W1 では JTC の目標が T の値のままだった（`docs/design/servo_w3_investigation_plan.md` 36 行目）。**原因は未確認**（MoveIt の計画の終点の許容、スライダーの値の丸めなどが候補だが、bag と launch のログからは決まらない）。MoveIt の設定は変えない。
 4. **T の手前止まり**: 〔事実〕休止中（V3 の前）の測定は、60 秒前と 1 秒前で同じ。elbow は、測定 0.56234、desired 0.52859、T の目標 0.52360。測定 − desired = **+0.0337 rad（22.0 tick）**、測定 − T の目標 = **+0.0387 rad（25.2 tick）**。W1 の 0.0265 rad（17.3 tick）は JTC の目標（= T の目標）との差で、W1 では desired = T の目標なので、2 つの基準は W1 では同じ。**比べ方**: 同じ基準どうしでは、今回の desired との差は W1 の 1.27 倍、T の目標との差は 1.46 倍。測定の elbow は、W1 が 0.5501、今回が 0.56234。`FK(desired)` と `FK(q_meas)` の差は **7.39 mm**（測った − desired = (−6.29, +1.00, −3.74) mm。7.15 の W1 の 5.56 mm より大きい。`FK(desired)` は .log の START の `tip=`、`FK(q_meas)` は V3_px2 の `tip_before`）。
 5. **[推測] 手前止まりと積み上げの 1 歩目は、同じ現象かもしれない**: T の elbow の手前止まり（desired との差 0.0337）は、T6 の「自重に逆らう向きで `e` ≤ 0.032 では動かない」範囲に入っている。MoveIt の終点の手前止まりと、積み上げの 1 歩目が動かないことは、**同じ現象（指令との差がおよそ 0.03〜0.04 rad 残ると止まる）として説明できる可能性がある**。0.032〜0.040 の間はデータがない。
 
@@ -1582,4 +1582,4 @@ T の値で計算した（`q_desired` = T の目標 (0, −0.3840, 0.5236, 1.448
 - **[推測] 動くのに要る `e`（観察では 0.040〜0.053）と、ワインドアップの上限 0.06 rad（硬い上限 0.08）の間は約 0.01〜0.02 rad。`max_dq` を小さくすると、遅れを埋めるまでに歩数がかかる。`max_dq`・ワインドアップの上限・`max_steps` は、カメラの段で、この関係を見て決める。**
 - 7.15 の「13. 次」のうち、実機の確認（V1 → V2a〜V2c → V3 → V3b → V8）と V7 の整理は、この節で済んだ。
 
-- 「解析 IK で関節の目標を出して MoveIt で動かす道具」（大きな移動の道具）の計画は `docs/large_move_plan.md`（2026-11-15）。
+- 「解析 IK で関節の目標を出して MoveIt で動かす道具」（大きな移動の道具）の計画は `docs/design/large_move_plan.md`（2026-11-15）。

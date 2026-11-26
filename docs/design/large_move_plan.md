@@ -29,7 +29,7 @@
 
 | # | 項目 | 決定 |
 |---|---|---|
-| 1 | 計画の記録場所 | このファイル `docs/large_move_plan.md`。`analytic_diff_plan.md` には 1 行のリンクだけ |
+| 1 | 計画の記録場所 | このファイル `docs/design/large_move_plan.md`。`analytic_diff_plan.md` には 1 行のリンクだけ |
 | 2 | 名前と置き場所 | `so_arm101_ik/ik_move.py`（純粋）と `tools/ik_move_run.py`（ROS の入出力） |
 | 3 | 入力 | `--goal` / `--offset` / `--joints-deg` のどれか 1 つ。`--pitch-deg`・`--roll-deg` は任意で、省略は FK(q_meas) の値 |
 | 4 | 枝 | q_meas に近い枝（5 関節の 2-norm）。q_meas と違う枝は `BRANCH_SWITCH` で拒否 |
@@ -42,7 +42,7 @@
 | 11 | Ctrl-C でキャンセル | v1 はしない。モックでキャンセルの挙動を確かめてから別に決める |
 | 12 | 到達の判定と終了コード | 10 mm 以内で `REACHED`（0）、超えたら `SHORT`（4）。3 mm 超は補正の案内 |
 | 13 | Scaling と許容 | Scaling 0.1 固定。`--moveit-tolerance` は既定 0.001、上限 0.01 |
-| 14 | 手順書 | 新しいファイル `docs/large_move_real_check.md` |
+| 14 | 手順書 | 新しいファイル `docs/manual/large_move_real_check.md` |
 | 15 | 実機の段 | M0〜M3、最後は RViz の V8（11 章） |
 | 16 | `CMakeLists.txt` | 試験名 3 つの追加だけ。実装の前に承認をもらう |
 | 17 | 移動量の上限 | 先端 0.15 m、各関節 1.0 rad（どちらも推測の値）。**この組み合わせでは、出発点（rest）から T へは動かせない**（出発点は床の下なので開始の検査 `START_FLOOR_MEASURED` で拒否される。lift・elbow の移動も 1.0 rad を超える）。**出発点と T の間の行き来は RViz が受け持つ**（ユーザー確認済み、2026-11-15） |
@@ -264,7 +264,7 @@ AST。ROS を import しない。`test_diff_mode_run_static.py` と同じ形（`
 
 ## 11. 実機の確認（最小の段。F を反映）
 
-手順書は新しいファイル `docs/large_move_real_check.md`。共通の約束は `diff_mode_real_check.md` の「共通の約束」を参照する（書き写さない）。実機のコマンドはユーザーが実行する。
+手順書は新しいファイル `docs/manual/large_move_real_check.md`。共通の約束は `diff_mode_real_check.md` の「共通の約束」を参照する（書き写さない）。実機のコマンドはユーザーが実行する。
 
 T の値（事実。`diff_mode_real_check.md:24` と 7.12.4）: T の目標の関節値は pan 0、lift −22、elbow 30、wrist_flex 83、roll 0 度（先端 (0.17666, −0.00001, 0.05877)、pitch −91.0°）。T の実測（W1）は 0.0031、−0.3813、0.5501、1.4454、−0.0069 rad（先端 (0.17239, −0.00037, 0.05523)、pitch −92.5°）。
 
@@ -374,7 +374,7 @@ moveit_config・launch・SRDF・`package.xml`・MoveIt の設定: **変更なし
 | 新規 | `src/so_arm101_ik/test/test_ik_move_loop.py` |
 | 新規 | `src/so_arm101_ik/test/test_ik_move_run_static.py` |
 | 新規 | `tools/ik_move_run.py` |
-| 新規 | `docs/large_move_real_check.md`（手順書） |
+| 新規 | `docs/manual/large_move_real_check.md`（手順書） |
 | 変更 | `src/so_arm101_ik/CMakeLists.txt`（試験名 3 つの追加だけ。実装の前に承認） |
 | 変更 | `docs/inventory.md`（結果の記録） |
 | 変更しない | `diff_mode.py`・`step_runner.py`・`analytic_ik.py`・`tools/diff_mode_run.py`・MoveIt 一式・`controllers.yaml` |
@@ -386,7 +386,7 @@ moveit_config・launch・SRDF・`package.xml`・MoveIt の設定: **変更なし
 4. `colcon test`（全体。`/opt/ros/humble/setup.bash` と `install/setup.bash` を source）。失敗は先に報告。コミット（コード・試験・CMake）。
 5. 守りを外す確認（スクラッチ。9 章）。
 6. モックの事前確認（11.3）と 12.4。ユーザーが実機を使っていないと答えてから、許可を得て。
-7. 手順書 `docs/large_move_real_check.md` と結果の記録。コミット（docs）。
+7. 手順書 `docs/manual/large_move_real_check.md` と結果の記録。コミット（docs）。
 8. 実機の M0〜M3 はユーザー。
 
 ## 14. 直し A〜F の対応
@@ -595,7 +595,7 @@ M3 が S2 から解けない原因: `--goal` は pitch を今の姿勢のまま�
 
 ## 17. 実機の確認 M0〜M3'・戻し・RViz の戻しの結果（2026-11-15。ユーザーが実施。Claude は CSV・ログ・bag を読み取りだけで確かめた）
 
-手順は `docs/large_move_real_check.md`。実機を動かしたのはユーザーだけ（実施は 19:48〜20:13）。Claude は実機・launch・シリアルポートに触れていない。**結果はすべて合格**（M0 は「拒否されること」が合格の条件）。この章は 16.9・16.11 の「保証はない」「SHORT になりうる」を書き換えない（実施前の記述として残す）。
+手順は `docs/manual/large_move_real_check.md`。実機を動かしたのはユーザーだけ（実施は 19:48〜20:13）。Claude は実機・launch・シリアルポートに触れていない。**結果はすべて合格**（M0 は「拒否されること」が合格の条件）。この章は 16.9・16.11 の「保証はない」「SHORT になりうる」を書き換えない（実施前の記述として残す）。
 
 ### 17.1 材料と実機の状態
 

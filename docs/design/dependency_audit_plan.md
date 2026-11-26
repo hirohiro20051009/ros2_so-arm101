@@ -1,6 +1,6 @@
 # 依存の監査の計画（読み取りのみ）
 
-作成: 2026-11-13。**計画だけ。実行していない。** 監査そのものも読み取りだけ（ファイルの変更、ビルド、ノード・モックの起動、シリアルポートを開く操作、ネットワークへのアクセスをしない）。W3 の調査（`docs/servo_w3_investigation_plan.md`）の後の作業。承認を得てから実行する。
+作成: 2026-11-13。**計画だけ。実行していない。** 監査そのものも読み取りだけ（ファイルの変更、ビルド、ノード・モックの起動、シリアルポートを開く操作、ネットワークへのアクセスをしない）。W3 の調査（`docs/design/servo_w3_investigation_plan.md`）の後の作業。承認を得てから実行する。
 
 ## 1. 目的と範囲
 
@@ -11,7 +11,7 @@
 | (a) 宣言漏れ | コード・launch・試験が使っているのに、`package.xml`（と CMake の `find_package`）に無い依存 |
 | (b) 過剰 | 宣言があるのに、どこからも使っていない依存（削除の候補。**削除は別に承認**） |
 | (c) 種類の誤り | `depend`／`build_depend`／`exec_depend`／`test_depend` の区分、`CMakeLists.txt` の `find_package`・`ament_export_dependencies` との食い違い |
-| (d) 版・出典 | 使っている外部パッケージ（apt の ROS Humble、pip の `~/.local`）の版と、ライセンス（`THIRD_PARTY_NOTICES.md`・`docs/license_plan.md` との整合） |
+| (d) 版・出典 | 使っている外部パッケージ（apt の ROS Humble、pip の `~/.local`）の版と、ライセンス（`THIRD_PARTY_NOTICES.md`・`docs/design/license_plan.md` との整合） |
 
 範囲外: 依存の追加・削除・版の固定（結果を見てから別に計画）、rosdep のインストール、`~/.local` の anyio/pytest の件（案 0 で決定済み。`docs/inventory.md`）。
 
@@ -26,7 +26,7 @@
 | hardware の `rclcpp_lifecycle` | `package.xml` に宣言あり、`find_package` に無い。ヘッダ `sts3215_system.hpp:22` で include | **`find_package` の不足（推移的に来ているだけ）の候補** |
 | calibration の CMake | `find_package(so_arm101_hardware)`・`ament_index_cpp`・`yaml-cpp` あり。`package.xml` と一致 | 問題なしの見込み |
 | moveit_config の `exec_depend` | `moveit_setup_assistant`、`warehouse_ros_mongo`、`moveit_ros_warehouse`、`moveit_ros_visualization`、`joint_state_publisher_gui`、`moveit_planners`、`moveit_simple_controller_manager`、`moveit_kinematics` など多数。launch は `warehouse_db`・`setup_assistant`・`moveit_rviz` を持つ。コメントアウトされた行（`joint_trajectory_controller`、`gazebo_ros_control`）あり | Setup Assistant 一式・Servo 一式は**ユーザーの判断で残す**（`docs/inventory.md`）。**残すものとして、依存の宣言と実使用の対応を記録するだけ（削除候補にしない）**。`joint_trajectory_controller`（実際は controllers.yaml が使う）の宣言漏れの可能性 |
-| description の `joint_state_publisher*`・`rviz*`・`tf2_ros`・`ros2launch`・`controller_manager` | `package.xml` に exec_depend。description の launch・xacro は？（`docs/original_urdf_plan.md` 22 章で整理済み。再確認） | 整理済みの見込み。**22 章の結論との一致を確認**する |
+| description の `joint_state_publisher*`・`rviz*`・`tf2_ros`・`ros2launch`・`controller_manager` | `package.xml` に exec_depend。description の launch・xacro は？（`docs/design/original_urdf_plan.md` 22 章で整理済み。再確認） | 整理済みの見込み。**22 章の結論との一致を確認**する |
 | `so_arm101_moveit_config` が `so_arm101_hardware` に exec 依存 | `package.xml:46`。moveit_config の launch・config に hardware の使用が無いなら過剰 | 確認 |
 
 ## 3. 手順（すべて読み取り）
@@ -38,7 +38,7 @@
 | T3 | 突き合わせ: 宣言 ⇔ 使用（(a) 宣言漏れ、(b) 過剰、(c) 区分の誤り）。**推移的な依存で通っているだけのもの**（`find_package` が無いのにビルドが通る）を別に分ける。外部の標準ライブラリ（`os`・`sys` など）と、ament_* の試験依存は除く | 手計算 | 差分表（確定と推測を分ける） |
 | T4 | ビルド生成物との照合（**読むだけ。ビルドしない**）: `install/*/share/*/package.xml`、`install/*/share/*/cmake/*Config.cmake` の依存、`build/*/CMakeCache.txt` の `*_DIR`、`ldd install/so_arm101_hardware/lib/libso_arm101_sts3215.so`（実際にリンクした共有ライブラリ） | `ldd`・Read | 実際のリンクと宣言の一致 |
 | T5 | 外部パッケージの版: `dpkg -l` で、使う ROS Humble のパッケージ（`ros-humble-moveit-servo` など）の版（今回 `moveit_servo 2.5.10-1jammy.20261006.192111`）、`pip3 list`／`python3 -c "import numpy; print(numpy.__version__)"`（`-I` を付ける）で Python の版。**どの Python（system か `~/.local`）が `import` されるか**を `python3 -I -c "import numpy, yaml; print(numpy.__file__, yaml.__file__)"` で確認（`~/.local` の混入の把握。変更はしない） | `dpkg -l`・`python3 -I -c` | 版表 |
-| T6 | ライセンスの整合: T5 の外部依存を `THIRD_PARTY_NOTICES.md`・`docs/third_party.md`・`docs/license_plan.md` と照合。**配布物（リポジトリ）に含まれるもの**と、**実行時に apt で入る依存**を分ける（後者は通知の対象外が通常。ただし、含める方針はユーザーの判断） | Read | 整合表 |
+| T6 | ライセンスの整合: T5 の外部依存を `THIRD_PARTY_NOTICES.md`・`docs/reference/third_party.md`・`docs/design/license_plan.md` と照合。**配布物（リポジトリ）に含まれるもの**と、**実行時に apt で入る依存**を分ける（後者は通知の対象外が通常。ただし、含める方針はユーザーの判断） | Read | 整合表 |
 | T7 | `rosdep` の解決可能性（**ネットワークと rosdep の DB を使うので、まず `rosdep db`／キャッシュの有無だけを読み取りで確認し、`rosdep update` や `rosdep install` はしない**）。キャッシュが無ければ、この段は省略して記録する | `ls ~/.ros/rosdep` | 省略または結果 |
 | T8 | 報告: 結果を `docs/dependency_audit.md`（新規）に書く。**確定（事実）と推測を分ける**。直す案は、**案だけ**（削除は `git rm`・承認が要る。`package.xml` の変更は別に承認）。`docs/inventory.md` には 1 節だけ足す | Write | 報告書 |
 

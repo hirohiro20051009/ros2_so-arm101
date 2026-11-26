@@ -31,7 +31,7 @@ The URDF is not installed as it is. `CMakeLists.txt` generates `build/.../urdf/s
 names the source. The generated file is installed to `share/so_arm101_description/urdf/so101_new_calib.urdf`.
 `cmake/gen_urdf.cmake` stops the build if the sha256 of this file differs from `SHA256SUMS` or if the number of
 `assets/` references is not 34. The `<transmission>` elements of the upstream file are kept (ros2_control ignores
-`<transmission>` outside `<ros2_control>`; see `docs/original_urdf_plan.md`).
+`<transmission>` outside `<ros2_control>`; see `docs/design/original_urdf_plan.md`).
 
 Notes on upstream's own comments: the URDF was generated with onshape-to-robot from an Onshape document (URLs are in
 the first lines of the file); upstream's README says the motor properties come from the Open Duck Mini project.

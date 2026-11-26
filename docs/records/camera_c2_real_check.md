@@ -2,7 +2,7 @@
 
 2026-11-16 に実施し、すべて合格（記録は `docs/inventory.md` の「C2 の実機の確認（2026-11-16）」）。
 
-計画: `docs/camera_stage_plan.md`（7 章 点の選び方、8 章 記録と道具、10 章 C2 の骨組み）。点の表と根拠: `docs/camera_pose_study.md`（1.1）。記録の道具: `tools/camera_record_run.py`（コミット `832b882`、`7ae0fbc`、記録は `docs/inventory.md` の「C2-a の記録の道具」）。測定値の書き込み: コミット `f566392`（`tag_mount.yaml`）。
+計画: `docs/design/camera_stage_plan.md`（7 章 点の選び方、8 章 記録と道具、10 章 C2 の骨組み）。点の表と根拠: `docs/design/camera_pose_study.md`（1.1）。記録の道具: `tools/camera_record_run.py`（コミット `832b882`、`7ae0fbc`、記録は `docs/inventory.md` の「C2-a の記録の道具」）。測定値の書き込み: コミット `f566392`（`tag_mount.yaml`）。
 
 > **この手順書のコマンドは、Claude Code が一つも実行していない（未実行）。** 実機（腕）もカメラも launch も、Claude は動かしていない。**W0 以降（トルク ON と移動）はユーザーだけが実行する。** 書いた内容は、リポジトリのファイルを読んで確かめた（確かめた場所は `ファイル:行` で書く）。読んで確かめられなかったことは「見込み」「推測」と書く。
 >

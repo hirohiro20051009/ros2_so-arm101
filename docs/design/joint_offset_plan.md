@@ -1,6 +1,6 @@
 # 関節の 0 のずれ（elbow）の直し方の計画: 角度の補正値を yaml に持ち、ドライバの換算で使う
 
-> **用語の注記（2026-11-17、F5。本文は直さない。J4d と同じやり方）**: この文書の「キャリブ」「校正」「再校正」は**センターキャリブ（center calibration）**を指す。**オフセットキャリブ（zero-offset calibration）**は、本書の `zero_offset_deg` を先端を机に当てた姿勢から決める手順で、`docs/zero_offset_calib_plan.md`（計画）と `docs/zero_offset_calib_real_check.md`（実機の手順書）。本書の「δ = −6.3° で始めて物差しで確定する」は、その計画では「オフセットキャリブで測った値を yaml に入れる」に変わった（元の記述は残す。直す所の一覧は計画の 6.3）。
+> **用語の注記（2026-11-17、F5。本文は直さない。J4d と同じやり方）**: この文書の「キャリブ」「校正」「再校正」は**センターキャリブ（center calibration）**を指す。**オフセットキャリブ（zero-offset calibration）**は、本書の `zero_offset_deg` を先端を机に当てた姿勢から決める手順で、`docs/design/zero_offset_calib_plan.md`（計画）と `docs/records/zero_offset_calib_real_check.md`（実機の手順書）。本書の「δ = −6.3° で始めて物差しで確定する」は、その計画では「オフセットキャリブで測った値を yaml に入れる」に変わった（元の記述は残す。直す所の一覧は計画の 6.3）。
 
 2026-11-16。**計画だけ**。コード・yaml・URDF・ビルド・モック・実機は触っていない（読むことだけで作った。読み取りは ls・cat・grep・sed・head のみ。Python は実行していない）。実装は承認後。コミットは承認を得てから。
 
@@ -78,7 +78,7 @@ elbow_flex: {id: 3, kind: angle, direction: 1, center: 1969.5, zero_offset_deg: 
 | `calibration.cpp:141,144`（rad_to_raw_continuous） | value = degrees(rad)。raw = direction × value × angle_ticks / 360 + center | value = degrees(rad) − zero_offset_deg。そのあとは同じ |
 | `calibration.hpp:33-41`（JointCalibration） | center まで | `double zero_offset_deg{0.0};` を足す |
 | `calibration.cpp:101` の直後（load_calibration） | center を読む | 任意のキーを読む。検査は 2.1 |
-| `calibration.hpp:61-74` のコメント | 式の説明 | 補正の説明を足す（LeRobot の式との差を明記。`docs/third_party.md:15,25` の対応表にも 1 行） |
+| `calibration.hpp:61-74` のコメント | 式の説明 | 補正の説明を足す（LeRobot の式との差を明記。`docs/reference/third_party.md:15,25` の対応表にも 1 行） |
 
 - 事実: `tick_in_rad`・gripper の式・`max_step_raw_` の計算（`sts3215_system.cpp:831`）は補正と関係しない。
 - 事実: δ = 0 のとき `value + 0.0` は値を変えない。既存の正解表（`conversion_golden.csv`・`unnormalize_golden.csv`）の一致は、ビット単位で保たれる（推測: 負のゼロの違いだけが起こりうるが、比較は `EXPECT_DOUBLE_EQ` と `EXPECT_NEAR` で影響しない）。
@@ -238,7 +238,7 @@ elbow_flex: {id: 3, kind: angle, direction: 1, center: 1969.5, zero_offset_deg: 
 | **RViz で出発点へ戻す目標の elbow +96°**（2026-11-15 の V8 の実績の目標: pan −4、lift −85、elbow +96、wrist_flex +25、roll −3 度） | 手順書に入っている（確認した事実）: `large_move_real_check.md:202`（目標の値）と `:205`（「elbow_flex は +1.69009 rad を超える値には戻さない」）、`diff_mode_real_check.md:144`（V8 の実績）と `:142`（同じ注意）、`camera_c2_real_check.md:472`（「+1.69009 rad を超える値にしない」）。上の更新の一覧の行は、これらを名前で挙げていなかったので、**この行を足した** | 補正後は elbow の読みが約 6.3° 小さくなる。出発点の読みの予測: `R1_js.txt` の elbow +1.67475 rad（95.95°）から 6.3° を引いて**約 +89.7°（+1.565 rad）**。補正後の真の上限は 92.2°（1.609 rad。δ = −6.3° の計算。δ = −5.77° なら 92.7°）なので、**+96° の目標は真の上限を約 3.8°（約 43 tick）超える**。許容 50 tick の内側なので黙ってクランプされ、腕は上限（約 +92.2°）で止まる。出発点（約 +89.7°）より約 2.5° 先に曲がる。**+96° では戻さない。戻す目標は、その日の起動直後の補正後の実測に近い整数度（elbow は約 +90°）にする**。+1.69009 rad の注意は、実機の上限の約 +1.609 rad に書き換える。手順書 3 つの更新を J5 に入れる |
 | 床の検査（DiffMode の `floor_z = 0.048`、`measured_floor_z = 0.045`。`diff_mode.py:128-129`） | 補正なしの FK で決めた値（`analytic_diff_plan.md:98`。T で計算 58.8 に対し実測 55.2 など） | FK が真の高さに近づく。事実: 出発点で、補正なしの FK は手先の一番低い点を 4.8 mm と予測し、測定は約 29 mm（補正で約 +24〜28 mm）。**同じ物理的な高さの FK の z が変わるので、0.048・0.045 の意味が変わる**。出発点は床の規則（`GOAL_FLOOR`）で拒否されていた（`large_move_plan.md` の 0 章の 2）が、補正後は拒否されなくなる可能性（推測。FK の z は tcp の点で、一番低い点とは別） | 値を勝手に変えない（守りを外す／緩める変更は、別の承認）。補正後の FK で、実機の床に当たる高さを測り直してから見直す |
 | ik・DiffMode の試験の固定値 | モデルの試験は URDF の FK を使い、yaml を読まない | 変わらない（補正はドライバだけ） | なし |
-| `docs/camera_stage_plan.md` | C3 の外部パラメータは「補正なし」 | C3 は補正後の FK で計算（6 章）。9 章に追記 | 追記 |
+| `docs/design/camera_stage_plan.md` | C3 の外部パラメータは「補正なし」 | C3 は補正後の FK で計算（6 章）。9 章に追記 | 追記 |
 | `inventory.md` | — | 補正の導入、δ の値、元の yaml の内容、戻し方を書く | 追記 |
 | SRDF の名前付き姿勢（`center`・`home`・`initial`）、`initial_positions.yaml` | 「真の角度」で書いてある。Setup Assistant 一式はユーザーの判断で残すもの | 実機での物理的な姿勢が変わる（例: `center`（全関節 0）の elbow が約 6° 動く）。変えない | 手順書に「名前付き姿勢の elbow は補正で約 6° 動く」と注意を書く |
 | `tools/pose_margin.py` の余裕の表 | 補正なしの rad | 補正後の rad に合わせる（3.3） | 式に δ を足す |
@@ -372,7 +372,7 @@ elbow_flex: {id: 3, kind: angle, direction: 1, center: 1969.5, zero_offset_deg: 
 
 - 「ゲートの扱いをどうするか」は決まった。スケールは ±0.01 を超えたら警告、±0.05 を超えたら不合格。δ = −6.3° の C2 の dry（スケール 0.9878）は「合格（警告つき）」になった（inventory.md の「J4d」）。
 
-**注記（2026-11-17、F6b。元の記述は残す。F6 の計画は `docs/f6_plan.md`、実機の手順書は `docs/zero_offset_apply_real_check.md`）**
+**注記（2026-11-17、F6b。元の記述は残す。F6 の計画は `docs/design/f6_plan.md`、実機の手順書は `docs/records/zero_offset_apply_real_check.md`）**
 
 - **床当てが保留・不使用になった前提**（`inventory.md` の F5 の結果、F6 の節）: 床当て（2026-11-17）は wrist_roll のねじが緩んだ状態のデータで、使わない。C2 のデータも同じ状態（取り直しはしない。C4 で確かめる）。δ = −6.3° は暫定（根拠: カメラ −6.31 ± 0.38 と R1 の物差し。どちらも修理前）。0 要約の 4・5.4・9.1 の項目 3 の「δ は −6.3° で始めて物差しで確定」は、「−6.3° を暫定で yaml に入れた（F6a、コミット `76d5654`）。物差しは修理後の独立の確認（段 b・c）」に読み替える。
 - **7.2「RViz で出発点へ戻す目標の elbow +96°」の行**: 手順書の 3 つ（`large_move_real_check.md` の最後の段、`diff_mode_real_check.md` の V8、`camera_c2_real_check.md` の W4）を F6b で更新した。戻し先の elbow は +91°（+1.588 rad）以下（補正後の真の上限 +92.2°）。予測は起動直後の読みで約 +89.7°。

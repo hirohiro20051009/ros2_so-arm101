@@ -1,7 +1,7 @@
 # オリジナルの URDF への置き換えの調査（2026-11-12。調査のみ。コード・設定・実機は変えていない）
 
 対象: 今の xacro / URDF を、SO-ARM101 のオリジナル URDF（TheRobotStudio/SO-ARM100）から「変更せずに置き、薄い xacro で include する」形にできるか。
-`docs/lerobot_removal_plan.md` 10 章の調査項目に対応する。
+`docs/design/lerobot_removal_plan.md` 10 章の調査項目に対応する。
 
 表記: **[事実]** = diff・ファイル・コマンド・ログで確認したこと。**[推測]** = 確認していないこと。**[未確認]** = 今回は確認していない・できなかったこと。
 
@@ -91,7 +91,7 @@
 
 **[事実]**（numpy で URDF の FK を計算。`pan=0` で `gripper_frame_link` は base_link で (0.3914, 0, 0.2265)）:
 
-| 実機の事実（`docs/feetech_write_check.md`・`docs/inventory.md` の記録） | URDF の FK（今の URDF = オリジナル） | 一致 |
+| 実機の事実（`docs/manual/feetech_write_check.md`・`docs/inventory.md` の記録） | URDF の FK（今の URDF = オリジナル） | 一致 |
 |---|---|---|
 | pan の + は上から見て時計回り | pan +0.3 で先端は y −0.1042（+x から −y へ。上から見て時計回り） | ✔ |
 | lift の + は先端が下がる | lift +0.1 で先端 z −0.0327 | ✔ |
@@ -110,7 +110,7 @@
 | gripper | 0〜1.7453（%→rad） | −0.174533〜+1.74533 | 下側は URDF のほうが広い。上側は同じ |
 
 - これは**今の状態と同じ**（URDF が同一のため）。置き換えで改善も悪化もしない。
-- elbow の上限 +1.69 に対し、出発点（たたみ切り）の実測が +1.69009 で 0.00009 rad 超える件（`docs/feetech_write_check.md` 6 節、対応は OMPL を使う）は、**置き換えても同じ**。オリジナルを書き換えて elbow の上限を広げることは、**この案では不可**（オリジナルを変えない）。広げるなら、包む側で `<joint>` を上書きする別の手段（MoveIt 本体の設定の変更。承認制）が要る。
+- elbow の上限 +1.69 に対し、出発点（たたみ切り）の実測が +1.69009 で 0.00009 rad 超える件（`docs/manual/feetech_write_check.md` 6 節、対応は OMPL を使う）は、**置き換えても同じ**。オリジナルを書き換えて elbow の上限を広げることは、**この案では不可**（オリジナルを変えない）。広げるなら、包む側で `<joint>` を上書きする別の手段（MoveIt 本体の設定の変更。承認制）が要る。
 
 ---
 
@@ -228,7 +228,7 @@
 
 ### 6.2 ユーザーが行う実機確認（Claude は実機を動かさない）
 
-URDF の内容は同一なので、**動作の確認は軽くてよい**が、メッシュ・transmission の経路が変わるので次を提案する（手順書: `docs/feetech_write_check.md`）:
+URDF の内容は同一なので、**動作の確認は軽くてよい**が、メッシュ・transmission の経路が変わるので次を提案する（手順書: `docs/manual/feetech_write_check.md`）:
 - 読み取り専用の起動（`read_only:=true`）で、`/joint_states` と RViz の表示が置き換え前と同じ姿勢を示す（同じ姿勢で、RViz のモデルが実機と同じ形）。
 - 書き込みモードの W4（MoveIt の Plan & Execute、pan の向き・elbow の開く向き）は、**URDF が同一なので省略可能**（ユーザーの判断。省略しない場合は、pan の +1° と、elbow を開く向きに小さく、の 2 項目だけでよい）。
 - `elbow_flex` の出発点が URDF の上限を 0.00009 rad 超える件は、置き換え前と同じ（OMPL で計画する）。
@@ -245,7 +245,7 @@ URDF の内容は同一なので、**動作の確認は軽くてよい**が、�
 **Apache-2.0 の義務（一般論。法的助言ではない）**: 再配布するときは (a) LICENSE のコピーを添える、(b) 変更したファイルに変更した旨を明記する、(c) 元の著作権・帰属の表示を残す、(d) NOTICE があればそれも。**[推測]** 今回は NOTICE が無いので (d) は不要。
 
 **案**（ユーザーの判断。今は何もしない）:
-1. オリジナルの URDF とメッシュを、**配置するディレクトリごとに `LICENSE.SO-ARM100`（Apache-2.0 のコピー）と、出典の URL・コミット・ファイルの sha256 を書いた `README` を置く**（`docs/third_party.md` にも記録）。
+1. オリジナルの URDF とメッシュを、**配置するディレクトリごとに `LICENSE.SO-ARM100`（Apache-2.0 のコピー）と、出典の URL・コミット・ファイルの sha256 を書いた `README` を置く**（`docs/reference/third_party.md` にも記録）。
 2. ビルド時の置換（`assets/` → `package://…`）は「変更」にあたる可能性があるので、**生成物に変更の旨を 1 行のコメントとして入れる**（生成 URDF の先頭に XML コメント。ファイルの意味は変わらない）。
 3. `LICENSE.so101_ros2`（MIT）は、nimiCurtis 由来のファイル（`controllers.yaml`、package.xml の author、description のその他のファイル）が**残る間は残す**。URDF・メッシュだけを TheRobotStudio へ付け替えても、それだけで削除はできない。
 4. `package.xml` の `<license>BSD</license>`（description・moveit_config）は、実際のライセンス（URDF・メッシュは Apache-2.0）と合っていない **[事実]**。置き換えの段階で `Apache-2.0` と、その他の由来を整理することを提案する。
@@ -285,7 +285,7 @@ URDF の内容は同一なので、**動作の確認は軽くてよい**が、�
 
 ### 9.1 実施の段階（案。承認後）
 
-1. （計画の承認）→ 2. オリジナルの取り込みと LICENSE・出典の記録（`docs/third_party.md`）→ 3. CMake の置換と薄い xacro → 4. 6.1 の確認（xacro の diff、`colcon build`・`colcon test`、モック、`ps` と `ros2 node list`）→ 5. コミット（1 段階ごと）→ 6. 6.2 のユーザーの実機確認。
+1. （計画の承認）→ 2. オリジナルの取り込みと LICENSE・出典の記録（`docs/reference/third_party.md`）→ 3. CMake の置換と薄い xacro → 4. 6.1 の確認（xacro の diff、`colcon build`・`colcon test`、モック、`ps` と `ros2 node list`）→ 5. コミット（1 段階ごと）→ 6. 6.2 のユーザーの実機確認。
 
 ---
 ---
@@ -372,7 +372,7 @@ src/so_arm101_description/
   - URDF: git blob `9552a231d8b23bed68ec15779eba620c5d875ec4`、sha256 `3a65d2d35e68a8d2f0c2cc176d19b884506543c93ba72980145b80abe276022c`、34 か所のメッシュ参照（すべて `filename="assets/`）。
   - LICENSE の sha256: `c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4`（385e8d7 と HEAD で同一）。
   - メッシュ 13 個の sha256: 2.1 節の一覧と、実施時に `sha256sum` で `SHA256SUMS` に書く。
-- **記録の方法**: 取得は `git show 385e8d7:<path> > <dest>` のように**コミットを固定して**行う（作業ツリーの HEAD ではなく）。`SOURCE.md` に取得の手順と日付、`docs/third_party.md` に出典の表（ライセンス・場所）、`docs/inventory.md` に実施の記録（戻すためのコミット）を書く。
+- **記録の方法**: 取得は `git show 385e8d7:<path> > <dest>` のように**コミットを固定して**行う（作業ツリーの HEAD ではなく）。`SOURCE.md` に取得の手順と日付、`docs/reference/third_party.md` に出典の表（ライセンス・場所）、`docs/inventory.md` に実施の記録（戻すためのコミット）を書く。
 - **置き換えで消えるファイル**: 今の `urdf/so101_new_calib.urdf`（nimiCurtis 版）は `git rm`（承認制）。**戻し方は `docs/inventory.md` に「削除の直前のコミット `<hash>` から取り出せる」と書く**（CLAUDE.md の規則）。git 管理外のものは対象に無い。
 
 ### 11.2 パスの置換は「ビルド時に生成する別ファイル」にだけ行う
@@ -457,14 +457,14 @@ src/so_arm101_description/
 
 ## 13. `LICENSE.so101_ros2` と `package.xml` の `<license>` の扱いの案
 
-> 2026-11-12: ユーザーが MIT を決めた後の、より詳しい計画は **`docs/license_plan.md`**（由来の一覧・LICENSE の案・package.xml の案・colcon test への影響）。この章は URDF の置き換え時点の記録として残す。
+> 2026-11-12: ユーザーが MIT を決めた後の、より詳しい計画は **`docs/design/license_plan.md`**（由来の一覧・LICENSE の案・package.xml の案・colcon test への影響）。この章は URDF の置き換え時点の記録として残す。
 
 **事実の整理**（5 章・7 章）: URDF・メッシュ = TheRobotStudio（Apache-2.0）。`controllers.yaml`・launch・package.xml の author・description のその他のファイル = nimiCurtis（MIT）。`<license>` は description・moveit_config が `BSD`、bringup・controller が `MIT`。
 
 | 項目 | 案 | 理由 |
 |---|---|---|
 | `LICENSE.so101_ros2`（MIT、nimiCurtis） | **残す**（A 案の実施の後も）。削除の判断は、nimiCurtis 由来のファイルが無くなった後（例: `controllers.yaml` の値を自前で書き直し、package.xml の author を整理した後）。grep（`nimiCurtis`・`Copyright`・`MIT License`・`Nimrod`）で**帰属表示が必要なものが残らない**ことを確かめてから、別の 1 手で削除 | URDF とメッシュを TheRobotStudio の無変更のものに付け替えても、`controllers.yaml` などが nimiCurtis 由来のまま。MIT は著作権表示と許諾文を**コピーに残すこと**が条件 |
-| `third_party/SO-ARM100/LICENSE`（Apache-2.0） | **新規に置く**（11.1）。`docs/third_party.md` に表を追加（出典・ライセンス・場所・無変更の宣言・生成物は「パスの置換のみ」） | Apache-2.0 §4(a): ライセンスのコピーを渡す。§4(b): 変更したファイルに変更の明記（生成物のコメント）。§4(c): 元の表示を残す（URDF 内の Onshape・onshape-to-robot のコメントも無変更で残る）。§4(d): NOTICE は無い |
+| `third_party/SO-ARM100/LICENSE`（Apache-2.0） | **新規に置く**（11.1）。`docs/reference/third_party.md` に表を追加（出典・ライセンス・場所・無変更の宣言・生成物は「パスの置換のみ」） | Apache-2.0 §4(a): ライセンスのコピーを渡す。§4(b): 変更したファイルに変更の明記（生成物のコメント）。§4(c): 元の表示を残す（URDF 内の Onshape・onshape-to-robot のコメントも無変更で残る）。§4(d): NOTICE は無い |
 | `so_arm101_description/package.xml` の `<license>BSD</license>` | `Apache-2.0` を含める案: `<license>Apache-2.0</license>`（URDF・メッシュ）に加えて、nimiCurtis 由来のファイルが残る間は `<license>MIT</license>` も並記（package.xml は `<license>` を複数書ける）。実際にそのパッケージに入るファイルのライセンスの正確な洗い出しは、実施時に行う | 今の `BSD` は**事実と合っていない**（どのファイルも BSD の表示を持たない。`so101_ros2` の package.xml がそう書いていたのを引き継いだ **[推測]**） |
 | `so_arm101_moveit_config/package.xml` の `<license>BSD</license>` | 同様に整理（MoveIt Setup Assistant の生成物は、ひな形の `BSD`。自前の変更部分のライセンスはユーザーの判断） | ユーザーの判断が要る（自分のコードのライセンスを何にするか） |
 | `so_arm101_bringup`・`so_arm101_controller` の `<license>MIT</license>` と `<author>Nimrod</author>` | author は、nimiCurtis 由来のファイルが残る間は**残す**。ライセンスは MIT のままでよい **[推測]** | 帰属の記載を勝手に消さない |
@@ -480,7 +480,7 @@ src/so_arm101_description/
 |---|---|---|---|
 | S0 | 計画の承認。ユーザーの「実機を使っていない」の返答（モックの前） | — | — |
 | S1 | 基準（前）の取得: robot_description 6 通りの保存、`colcon test` の件数、（モックの基準ログ） | `~/so_arm101_check/` と `docs/inventory.md` のみ | 保存物の sha256 の記録 |
-| S2 | オリジナルの取り込み（`third_party/SO-ARM100/`: URDF・LICENSE・SOURCE.md・SHA256SUMS）と、sha256 の試験。**URDF の経路は変えない** | description に新規ファイルと試験（CMake）、`docs/third_party.md` | `colcon build`・`colcon test`（試験の件数の前後）。コミット |
+| S2 | オリジナルの取り込み（`third_party/SO-ARM100/`: URDF・LICENSE・SOURCE.md・SHA256SUMS）と、sha256 の試験。**URDF の経路は変えない** | description に新規ファイルと試験（CMake）、`docs/reference/third_party.md` | `colcon build`・`colcon test`（試験の件数の前後）。コミット |
 | S3 | 生成（CMake の置換）への切り替えと、今の `urdf/so101_new_calib.urdf` の `git rm` | description の CMake、`urdf/so101_new_calib.urdf`（削除） | 11.5 の前後比較（期待する差だけ）、`check_urdf`、`pose_margin.py`、`colcon build`・`test`。モック（11.4）。コミット |
 | S4 | SRDF `:45` の削除 | SRDF（1 行） | 11.6。コミット |
 | S5 | description の未使用ファイルの削除（12 章で承認されたもの） | `git rm` | 前後比較（変わらない）、`colcon build`・`test`。コミット |
