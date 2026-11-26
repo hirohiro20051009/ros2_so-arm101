@@ -4685,3 +4685,12 @@ dc64091 で、`docs/records/camera_c4_s5_results.md`（新規。S5 のデータ 
 - **第 4 段の docs に書くこと**: START_REFUSED の終了コード 3 は `EXIT_NOT_SEEN` と同じ値で衝突している（今回は変えない）。まとめの行の `stop` の欄（`START_REFUSED at …` か `none` か）で見分けられる、と書く。
 - **後の候補**: handler や測定の最中の `KeyboardInterrupt` は `main` まで抜け、まとめの行も state も出ない（今の挙動のまま。変えていない）。
 - **未確認**: 飛ばした後の次の脚で `ALREADY_AT_GOAL` が誘発されるか（腕が名目と違う位置にいるとき）は、確かめていない。
+
+## 「記録して進む」第 3b 段: `camera_auto_run.py auto --skip-refused`（2026-11-26。HEAD 5e33ae0 の作業ツリー）
+
+- **戻し先**: この段の直前のコミット 5e33ae0 から取り出せる（変えたのは `tools/camera_auto_run.py`・`test_auto_session.py` の 2 ファイルと、この節。削除なし）。
+- **変えたもの**: `auto` だけに `--skip-refused`（既定は止まる）。`move_legs` に `skip_refused=False`・`refused=None` を足した（`cmd_coarse` の呼び出しは変えない）。判定は `accepted_short` の後の `largest is None` の中、STOP の前で `skip_refused and au.may_skip_refused(leg.kind, result) and gate.skip(index)` の順。`gate.skip` が False なら今の STOP の経路。events.log に `P7: REFUSED (skipped): <reason> <codes>; detail <detail>; nothing was sent`（標準出力にも同じ）。state.json に `refused: [{label, reason, codes, detail}]`（実行ごとに置き換え。`skipped` は「見えなかった」専用のまま）。まとめの行は `cmd_auto` の `move_legs` の直後・`state.update` の前の 1 か所（関数 `auto_summary`）。承認の画面に `--skip-refused: on/off` の行、events.log にも on/off の 1 行。終了コードは変えない。
+- **計画との差（1 点）**: 止まった脚の番号を `move_legs` から返すため、`ctx.stop_index`（止まらなければ None）を足した（まとめの行の `stop` と `not tried` に必要。戻り値と引数の形は計画のまま）。
+- **試験**: 全体 1941 件（基準 1919 から camera が +22: 841 → 863。bringup 41・calibration 236・hardware 149・ik 652）。件数は xunit の `<testcase` で数えた。失敗 0（`colcon test-result` は 2015 件・失敗 0）。1・2 回目は私の試験の flake8 E501（長い行）と pep257 D401 で落ち、直して流し直した。`build/*/test_results/` だけを消した。照合 3 本（`check_exit_codes.py` 25 定数 12 行・`check_warnings.py` 13 定数 23 文言・`check_integration.py` 118 件）OK。
+- **未確認**: (1) `cmd_auto` の中（まとめの行を出す場所、フラグの on/off の events 行、承認画面の行、state の `refused`、点数不足の `EXIT_NOT_SEEN`）は、ROS の node と実機の入力が要るので `cmd_auto` 全体は試験で動かしていない。まとめの行の組み立て（`auto_summary`）と `move_legs` の部分だけを試験した。(2) 実機で、飛ばした後の次の脚が実際の位置からの検査で拒否される様子、`ALREADY_AT_GOAL` の誘発は未確認（第 3a の未確認のまま）。(3) `--help` の表示は目で確かめていない。
+- **第 4 段の docs に書くこと**: 第 3a の項に加えて、`--skip-refused` の使い方・events の行・state の `refused`・まとめの行の読み方。

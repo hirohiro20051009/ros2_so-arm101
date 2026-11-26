@@ -734,16 +734,24 @@ class _Ctx:
 
 
 class _Gate:
+    skip_answer = True  # what skip() answers (a test sets False)
+    skipped_indices = []
+
     def __init__(self, io, legs):
         pass
 
     def begin(self, index, q_deg):
         return index
 
+    def skip(self, index):
+        _Gate.skipped_indices.append(index)
+        return _Gate.skip_answer
 
-def _run_move_legs(monkeypatch, results):
+
+def _run_move_legs(monkeypatch, results, legs=None, skip_refused=None, refused=None):
     tool = _tool()
     results = list(results)
+    _Gate.skip_answer, _Gate.skipped_indices = True, []
 
     class Loop:
         def __init__(self, io, sender, joints_deg=None):
@@ -755,10 +763,17 @@ def _run_move_legs(monkeypatch, results):
     monkeypatch.setattr(tool.ik_move, 'MoveLoop', Loop)
     monkeypatch.setattr(tool.au, 'ConfirmGate', _Gate)
     monkeypatch.setattr(tool.ik_move_run, 'MoveItSender', lambda node: None)
-    legs = [au.Leg(tuple(T_DEG), 'P1', 'pick', False), au.Leg(tuple(T_DEG), 'P2', 'pick', False)]
+    if legs is None:
+        legs = [au.Leg(tuple(T_DEG), 'P1', 'pick', False),
+                au.Leg(tuple(T_DEG), 'P2', 'pick', False)]
     ctx, called = _Ctx(), []
-    stopped = tool.move_legs(ctx, None, legs, lambda leg: called.append(leg.label),
-                             lambda leg: False)
+    if skip_refused is None:  # the old call: the arguments are not given
+        stopped = tool.move_legs(ctx, None, legs, lambda leg: called.append(leg.label),
+                                 lambda leg: False)
+    else:
+        stopped = tool.move_legs(ctx, None, legs, lambda leg: called.append(leg.label),
+                                 lambda leg: False, skip_refused, refused)
+    _run_move_legs.ctx = ctx
     return stopped, called, ctx.events
 
 
@@ -1252,3 +1267,221 @@ def test_the_summary_line_of_a_stop_says_the_reason_and_the_leg():
                     'stop PLAN_FAILED at P12')
     assert au.summary_line(0, 0, [], [], 0, ('START_REFUSED', 'mid_via_P8')).endswith(
         'stop START_REFUSED at mid_via_P8')
+
+
+# ------------------------------------------------------------------------------ --skip-refused
+
+def _refusal(reason, codes, detail='d'):
+    code = sr.EXIT_START_REFUSED if reason == 'START_REFUSED' else sr.EXIT_STOPPED
+    return sr.RunResult(code, reason, None, 0, detail, tuple(codes))
+
+
+_OK = sr.RunResult(sr.EXIT_OK, 'REACHED', None, 1)
+
+
+def _legs_of(*kinds):
+    return [au.Leg(tuple(T_DEG), f'{k[0].upper()}{n + 1}' if k in ('pick', 'extra') else k, k,
+                   k == 'extra') for n, k in enumerate(kinds)]
+
+
+@pytest.mark.parametrize('result, line', [
+    (_refusal('START_REFUSED', ['MOVE_TIP_TOO_FAR', 'BRANCH_SWITCH']),
+     'P1: REFUSED (skipped): START_REFUSED MOVE_TIP_TOO_FAR,BRANCH_SWITCH; detail d; '
+     'nothing was sent'),
+    (_refusal('PLAN_REFUSED', ['PATH_RANGE']),
+     'P1: REFUSED (skipped): PLAN_REFUSED PATH_RANGE; detail d; nothing was sent')])
+def test_skip_refused_skips_the_refused_point_and_goes_on(monkeypatch, result, line):
+    refused = []
+    legs = _legs_of('pick', 'pick')
+    stopped, called, events = _run_move_legs(monkeypatch, [result, _OK], legs, True, refused)
+    assert stopped is None and called == ['P2']
+    assert events[1] == line
+    assert refused == [{'label': 'P1', 'reason': result.reason, 'codes': list(result.reasons),
+                        'detail': 'd'}]
+    assert _Gate.skipped_indices == [0]
+
+
+def test_skip_refused_works_for_an_extra_leg_too(monkeypatch):
+    refused = []
+    legs = [au.Leg(tuple(T_DEG), 'P15', 'extra', True)]
+    stopped, called, events = _run_move_legs(
+        monkeypatch, [_refusal('PLAN_REFUSED', ['DURATION'])], legs, True, refused)
+    assert stopped is None and called == [] and refused[0]['label'] == 'P15'
+
+
+@pytest.mark.parametrize('result', [
+    _refusal('START_REFUSED', ['JOINT_LIMIT']),  # not in the list
+    _refusal('START_REFUSED', ['BRANCH_SWITCH', 'NOT_FINITE']),  # mixed
+    _refusal('PLAN_REFUSED', ['PATH_RANGE', 'SPEED']),  # mixed
+    _refusal('START_REFUSED', ['PATH_RANGE']),  # a code of the other refusal
+    _refusal('START_REFUSED', []),  # no codes
+    _refusal('PLAN_REFUSED', [])])
+def test_skip_refused_still_stops_for_other_refusals(monkeypatch, result):
+    refused = []
+    stopped, called, events = _run_move_legs(
+        monkeypatch, [result], _legs_of('pick'), True, refused)
+    assert stopped is result and refused == [] and called == []
+    assert events[-1] == f'STOP at P1: {result.reason} d'
+    assert _Gate.skipped_indices == []
+
+
+@pytest.mark.parametrize('kind', ['via', 'mid', 'home'])
+def test_skip_refused_never_skips_via_mid_and_home(monkeypatch, kind):
+    refused = []
+    result = _refusal('START_REFUSED', ['BRANCH_SWITCH'])
+    legs = [au.Leg(tuple(T_DEG), kind, kind, False)]
+    stopped, called, events = _run_move_legs(monkeypatch, [result], legs, True, refused)
+    assert stopped is result and refused == [] and _Gate.skipped_indices == []
+
+
+@pytest.mark.parametrize('result, exit_code', [
+    (_refusal('START_REFUSED', ['BRANCH_SWITCH']), sr.EXIT_START_REFUSED),
+    (_refusal('PLAN_REFUSED', ['PATH_RANGE']), sr.EXIT_STOPPED)])
+def test_without_the_flag_a_refusal_stops_as_before(monkeypatch, result, exit_code):
+    for args in ((), (False, [])):
+        refused = []
+        stopped, called, events = _run_move_legs(
+            monkeypatch, [result], _legs_of('pick', 'pick'),
+            *([False, refused] if args else [None]))
+        assert stopped is result and stopped.exit_code == exit_code and refused == []
+        assert events[-1] == f'STOP at P1: {result.reason} d' and called == []
+        assert _Gate.skipped_indices == []
+
+
+def test_the_stop_index_is_set_on_a_stop_and_none_otherwise(monkeypatch):
+    stopped, _, _ = _run_move_legs(monkeypatch, [_OK, _refusal('PLAN_REFUSED', ['SPEED'])],
+                                   _legs_of('pick', 'pick'), True, [])
+    assert _run_move_legs.ctx.stop_index == 1
+    _run_move_legs(monkeypatch, [_refusal('PLAN_REFUSED', ['SPEED'])], _legs_of('pick'), True, [])
+    _, _, _ = _run_move_legs(monkeypatch, [_OK, _OK])
+    assert _run_move_legs.ctx.stop_index is None
+
+
+def test_when_gate_skip_says_no_the_run_stops_instead(monkeypatch):
+    refused = []
+    result = _refusal('START_REFUSED', ['BRANCH_SWITCH'])
+    tool = _tool()
+    legs = _legs_of('pick', 'pick')
+    import types
+    monkeypatch.setattr(tool.au, 'ConfirmGate', type('G', (_Gate,), {
+        'skip': lambda self, index: False}))
+    monkeypatch.setattr(tool.ik_move, 'MoveLoop', lambda io, sender, joints_deg=None: types.
+                        SimpleNamespace(run=lambda: result))
+    monkeypatch.setattr(tool.ik_move_run, 'MoveItSender', lambda node: None)
+    ctx = _Ctx()
+    stopped = tool.move_legs(ctx, None, legs, lambda leg: None, lambda leg: False, True, refused)
+    assert stopped is result and refused == [] and ctx.stop_index == 0
+    assert ctx.events[-1] == 'STOP at P1: START_REFUSED d'
+
+
+def _real_gate_run(monkeypatch, legs, results, skip_refused=True):
+    """Run with the real ConfirmGate; the loop asks the two questions unless it refuses."""
+    tool = _tool()
+    results = list(results)
+    started = []
+
+    class Loop:
+        def __init__(self, io, sender, joints_deg=None):
+            self.io, self.goal = io, joints_deg
+
+        def run(self):
+            result = results.pop(0)
+            if result is not _OK:
+                return result  # a refusal comes before any question
+            if [self.io.confirm('q1', 1.0), self.io.confirm('q2', 1.0)] != ['yes', 'yes']:
+                return sr.RunResult(sr.EXIT_STOPPED, 'NOT_CONFIRMED', None, 0)
+            started.append(tuple(self.goal))
+            return _OK
+
+    class Sender:
+        executed = 0
+
+        def execute(self, *a, **k):
+            Sender.executed += 1
+
+    monkeypatch.setattr(tool.ik_move, 'MoveLoop', Loop)
+    monkeypatch.setattr(tool.ik_move_run, 'MoveItSender', lambda node: Sender())
+    ctx, called, refused = _Ctx(), [], []
+    stopped = tool.move_legs(ctx, Io(), legs, lambda leg: called.append(leg.label),
+                             lambda leg: False, skip_refused, refused)
+    return stopped, called, refused, ctx, started, Sender.executed
+
+
+def test_a_required_leg_that_was_skipped_does_not_make_the_next_leg_not_in_list(monkeypatch):
+    legs = [au.Leg((float(n), 0.0, 0.0, 0.0, 0.0), f'P{n + 1}', 'pick', False) for n in range(3)]
+    stopped, called, refused, ctx, started, executed = _real_gate_run(
+        monkeypatch, legs, [_OK, _refusal('START_REFUSED', ['MOVE_TIP_TOO_FAR']), _OK])
+    assert stopped is None and called == ['P1', 'P3']
+    assert [r['label'] for r in refused] == ['P2']
+    assert started == [legs[0].q_deg, legs[2].q_deg] and executed == 0
+    assert not any('NOT_IN_LIST' in e or 'not the next move' in e for e in ctx.events)
+
+
+def test_after_a_skipped_point_a_later_refusal_continues_for_a_pick_and_stops_for_home(
+        monkeypatch):
+    legs = [au.Leg((float(n), 0.0, 0.0, 0.0, 0.0), f'P{n + 1}', 'pick', False) for n in range(3)]
+    legs.append(au.Leg((9.0, 0.0, 0.0, 0.0, 0.0), 'home', 'home', False))
+    first = _refusal('START_REFUSED', ['MOVE_JOINT_TOO_FAR'])
+    # pick: the check from the real position refuses the next pick as well: skipped too
+    stopped, called, refused, ctx, started, _ = _real_gate_run(
+        monkeypatch, legs, [first, first, _OK, _OK])
+    assert stopped is None and called == ['P3', 'home']
+    assert [r['label'] for r in refused] == ['P1', 'P2']
+    # home: the same refusal at home is a stop
+    stopped, called, refused, ctx, started, _ = _real_gate_run(
+        monkeypatch, legs, [_OK, _OK, _OK, first])
+    assert stopped is first and called == ['P1', 'P2', 'P3'] and ctx.stop_index == 3
+
+
+def test_the_real_gate_refuses_to_skip_a_leg_that_was_sent(monkeypatch):
+    legs = _legs_of('pick', 'pick')
+    gate = au.ConfirmGate(Io(), legs)
+    assert gate.begin(0, T_DEG) == 0
+    assert gate.confirm('a', 1.0) == 'yes' and gate.confirm('b', 1.0) == 'yes'
+    assert gate.skip(0) is False and gate.refused_legs == [] and gate.accepted == [0]
+
+
+def test_a_refused_point_is_tried_again_on_resume():
+    targets = [(q, f'P{n + 1}', 'pick', False) for n, q in enumerate(
+        [(float(n), 0.0, 0.0, 0.0, 0.0) for n in range(3)])]
+    recorded = ['P1', 'P3']  # P2 was skipped after a refusal: it is not in picks
+    measured = {'P1': np.radians(targets[0][0]), 'P3': np.radians(targets[2][0])}
+    assert [t[1] for t in au.resume_targets(targets, recorded, measured)] == ['P2']
+
+
+# --- the summary line of cmd_auto (auto_summary) and the static shape of the tool
+
+def test_auto_summary_for_a_run_that_went_to_the_end_and_for_a_stop():
+    tool = _tool()
+    legs = _legs_of('pick', 'pick', 'extra', 'home')
+    refused = [{'label': 'P2', 'reason': 'PLAN_REFUSED', 'codes': ['PATH_RANGE'], 'detail': 'd'}]
+    line = tool.auto_summary(legs, ['P1'], 0, ['P4'], refused, None, None, lambda leg: False)
+    assert line == ('summary: 1 recorded (1 this run), 1 not seen (P4), '
+                    '1 refused (P2: PATH_RANGE), 0 not tried, stop none')
+    stopped = sr.RunResult(sr.EXIT_STOPPED, 'PLAN_FAILED', None, 0)
+    line = tool.auto_summary(legs, ['P0', 'P1'], 1, [], [], stopped, 1, lambda leg: False)
+    assert line == ('summary: 2 recorded (1 this run), 0 not seen, 0 refused, '
+                    '1 not tried, stop PLAN_FAILED at P2')
+    # the extra after the stop is not counted if it is not needed now
+    line = tool.auto_summary(legs, ['P1'], 0, [], [], stopped, 0, lambda leg: True)
+    assert '1 not tried' in line and 'stop PLAN_FAILED at P1' in line
+
+
+def test_the_skip_refused_flag_is_in_auto_only_and_the_order_of_the_condition_is_fixed():
+    import ast
+    tool_path = ROOT / 'tools' / 'camera_auto_run.py'
+    text = tool_path.read_text(encoding='utf-8')
+    assert 'skip_refused and au.may_skip_refused(leg.kind, result)' in text
+    assert text.count("'--skip-refused'") == 1
+    tree = ast.parse(text)
+    # the flag is added to the parser of auto (pa) only
+    adds = [n for n in ast.walk(tree) if isinstance(n, ast.Call)
+            and getattr(n.func, 'attr', '') == 'add_argument' and n.args
+            and getattr(n.args[0], 'value', '') == '--skip-refused']
+    assert len(adds) == 1 and adds[0].func.value.id == 'pa'
+    # cmd_coarse calls move_legs with the old arguments
+    coarse = next(n for n in tree.body
+                  if isinstance(n, ast.FunctionDef) and n.name == 'cmd_coarse')
+    calls = [n for n in ast.walk(coarse) if isinstance(n, ast.Call)
+             and getattr(n.func, 'id', '') == 'move_legs']
+    assert len(calls) == 1 and len(calls[0].args) == 5 and not calls[0].keywords

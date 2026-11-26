@@ -306,13 +306,19 @@ class Context:
         return [float(v) for v in found.window.position]
 
 
-def move_legs(ctx, mnode, legs, handler, skip):
+def move_legs(ctx, mnode, legs, handler, skip, skip_refused=False, refused=None):
     """
     Run the approved legs in order. Return None, or the RunResult of the move that stopped.
 
     skip(leg) is asked for the optional legs only. handler(leg) is called after each leg that
     was reached. Everything that moves the arm is MoveLoop; it never cancels anything.
+
+    skip_refused (auto only): a pick or extra leg that ik_move refused before anything was sent
+    (au.may_skip_refused) is not moved to; {label, reason, codes, detail} is appended to `refused`
+    and the next leg goes on. Any other refusal stops, as without the flag. ctx.stop_index is
+    the place in `legs` of the leg that stopped the run (None if nothing stopped it).
     """
+    ctx.stop_index = None
     gate = au.ConfirmGate(mnode, legs)
     sender = ik_move_run.MoveItSender(mnode)
     for index, leg in enumerate(legs):
@@ -322,6 +328,7 @@ def move_legs(ctx, mnode, legs, handler, skip):
         # decision N: the gate gets the place of this leg in the list, it does not look for angles
         if gate.begin(index, leg.q_deg) is None:
             ctx.event(f'REFUSED {leg.label}: not the next move of the approved list')
+            ctx.stop_index = index
             return sr.RunResult(sr.EXIT_STOPPED, 'NOT_IN_LIST', None, 0)
         ctx.event(f'move to {leg.label} ({leg.kind})')
         result = ik_move.MoveLoop(gate, sender, joints_deg=list(leg.q_deg)).run()
@@ -330,7 +337,16 @@ def move_legs(ctx, mnode, legs, handler, skip):
             # those of the arrival that ik_move measured after the arm stopped)
             largest = au.accepted_short(result)
             if largest is None:
+                if skip_refused and au.may_skip_refused(leg.kind, result) and gate.skip(index):
+                    codes = list(result.reasons)
+                    if refused is not None:
+                        refused.append({'label': leg.label, 'reason': result.reason,
+                                        'codes': codes, 'detail': result.detail})
+                    ctx.event(f'{leg.label}: REFUSED (skipped): {result.reason} '
+                              f'{",".join(codes)}; detail {result.detail}; nothing was sent')
+                    continue
                 ctx.event(f'STOP at {leg.label}: {result.reason} {result.detail}')
+                ctx.stop_index = index
                 return result
             ctx.event(f'{leg.label}: SHORT {result.outcome.error_mm:.1f} mm accepted (every '
                       f'joint within {au.AT_POSE_TOL_RAD} rad of the goal, largest '
@@ -783,6 +799,20 @@ def auto_last_look(ctx, state, rotation, translation, picked):
     return EXIT_OK
 
 
+def auto_summary(legs, picked, before, skipped, refused, stopped, stop_index, skip):
+    """Return the summary line of the moves of auto (written whether the run stopped or not)."""
+    if stopped is None:
+        stop, not_tried = None, 0
+    else:
+        stop = (stopped.reason, legs[stop_index].label)
+        # the legs of pick and extra after the one that stopped; an optional leg that is not
+        # needed now (enough points are recorded) is not counted
+        not_tried = sum(1 for leg in legs[stop_index + 1:]
+                        if leg.kind in ('pick', 'extra') and not (leg.optional and skip(leg)))
+    return au.summary_line(len(picked), len(picked) - before, skipped,
+                           [(r['label'], r['codes']) for r in refused], not_tried, stop)
+
+
 def cmd_auto(ctx, mnode):
     paths = ctx.paths
     try:
@@ -845,11 +875,18 @@ def cmd_auto(ctx, mnode):
         ctx.event(f'{label}: left out of the list ({why})')
     note = (f'The marked poses are used only if fewer than {au.PICK_MAIN_N} are seen. '
             'The last moves are R -> T -> R (R is approached from T, as the first time).')
-    if not approve(ctx, mnode, legs, [note]):
+    skip_refused = bool(getattr(ctx.args, 'skip_refused', False))
+    flag_line = ('--skip-refused: on (a pick or extra point that ik_move refuses is skipped '
+                 'without moving the arm; via, mid, home and other refusals stop)'
+                 if skip_refused else
+                 '--skip-refused: off (any refusal stops)')
+    if not approve(ctx, mnode, legs, [note, flag_line]):
         return EXIT_STOP
+    ctx.event(f'--skip-refused: {"on" if skip_refused else "off"}')
     ctx.event(au.SHEET_LINE)
     picked = list(recorded)  # the points of the stopped run count as seen
     skipped = []
+    refused = []
 
     def handler(leg):
         if leg.label == 'home':  # the points are done: R -> T -> R and the last look follow
@@ -868,8 +905,10 @@ def cmd_auto(ctx, mnode):
     def skip(leg):
         return len(picked) >= au.PICK_MAIN_N
 
-    stopped = move_legs(ctx, mnode, legs, handler, skip)
-    state.update(picks=picked, skipped=skipped)
+    stopped = move_legs(ctx, mnode, legs, handler, skip, skip_refused, refused)
+    ctx.event(auto_summary(legs, picked, len(recorded), skipped, refused, stopped,
+                           ctx.stop_index, skip))
+    state.update(picks=picked, skipped=skipped, refused=refused)
     if stopped is not None:
         state['stage'] = 'aborted'
         state['reason'] = f'{stopped.reason} {stopped.detail}'
@@ -1099,7 +1138,13 @@ def parse_args(argv):
                    help='R の候補を選び直す（腕は動かさない。coarse の後、ID 1 の前だけ）')
     sub.add_parser('rlast', parents=[common],
                    help='最後の確認が失敗したあと、R3 を ID 0 だけで見る（腕は動かさない）')
-    sub.add_parser('auto', parents=[common], help='自動撮影（R から R へ）')
+    pa = sub.add_parser('auto', parents=[common], help='自動撮影（R から R へ）')
+    pa.add_argument('--skip-refused', action='store_true',
+                    help='pick・extra の点が ik_move に拒否されたとき、腕を動かさずにその点を飛ばして'
+                         '次へ進む（START_REFUSED の BRANCH_SWITCH・MOVE_TIP_TOO_FAR・'
+                         'MOVE_JOINT_TOO_FAR、PLAN_REFUSED の PATH_RANGE・PATH_FLOOR・DURATION '
+                         'だけ）。via・mid・home の拒否と、ほかの拒否は今までどおり止まる。'
+                         '既定は止まる')
     args = ap.parse_args(argv)
     if args.command == 'id1' and args.r_check_only and args.spot != 1:
         ap.error('--r-check-only is only for --spot 1')
