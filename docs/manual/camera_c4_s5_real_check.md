@@ -207,7 +207,7 @@ python3 -u tools/ik_move_run.py --joints-deg <同じ 5 つの値> --csv $D/s3_r_
 
 | 終わったことの確かめ方 | 止める条件 |
 |---|---|
-| `REACHED`、`exit=0`。**`ARRIVAL SHORT`（`exit=4`）でも、表示の `q_meas - q_goal [rad]` の 5 つの値がすべて ±0.06 以内なら正常**（11-25 の例: 0.005 0.029 0.037 0.013 0.007 で、先端の誤差 16.6 mm。elbow・lift が負荷で 0.03〜0.04 rad 手前で止まる）。この場合は 3b へ進んでよい（3b が R から 0.06 rad 以内かを確かめる）。値を報告に貼る | `ARM_MOVED`・`NOT_CONFIRMED`・`PLAN_REFUSED`・`OTHER_GOAL`、または **`SHORT` で 0.06 rad を超える関節がある**。**再試行しない。理由を報告する** |
+| `REACHED`、`exit=0`。**`ARRIVAL SHORT`（`exit=4`）でも、表示の `q_meas - q_goal [rad]` の 5 つの値がすべて ±0.06 以内なら正常**（11-25 の例: 0.005 0.029 0.037 0.013 0.007 で、先端の誤差 16.6 mm。elbow・lift が負荷で 0.03〜0.04 rad 手前で止まる）。この場合は 3b へ進んでよい（3b が R から 0.06 rad 以内かを確かめる）。値を報告に貼る。**`STOP ALREADY_AT_GOAL:`（`exit=2`）も失敗ではない**: すでに目標にいて、何も送っていない。報告に書いて 3b へ進んでよい。**同じ `exit=2` の `NOT_CONFIRMED`（確認に答えなかった）とは、`STOP ALREADY_AT_GOAL:` の行で見分ける** | `ARM_MOVED`・`NOT_CONFIRMED`・`PLAN_REFUSED`・`OTHER_GOAL`、または **`SHORT` で 0.06 rad を超える関節がある**。**再試行しない。理由を報告する** |
 
 **3b. R で ID 0 が見えるか**（ID 1 を**置く前**。腕に触れない）:
 
@@ -428,6 +428,7 @@ ls $D/SHA256SUMS_all.txt
 | 2 | `CAMERA_TOO_FAR`・`CAMERA_TOO_LOW`（止まらない） | **続ける・終えるを決めて記録**（置き直すなら新しい `--session`） |
 | 2-c | `sha256sum` の値と `id0.csv.meta.yaml` の `follower_calibration_sha256` が違う | **終える**: yaml がセッションの途中で変わった。報告。新しい `--session` で段 2 から |
 | 2-c | 記録の値が、2-c の値と違う（校正値を変えた） | **続ける**: 別の校正値のセッションとして扱う。理由を報告と、そのセッションの記録（`docs/records/`）に書く。`$D` と `events.log` には書かない。2-c の値は新しい値に直す |
+| 3 | `STOP ALREADY_AT_GOAL: the arm is already at the goal …`（`exit=2`。何も送っていない） | **続ける**: 失敗ではない。報告に書いて、3b へ進む。`NOT_CONFIRMED` は別（上の表） |
 | 3 | `R candidate N does not show the ID 0`（終了コード 3） | **やり直す**: T へ戻して、次の R の候補で 3a から |
 | 3 | `no candidate of R shows the ID 0`（終了コード 3） | **終える**: 報告。カメラを置き直して、新しい `--session` で段 2 から |
 | 3 | `REFUSED: the arm is not at R` | **やり直す**: 3a から |
@@ -452,11 +453,11 @@ ls $D/SHA256SUMS_all.txt
 | 7 | `result: FAILED`（exit=2） | **終える**: 報告。参考の行も貼る |
 | 7 | `session INVALID: …` | **終える**: 推定しない。新しい `--session` で段 2 から |
 | 7 | `low points only: too few (N)`・`low points only: not computed (…)` | **飛ばす**（エラーではない）: 本体の結果だけ貼り、その行も貼る。S4 との比較は「できない」と書く |
-| どの段でも | 道具の Ctrl-C（終了コード 130） | **やり直す**: 送った後のゴールは止まらない。腕が止まったのを見てから、同じ段をもう一度 |
+| どの段でも | 道具の Ctrl-C（終了コード 130。段 7 の `camera_offsets_fit_run` は `exit=` の行が残らない。4 章） | **やり直す**: 送った後のゴールは止まらない。腕が止まったのを見てから、同じ段をもう一度 |
 
 ## 4. 記録
 
-- **置き場所**: `$HOME/so_arm101_check/c4_s5_<日付>/`（`$D`）。ログは `tee -i` で残し、終了コードは最後の行 `exit=N` として同じログに追記する（`rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia …`。上のコマンドのとおり）。`exit=` の行は、段の終わりに 1 行ずつ。
+- **置き場所**: `$HOME/so_arm101_check/c4_s5_<日付>/`（`$D`）。ログは `tee -i` で残し、終了コードは最後の行 `exit=N` として同じログに追記する（`rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia …`。上のコマンドのとおり）。`exit=` の行は、段の終わりに 1 行ずつ。**Ctrl-C で止めた段 7 のログには、`exit=` の行が残らない**（`camera_offsets_fit_run` は Ctrl-C を捕まえず、1 行の後半が実行されない。意味は `docs/reference/exit_codes.md` の 6 章）。最後の行が `exit=` でなければ、止めた、または途中で終わった印なので、報告に書く（原因は決めつけない）。
 - **道具が残すもの**: `state.json`（段、粗い外部パラメータ、R の候補と選んだもの、ID 1 の位置、R の観測、選んだ点と飛ばした点）、`events.log`、`id0.csv`・`id1.csv`・`rstill.csv`（と `.meta.yaml`。C2 の CSV の形式。`rstill.csv` は推定に使われない）、`moves.csv`（`ik_move` の 1 回 1 行）、`SHA256SUMS.txt`。
 - **最後に sha256**（段 8 の 6）。値は報告に貼る。
 - **反映は、この手順の外。**

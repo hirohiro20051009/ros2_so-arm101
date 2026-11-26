@@ -78,7 +78,7 @@
 
 - **1**: `zero_offset_fit_run`・`camera_offsets_fit_run` は「引数・読み込みの誤り」。**ほかの道具の引数の誤りは 1 ではなく 2**（下の 2）。`send_joint_delta`・`pose_margin` の文字列の `sys.exit` と、`ik_model_check` の `RuntimeError` も 1。
 - **2**: 「止めた・拒否した」が大半だが、意味の幅が違う。`step_runner` は停止、`record` は拒否または確認なし、`extrinsics`・`camera_offsets_fit_run`・`zero_offset` は検査の不合格、`ik_model_check` は許容の超過。**引数の誤り（argparse の既定）も 2**: `--nosuchflag` を渡すと、`camera_offsets_fit_run`・`zero_offset_fit_run` の 2 つ（`Parser.error` が 1 にしている）を除く 10 本（`tools/` の 12 本のうち）は 2 で終わる（確認済み。`tools/` の 12 本で実行して確かめた。ノードの `vr_follow` は実行していない）。
-- **2 の中の `ALREADY_AT_GOAL`**: `ik_move_run`（`step_runner` の `EXIT_STOPPED`）は、すでに目標にいて、計画が 1 点だけのとき、何も送らずに `ALREADY_AT_GOAL` で終わり、終了コードは 2。**失敗ではない**。S5 の手順書の段 3 は、この場合を扱っていない（止める条件に `ALREADY_AT_GOAL` が無い）。
+- **2 の中の `ALREADY_AT_GOAL`**: `ik_move_run`（`step_runner` の `EXIT_STOPPED`）は、すでに目標にいて、計画が 1 点だけのとき、何も送らずに `ALREADY_AT_GOAL` で終わり、終了コードは 2。**失敗ではない**。S5 の手順書の段 3 は、この場合を「失敗ではない。報告に書いて 3b へ進む」と扱う（`STOP ALREADY_AT_GOAL:` の行で、同じ `exit=2` の `NOT_CONFIRMED` と見分ける）。
 - **3**: `step_runner` は `EXIT_START_REFUSED`（開始の拒否）、`record`・`camera_auto_run` は `EXIT_NOT_SEEN`（タグが見えない）。**意味が違う**。`camera_verify_run` の docstring は、3 を「腕が動いている・タグが古い」と書く。コードで 3 を返す定数は `record.EXIT_NOT_SEEN` で、定数名とドキュメントの文言がずれている（どの検査がどの文言に当たるかは未照合）。
 - **4**: `ik_move_run` の `SHORT` と、`auto_session` の `EXIT_SHORT`（同じ値を保つ）だけ。
 - **5**: `record` と `camera_auto_run` の `EXIT_NO_INPUT`。

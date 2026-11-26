@@ -4627,3 +4627,12 @@ dc64091 で、`docs/records/camera_c4_s5_results.md`（新規。S5 のデータ 
 - 5 章の表の 472〜480 行の `:1`・`:2` … は、凍結した S5 の `events.log` の行なので CLAUDE.md の規則では行で引いてよいが、手順書の行と読み違えやすい。
 - 手順書の本文の `auto_session.py` の定数・関数名（`PICK_MAIN_N`・`SUMS_FILES`・`LAST_LOOK_REASON` など）が、src の改名で古くなっても気づく仕組みが無い（`check_exit_codes.py` のような照合は、この手順書には無い）。
 - 手順書の「後の候補」にあった 1.3 節の `WARNING`（上の「後の候補」の最後の行）は、この段階で直した。
+
+## S5 手順書: `ALREADY_AT_GOAL` と Ctrl-C の `exit=`（2026-11-26。コミット 2。コミット 1 = 914a861）
+
+変更前は 914a861 から取り出せる。上の「後の候補」の 2 行（`exit=` が残らない件、`ALREADY_AT_GOAL`）は、この段階で手順書に書いた。
+
+- **`ALREADY_AT_GOAL`（決定: 進んでよい）**: 段 3 の表の「終わったことの確かめ方」と、5 章の止まったときの表（段 3 の行）に足した。見分ける行は `STOP ALREADY_AT_GOAL: the arm is already at the goal …`（`ik_move.py` の `_Stop`。`_say('STOP %s: %s')`）。`NOT_CONFIRMED` も `exit=2` なので、`exit=` だけでは見分けられない。`exit_codes.md` の 5 章の 1 文（「手順書は扱っていない」）は、この変更に合わせて直した。
+- **Ctrl-C の `exit=`（決定: 案 A。実験はしない）**: 4 章に、「Ctrl-C で止めた段 7 のログには `exit=` が残らない。最後の行が `exit=` でなければ報告に書く」を足した。5 章の「どの段でも Ctrl-C」の行にも 1 句。原因は決めつけない書き方にした。
+- **採らなかった案**: B（`trap '' INT`）は、SIGINT の無視が子のプロセスに引き継がれ、Ctrl-C で道具が止まらなくなる恐れがあるので採らない。
+- **一般リリースの整理の候補（今は直さない）**: C = `tools/camera_offsets_fit_run.py` に `except KeyboardInterrupt` を足して 130 を返す（(a) 化。段 7 でも `exit=130` が残る）。変えるかどうかは、ユーザーが決める。
