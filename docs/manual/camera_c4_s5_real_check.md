@@ -166,18 +166,18 @@ sha256sum ~/ros2_so-arm101/install/so_arm101_hardware/share/so_arm101_hardware/c
 grep follower_calibration_sha256 $D/id0.csv.meta.yaml
 ```
 
-比べる値（この文書に書いた値。校正値を変えて撮ったら、この表に行を足す）:
+**2-c の値**（今の値。1 行だけ）: `follower_calibration_sha256` = `4b1322142b86a9fdf193d5b3ef403304e61b11e3b35f1c600e220d754c26bf6e`（elbow_flex の `zero_offset_deg` = −6.3、ほかは 0。S4・S5 で使った値）。S4・S5 の値の出典と履歴は `docs/records/camera_c4_s5_results.md` の 8 節。
 
-| セッション | `follower_calibration_sha256` | 校正値 |
-|---|---|---|
-| S4（`c4_s4_20261125`）・S5（`c4_s5_20261125`） | `4b1322142b86a9fdf193d5b3ef403304e61b11e3b35f1c600e220d754c26bf6e` | elbow_flex の `zero_offset_deg` = −6.3（コミット 76d5654）。ほかの関節は 0 |
+**校正値を変えて撮ったら**: この行の値を新しい値に直し、そのセッションの記録（`docs/records/`）に理由を書く（セッションの途中では、その記録はまだ無いので、値はこの文書に置く）。
 
 | 見るもの | 意味 | 違うとき |
 |---|---|---|
 | `sha256sum` の値 と `meta.yaml` の値 | 同じはず（道具が保証する） | yaml が、coarse の途中で変わった。**終える**（3 章）。 |
-| `meta.yaml` の値 と 上の表の値 | 同じなら、S4・S5 と同じ校正値で撮った | 校正値を変えた（決定 P の反映、再校正など）。**続けてよい**が、別の校正値のセッションとして扱う。**理由を報告に書き、そのセッションの記録（`docs/records/`）にも書く。** |
+| `meta.yaml` の値 と 2-c の値 | 同じなら、S4・S5 と同じ校正値で撮った | 校正値を変えた（決定 P の反映、再校正など）。**続けてよい**が、別の校正値のセッションとして扱う。**理由を報告に書き、そのセッションの記録（`docs/records/`）にも書く。** |
 
-**理由は `$D` に書かない**（`$D` には、道具が書くファイルと、段 8 の `SHA256SUMS_all.txt` だけを置く）。**`events.log` にも手で足さない**（道具が、ファイルが変わったと判断して止まる。`auto_session.py:794-804`）。
+**理由は `$D` に書かない**（`$D` には、道具が書くファイル、`tee` のログ、段 8 の `SHA256SUMS_all.txt` を置く。理由の文章は置かず、`docs/records/` に書く）。
+
+**手で変えると道具が止まるもの**（`auto_session.py` は HEAD の行）: ① `id0.csv`・`id1.csv`・`rstill.csv`・`moves.csv`（`state.json` の `files` の sha256 と比べる。`:803-805`）、② `state.json` 自身（読めない・schema が違う: `:797-802`。`invalid` がある・段が違う: `:806-810`）、③ `*.csv.meta.yaml` の `identity`（今のファイルと違うと追記しない。`record.py:365-369`）。**`events.log` は道具が読まない**（追記だけ。`:814-817`）ので、手で足しても止まらない。ただし道具の記録なので、手では足さない。
 
 ### 段 2b. R の候補の選び直し（`rechoose`。決定 Q の前に coarse を終えたセッションのためのもの）
 
@@ -355,7 +355,7 @@ diff $D/SHA256SUMS_before_rlast.txt $D/SHA256SUMS.txt
 
 | 終わったことの確かめ方 | 止める条件 |
 |---|---|
-| `r_drift R2 / R1: … mm (ok)`、`r_drift R3 / R1: … mm (ok)`、**`ID 1 の高さ: 未検査（最後の確認の前に台紙を外した）`**、`last look round 1 (rlast): …; R3 usable by the fit: yes; written: yes`、`done: R3 recorded, 13 points picked. Next: …`、`exit=0` | `R3 is not seen (ID 0 only: …). Nothing was written. rlast may be run N more times.`（`exit=3`）、`R3 is not usable by the fit (stable is 0; …): nothing was written`（`exit=3`）、`r_drift R3 / R1: … (OVER)` と `session INVALID: CAMERA_MOVED`（`exit=2`。**推定しない。報告**）、`refused: …`（`exit=2`。何も書かない。報告） |
+| `r_drift R2 / R1: … mm (ok)`、`r_drift R3 / R1: … mm (ok)`、**`ID 1 の高さ: 未検査（最後の確認の前に台紙を外した）`**、`last look round 1 (rlast): …; R3 usable by the fit: yes; written: yes`、`done: R3 recorded, 13 points picked. Next: …`（13 は例（S5））、`exit=0` | `R3 is not seen (ID 0 only: …). Nothing was written. rlast may be run N more times.`（`exit=3`）、`R3 is not usable by the fit (stable is 0; …): nothing was written`（`exit=3`）、`r_drift R3 / R1: … (OVER)` と `session INVALID: CAMERA_MOVED`（`exit=2`。**推定しない。報告**）、`refused: …`（`exit=2`。何も書かない。報告） |
 
 - **R3 を書く前に、書く行を段 7 と同じ関数（`extrinsics.select_rows`）に通す。** 通らない（`stable` が 0、`cam_n` が 10 未満、`cam_std` が 1 mm 超、入射角が 60° 超、など）ときは、**何も書かず**、終了コード 3 で止まる。腕は R のままなので、**もう一度 `rlast` を実行できる**（ログは `s6b_rlast_2.log` のように別名）。
 - **撮り直しの歯止め**:
@@ -427,7 +427,7 @@ ls $D/SHA256SUMS_all.txt
 | 2 | `no candidate for R …`（終了コード 3）または `CAMERA_TOO_CLOSE` | **終える**: カメラを引いて置き直し、新しい `--session` で段 2 から |
 | 2 | `CAMERA_TOO_FAR`・`CAMERA_TOO_LOW`（止まらない） | **続ける・終えるを決めて記録**（置き直すなら新しい `--session`） |
 | 2-c | `sha256sum` の値と `id0.csv.meta.yaml` の `follower_calibration_sha256` が違う | **終える**: yaml がセッションの途中で変わった。報告。新しい `--session` で段 2 から |
-| 2-c | 記録の値が、2-c の表の値と違う（校正値を変えた） | **続ける**: 別の校正値のセッションとして扱う。理由を報告と、そのセッションの記録（`docs/records/`）に書く。`$D` と `events.log` には書かない |
+| 2-c | 記録の値が、2-c の値と違う（校正値を変えた） | **続ける**: 別の校正値のセッションとして扱う。理由を報告と、そのセッションの記録（`docs/records/`）に書く。`$D` と `events.log` には書かない。2-c の値は新しい値に直す |
 | 3 | `R candidate N does not show the ID 0`（終了コード 3） | **やり直す**: T へ戻して、次の R の候補で 3a から |
 | 3 | `no candidate of R shows the ID 0`（終了コード 3） | **終える**: 報告。カメラを置き直して、新しい `--session` で段 2 から |
 | 3 | `REFUSED: the arm is not at R` | **やり直す**: 3a から |
@@ -462,9 +462,9 @@ ls $D/SHA256SUMS_all.txt
 - **反映は、この手順の外。**
 - **報告に書くもの**: 段 2-c の校正値の確認の結果（違ったときは理由）／段 4 の rstill の結果（閾値 2 mm に対して）／段 5 の置き直しの回数と警告の数（ID 1 の警告の数字、たとえば `DEPTH_DIFF_SMALL` の 0.08 m が妥当だったか）／粗い点と選んだ点の検出の成功率（`recorded` と `not seen` の数。予備の点がどれだけ使われたか）／カメラの置き方が 1.1 の 3 つの条件で足りたか（`coarse` の警告）／各段の所要時間（5 章と比べる）。
 
-## 5. 所要時間（S5 の実測）
+## 5. 所要時間（S5 の実測。目安）
 
-S5（2026-11-25、家）の `events.log`（UTC）と、ログのファイルの時刻から出した。計算は `~/so_arm101_check/c4_s5_20261125/analysis/stage_times.py`（出力 `stage_times_out.txt`）。**開始がログに残らない段は「未測定」。待ち（コードや手順書を直していた時間）は、作業の時間に入れない。**
+S5（2026-11-25、家）の `events.log`（UTC）と、ログのファイルの時刻から出した。**これは S5 の実測で、次の実施の目安**（段ごとの時刻とそのときの版は `docs/records/camera_c4_s5_results.md` の 2 節。**この章の時刻（時:分:秒）は UTC**。JST は +9 時間）。計算は `~/so_arm101_check/c4_s5_20261125/analysis/stage_times.py`（出力 `stage_times_out.txt`）。**開始がログに残らない段は「未測定」。待ち（コードや手順書を直していた時間）は、作業の時間に入れない。**
 
 | 段 | 実測 | 出典（`events.log` の行） | 備考 |
 |---|---|---|---|
@@ -481,15 +481,12 @@ S5（2026-11-25、家）の `events.log`（UTC）と、ログのファイルの�
 | 7 | 未測定 | ログの時刻だけ | 開始は未記録 |
 | 8 | 約 27 秒 | A のログの torque OFF → `SHA256SUMS_all.txt` の時刻 | Ctrl-C の時刻は未記録 |
 
-**待ち（上の表に入れない）**: ① 段 2 の終わり（10:06:13）から `rechoose`（`:17` 11:54:08）まで 1 時間 47 分 54 秒（この間にコードと手順書が直された。決定 Q のコミット 093dd8d は 11:41 UTC）。② 最後の確認の失敗（`:114` 12:22:22）から `rlast`（`:115-118` 13:23:52）まで 1 時間 1 分 30 秒（決定 S のコミット 12d7c58 は 12:47 UTC）。
+**待ち（上の表に入れない）**: ① 段 2 の終わり（10:06:13 UTC）から `rechoose`（`:17` 11:54:08 UTC）まで 1 時間 47 分 54 秒（この間にコードと手順書が直された。決定 Q のコミット 093dd8d は 11:41 UTC）。② 最後の確認の失敗（`:114` 12:22:22 UTC）から `rlast`（`:115-118` 13:23:52 UTC）まで 1 時間 1 分 30 秒（決定 S のコミット 12d7c58 は 12:47 UTC）。
 
-**段 6 の注（`events.log:49-114` の区間）**
+**段 6 の注**
 
-- 承認は 1 回（`:49`）。一覧は 32 脚（`s6_auto.log`）。実行した移動（`move to`）も 32。
-- 一覧の点は 18 点: 14 + 6 の 20 点から、承認の前に 2 点（P15・P17）が外れた（`:47-48`、`MOVE_JOINT_TOO_FAR`）。
-- 記録した点は 13（P1・P2・P6〜P14・P18・P20）。`the tag is not seen (skipped)` は 5 点（P3・P4・P5・P16・P19。`:57`・`:59`・`:61`・`:97`・`:105`）。13 + 5 = 18。
-- `STOP`・拒否・`session INVALID`・再開は **0 回**（auto のログは `s6_auto.log` の 1 つだけ）。
-- **`:114` の「the last look at ID 1 / R failed: stop」**: auto の最後に、ID 1 の 2 か所目と R を撮り直す確認（最後の確認）で、ID 1 または R が見えず、auto が止まった行。`state.json` の reason は `ID 1 or R was not seen at the end`（`auto_session.py:78`）。何が見えなかったかは、この回の記録には無い（計画 8.1 節の決定 S の「推測」）。段 6b の `rlast` は、この後に R3 だけを撮る。
+- S5 の段 6 の数字（脚の数、一覧の点、記録した点と飛ばした点、`STOP`・拒否・`session INVALID`・再開の回数）は、`docs/records/camera_c4_s5_results.md` の 4 節・4.1 節。
+- auto が最後の確認（ID 1 の 2 か所目と R の撮り直し）で ID 1 または R を見失って止まると、`events.log` に `the last look at ID 1 / R failed: stop` の行が出て、`state.json` の reason が `ID 1 or R was not seen at the end` になる（`auto_session.py:78`）。何が見えなかったかは記録に残らない。段 6b の `rlast` は、その後に R3 だけを撮る。S5 の例と終了コードは records の 4.2 節。
 
 ## 6. 家の実機の確認
 
