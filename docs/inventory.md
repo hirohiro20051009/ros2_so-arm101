@@ -4388,3 +4388,32 @@ c33b8ba497f9dcd6beb98e743d024bf1888ba2c907eaf62d9977bd63d88d19c3  state.json
   - `tools/camera_auto_run.py` の `ID1_TAG`、`tools/camera_verify_run.py` の `TAG_ID`: tags.yaml の ground の id に置き換えた。
 - git 管理外のファイルは書き換えていない。S4・S5 のセッション（`~/so_arm101_check/c4_s4_*`・`c4_s5_*`）は触っていない。
 - 事前確認（ROS_DOMAIN_ID=87、腕・カメラなし、前景で起動し、控えた PID に `kill -INT`。止めた後は ps と `ros2 node list --no-daemon` の両方で残りなし。ログと yaml は作業用のスクラッチ `…/scratchpad/precheck/`）: ケース A（一辺なし）は `size` 1.0・`tag.sizes` 空で起動する。ケース B（launch の `parameters` で上書き）は、`ros2 param get` で size 0.059598、sizes [0.059598, 0.059598]、ids [0, 1]、frames [tag36h11_0, tag36h11_1]。
+
+## docs の整理: 4 つの置き場所への移動と、旧パスを残している箇所（2026-11-26）
+
+docs を「今も正しいように保守する文書」と「書いた時点のまま凍結する履歴」に分けた。
+`docs/inventory.md` は動かさず、作業記録として追記する（CLAUDE.md と inventory.md を指す参照は変えていない）。
+索引は `docs/README.md`。中身の書き直しはしていない（パスの参照の直しだけ）。
+
+- コミット（移動の前は `03582aa`。移動の前の木は、そのコミットから取り出せる）:
+  - `df77a58`: 44 ファイルを `git mv` だけで `docs/manual/`（5）・`docs/reference/`（1）・`docs/design/`（24）・`docs/records/`（14）へ移した。全部 100% の改名。
+  - `0959e94`: パス参照の直し（421 か所。docs・THIRD_PARTY_NOTICES.md・calibration_records の README・SOURCE.md）と `docs/README.md` の新規作成。
+  - `abe7ae2`: `0959e94` の置換の一部を戻した（古いコミットとパスを組にした記録。5 行 6 か所）。
+  - `d6e1430`: 同じ種類の 1 行 2 か所（F1 の改名の対応表）を戻した。
+  - `962283d`: src と tools のパス参照（61 か所）、E501 の折り返し、pep257 のための括弧の移動。`colcon test` は全体で bringup 41 / calibration 236 / camera 816 / hardware 149 / ik 649 testcase（合計 1891、失敗 0、スキップ 0）。
+
+- 旧パス（`docs/<名前>.md`）を、意図して残している箇所（ファイル:行。種類は 4 つ）:
+  1. 書き出し済みの yaml と固定の fixture: `src/so_arm101_hardware/config/follower_calibration.yaml:1`、`src/so_arm101_hardware/test/data/follower_calibration_fixture_20260907.yaml:9`（どちらも `docs/inventory.md` を指す。inventory.md は動かしていないので、実際には古くならない）。
+  2. `CLAUDE.md:9`・`CLAUDE.md:10`（`docs/inventory.md` を指す）。同上。
+  3. 古いコミットや改名の当時のパスを組にした記録（今のパスにすると、そのコマンドが失敗するか、起きたことと違う記述になる）: `docs/design/zero_offset_calib_plan.md:38`・`:43`・`:584`（F1 の `git mv` と改名の対応表）、`docs/inventory.md:3162`・`:3169`（F1 の `git mv`、コミット `9037af3`）、`docs/inventory.md:3454`（`git show 963ef65:docs/zero_offset_apply_real_check.md`、`docs/f6_plan.md`）。
+  4. 元から旧パスの記録: `docs/inventory.md:3169` の `git show 9037af3^:docs/floor_touch_plan.md`（このパスは移動の対象ではない）。
+  - 次の 1 行は上の 4 種類のどれでもなく、決定して残している（下の項）。
+
+- `src/so_arm101_hardware/config/follower_calibration.yaml:17`（コメント内の `docs/f6_plan.md`。今のパスは `docs/design/f6_plan.md`）は、直さずに残す。
+  - 理由: このファイルの sha256（`4b1322142b86a9fdf193d5b3ef403304e61b11e3b35f1c600e220d754c26bf6e`）が、S4・S5 のセッションの identity（`id0.csv.meta.yaml`・`id1.csv.meta.yaml`・`rstill.csv.meta.yaml` の `follower_calibration_sha256`）に入っている。コメント 1 か所の変更でもハッシュが変わり、S4・S5 の記録への追記が拒否される（`record.py:339-370` の `check_session`。何も書かれない）。「同じ校正値で撮った」証拠として、会場のセッションでも同じ値を保つ。
+  - 直す時期: 次に yaml の値を変えるコミット（決定 P の反映、または再校正）で、同じコミットの中で直す。
+
+- 道具は、セッションをまたいで `follower_calibration_sha256` の一致を確かめない（今回の読み取りの確認の結論）。
+  - 確かめているのは、同じセッションの中だけ: メタファイルと今の yaml（`record.py:321-370`。追記の前に `write_point` が呼ぶ）、`fit` に渡す ID 0 と ID 1 の 2 つのメタファイルの間（`joint_offsets.py:178-190` の `check_same_session`。`tools/camera_offsets_fit_run.py:231-243` が呼ぶ）。
+  - `fit` の入力は `--csv` と `--id1-csv` の 1 組だけで（`camera_offsets_fit_run.py:67-69`）、複数のセッションをまとめる道具は無い。S4 と S5 の増分の比較（決定 P）は、人が表示を突き合わせる。
+  - したがって、S4・S5 と同じ校正値で撮ることは、運用で守る（yaml を変えない）。道具は検査しない。
