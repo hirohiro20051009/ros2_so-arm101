@@ -4377,3 +4377,14 @@ a28cce17a0522faff53f9950b374315f4ac77dd8af0531ce12a503243f7b5e74  s5_spot1.log
 c33b8ba497f9dcd6beb98e743d024bf1888ba2c907eaf62d9977bd63d88d19c3  state.json
 ```
 
+
+## C4 の S5: タグの一辺を tags.yaml に集めた（決定 T。2026-11-26）
+
+- コミット: `618c5d3`（tags.yaml・tags.py の追加）、`f11049b`（launch・tag_mount・記録・道具）。
+- **外した・変えたもの（戻すときは、変更の直前のコミット `618c5d3` から取り出せる。`git show 618c5d3:<パス>`）**:
+  - `config/apriltag.yaml`: `size: 0.06`、`tag:`（`ids: [0, 1]`、`frames: [tag36h11_0, tag36h11_1]`、`sizes: [0.06, 0.06]`）を外した（値は tags.yaml の arm・ground。一辺は 0.06 × 0.9933 = 0.059598）。
+  - `config/tag_mount.yaml`: `tag_id: 0`・`tag_size_m: 0.06` を `tag_role: arm` に置き換えた。
+  - `tag_mount.py`: `check_tag_size`・`tag_frame_name`・`TAG_SIZE_TOLERANCE` を外した（apriltag.yaml に一辺が無くなったため。代わりに `tag_node.check` が、起動中の apriltag ノードの値を tags.yaml と比べる）。`load_tag_mount` の第 2 引数は apriltag.yaml のパスから `tags.Tags` に変わった。
+  - `tools/camera_auto_run.py` の `ID1_TAG`、`tools/camera_verify_run.py` の `TAG_ID`: tags.yaml の ground の id に置き換えた。
+- git 管理外のファイルは書き換えていない。S4・S5 のセッション（`~/so_arm101_check/c4_s4_*`・`c4_s5_*`）は触っていない。
+- 事前確認（ROS_DOMAIN_ID=87、腕・カメラなし、前景で起動し、控えた PID に `kill -INT`。止めた後は ps と `ros2 node list --no-daemon` の両方で残りなし。ログと yaml は作業用のスクラッチ `…/scratchpad/precheck/`）: ケース A（一辺なし）は `size` 1.0・`tag.sizes` 空で起動する。ケース B（launch の `parameters` で上書き）は、`ros2 param get` で size 0.059598、sizes [0.059598, 0.059598]、ids [0, 1]、frames [tag36h11_0, tag36h11_1]。

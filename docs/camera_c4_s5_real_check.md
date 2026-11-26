@@ -68,6 +68,20 @@ ID 1 は **2 か所・半径 3 cm のまま**（ツールは変えない。決�
 2. **腕を T へ**（T = shoulder_pan 0、shoulder_lift −22、elbow_flex +30、wrist_flex +83、wrist_roll 0 度。gripper は触らない）。**折りたたみ姿勢からは、`ik_move` が `START_FLOOR_MEASURED` で拒否する**ので、**RViz で T へ**移す: `zero_offset_apply_real_check.md` の段 c（「T へ（RViz）」）と同じ。要点: **その前に腕が止まっていることを確かめる**（端末 D で `ros2 topic echo --once --no-daemon --field position /joint_states` を 10 秒あけて 2 回読み、差が 0.005 rad 以内）。MotionPlanning で Planner は OMPL、Velocity Scaling・Acceleration Scaling は 0.1 のまま。Start State・Goal State を `<current>` に選び直し、Joints タブで整数の度に設定（**gripper は触らない**。**elbow は +91° 以下**）。Plan してアニメーションを見てから Execute。**動いている間は 12 V の近くに片手、もう片手で腕を支える。**
 3. **ID 1 の台紙**（最大 70 mm の正方形、厚み 2.8 mm）。**置く位置を測らない。印に合わせない。**
 
+### 1.3 タグの一辺（決定 T。計画 8.1 節）
+
+- **一辺は `config/tags.yaml` だけに書く**（役割 `arm`＝ID 0、`ground`＝ID 1。一辺 = `nominal_size_m` × `scale`）。**`apriltag.yaml` には一辺も ID も無い。** 端末 B の launch が tags.yaml から計算して apriltag ノードに渡す。B のログの最初に `apriltag sides from config/tags.yaml: arm: id 0 frame tag36h11_0 nominal 0.0600 m x scale 0.9933 = 0.059598 m | ground: …` の行が出る（`WARNING` のような行（`measured` の平均と倍率が 0.5 % 以上ずれている）が付いたら報告）。
+- **`coarse`・`id1`・`rstill`・`auto`・`rlast` は、最初に起動中の apriltag ノードの値を読んで比べる。** 違う、または読めないと、`refused: the apriltag node has … but tags.yaml says …; start camera.launch.py with use_apriltag:=true again …` の 1 行を出して**止まる（終了コード 2。腕は動かさず、何も書かない）**。**次にすること: 端末 B の launch を止め（Ctrl-C）、`use_apriltag:=true` で起動し直し、同じコマンドをもう一度。** 一致したときは、`events.log` に `apriltag node (read from the node, same as tags.yaml): …` の 1 行が残り、meta の `extra.apriltag_node` と `tag` に使った一辺が入る。
+- **tags.yaml を書き換えたら、新しい `--session` で撮り直す**（identity に tags.yaml の sha256 が入っていて、同じセッションへは追記できない。S4・S5 のセッションも、そのまま触らない）。
+
+#### 会場でタグを印刷し直したとき（第三者向け。書き換えるのは 1 か所 1 行）
+
+1. 黒い正方形の外縁の一辺を、縦・横とも測る（ノギス）。平均 ÷ 公称（`nominal_size_m`。0.060 m = 60 mm）が新しい倍率（例: 平均 59.6 mm → 0.9933）。
+2. **`~/ros2_so-arm101/src/so_arm101_camera/config/tags.yaml` の、印刷し直した役割（`arm` または `ground`）の `scale:` の 1 行を書き換える。** 続けて、同じ役割の `measured:` の 4 行（縦・横・日付・メモ）も書き換える（記録用。計算には使わない）。ほかのファイルは変えない。
+3. インストールし直す: `cd ~/ros2_so-arm101 && colcon build --packages-select so_arm101_camera`（`source install/setup.bash`）。
+4. 端末 B の launch を止めて（Ctrl-C）、`use_apriltag:=true` で起動し直す。**ログの `apriltag sides from config/tags.yaml:` の行の `= 0.0xxxxx m` が、書いた一辺（公称 × 倍率）と一致していて、`WARNING` が無いこと**を確かめる。
+5. 新しい `--session` で始める。最初の道具の出力に `refused: the apriltag node …` が出ないこと、`events.log` に `apriltag node (read from the node, same as tags.yaml): …` の行が残ることを確かめる。**道具が止まったら、4 をやり直す。**
+
 ### 端末の準備（端末 A・B は launch のコマンドの前に、C・D はそのまま。毎回）
 
 ```bash
