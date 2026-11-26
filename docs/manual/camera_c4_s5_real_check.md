@@ -19,7 +19,7 @@ S5 を実施した版（0690d72〜8f52353 の間。途中で 3 回書き換わ�
 | 止めた後 | `ps` と `ros2 node list --no-daemon` の**両方**で残りが無いことを確認する。`ros2 daemon` には触らない（stop・start をしない） |
 | 新しい端末 | conda を activate していない端末。**`source ~/ros2_so-arm101/install/setup.bash`**（下の「端末の準備」）。**`ROS_DOMAIN_ID` は設定しない**（87 はモック専用） |
 | `--no-daemon` | `ros2 topic`・`ros2 node`・`ros2 param` には付ける。`ros2 control list_controllers` と `ros2 topic hz` は受け付けないので付けない |
-| 同名のファイル | **書く前に `ls` で同名が無いことを確かめる**（`No such file or directory` が出るのが正常）。`tee` は上書きする |
+| 同名のファイル | **書く前に `ls` で同名が無いことを確かめる**（`No such file or directory` が出るのが正常）。`tee -i` は上書きする（前のログの `exit=` の行も消える。同名で撮り直す段は別名にする: `s2_coarse_2.log` のように）。**ログの最後の行は `exit=N`**（コマンドの終了コード。端末にも出る。`rc=` に控えて、`tee -ia` で同じログへ追記している） |
 | コードと設定 | **この手順では何も変えない。** 気になることは報告だけ。**反映（`zero_offset_deg` と外部パラメータの書き込み）はこの手順の外**（計画 7 章・7.1 節。別の承認） |
 
 **止め方の根拠**: `docs/manual/large_move_real_check.md` の「止め方（先に読む）」（確認の画面・計画の最中・送った後・腕を止めたいとき = S5・S6）、`docs/records/zero_offset_apply_real_check.md`（「止める前にも支える（Ctrl-C でトルクが OFF になり、腕は落ちる）」）、`docs/records/camera_c4_real_check.md`（「道具の Ctrl-C は動き出した腕を止めない」）。
@@ -85,13 +85,13 @@ A と B の起動（`tee` でログを残す。`camera_c2_real_check.md` と同�
 ```bash
 ls $D/a_arm_launch.log   # 無いことを確かめる
 ros2 launch so_arm101_bringup bringup.launch.py mock:=false read_only:=false torque_limit:=500 2>&1 \
-  | tee -i $D/a_arm_launch.log; echo "exit=${PIPESTATUS[0]}"
+  | tee -i $D/a_arm_launch.log; rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia $D/a_arm_launch.log
 ```
 
 ```bash
 ls $D/b_camera_launch.log
 ros2 launch so_arm101_camera camera.launch.py use_apriltag:=true 2>&1 \
-  | tee -i $D/b_camera_launch.log; echo "exit=${PIPESTATUS[0]}"
+  | tee -i $D/b_camera_launch.log; rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia $D/b_camera_launch.log
 ```
 
 （`$D` は端末ごとに `D=~/so_arm101_check/c4_s5_<日付>` と設定する。`mkdir -p $D` は、最初に 1 回。）
@@ -118,10 +118,10 @@ python3 -u tools/camera_auto_run.py --help
 
 ```bash
 ls $D/s1_coarse_n.log
-printf 'n\n' | python3 -u tools/camera_auto_run.py coarse --session $D 2>&1 | tee -i $D/s1_coarse_n.log; echo "exit=${PIPESTATUS[1]}"
+printf 'n\n' | python3 -u tools/camera_auto_run.py coarse --session $D 2>&1 | tee -i $D/s1_coarse_n.log; rc=${PIPESTATUS[1]}; echo "exit=$rc" | tee -ia $D/s1_coarse_n.log
 ```
 
-**この回は `printf 'n\n'` で `n` を流し込む**（Enter の押し間違いで腕が動くのを防ぐため。**S4 で実際に起きた**）。承認の画面（`Approve this whole list? ... [Enter = yes, n = no]`）に `n` が入り、`approval: no` と出て終わる。入力が先に尽きても（EOF）「承認なし」として止まる（`EOFError` にならない。試験で確かめた）。終了コードは、パイプの 2 番目（道具）の `PIPESTATUS[1]` で読む。
+**この回は `printf 'n\n'` で `n` を流し込む**（Enter の押し間違いで腕が動くのを防ぐため。**S4 で実際に起きた**）。承認の画面（`Approve this whole list? ... [Enter = yes, n = no]`）に `n` が入り、`approval: no` と出て終わる。入力が先に尽きても（EOF）「承認なし」として止まる（`EOFError` にならない。試験で確かめた）。終了コードは、パイプの 2 番目（道具）の `PIPESTATUS[1]` で読む（このコマンドだけ `rc=${PIPESTATUS[1]}`。ほかは `[0]`）。
 
 | 終わったことの確かめ方（出力のどこを見るか） | 意味 | 止める条件 |
 |---|---|---|
@@ -138,7 +138,7 @@ printf 'n\n' | python3 -u tools/camera_auto_run.py coarse --session $D 2>&1 | te
 
 ```bash
 ls $D/s2_coarse.log
-python3 -u tools/camera_auto_run.py coarse --session $D 2>&1 | tee -i $D/s2_coarse.log; echo "exit=${PIPESTATUS[0]}"
+python3 -u tools/camera_auto_run.py coarse --session $D 2>&1 | tee -i $D/s2_coarse.log; rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia $D/s2_coarse.log
 ```
 
 承認の画面で、**一覧を見てから** Enter（1 回。以後は一覧にある移動だけが自動で yes になる）。
@@ -189,7 +189,7 @@ grep follower_calibration_sha256 $D/id0.csv.meta.yaml
 
 ```bash
 ls $D/s3_r_dry.log
-python3 -u tools/ik_move_run.py --joints-deg <表示された 5 つの値> --dry-run 2>&1 | tee -i $D/s3_r_dry.log; echo "exit=${PIPESTATUS[0]}"
+python3 -u tools/ik_move_run.py --joints-deg <表示された 5 つの値> --dry-run 2>&1 | tee -i $D/s3_r_dry.log; rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia $D/s3_r_dry.log
 ```
 
 | 終わったことの確かめ方（dry-run） | 止める条件 |
@@ -200,7 +200,7 @@ python3 -u tools/ik_move_run.py --joints-deg <表示された 5 つの値> --dry
 
 ```bash
 ls $D/s3_r_move.log $D/s3_r_move.csv
-python3 -u tools/ik_move_run.py --joints-deg <同じ 5 つの値> --csv $D/s3_r_move.csv 2>&1 | tee -i $D/s3_r_move.log; echo "exit=${PIPESTATUS[0]}"
+python3 -u tools/ik_move_run.py --joints-deg <同じ 5 つの値> --csv $D/s3_r_move.csv 2>&1 | tee -i $D/s3_r_move.log; rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia $D/s3_r_move.log
 ```
 
 **腕を支え、12 V の近くに片手。** 送信の確認で、内容を見てから Enter。**`ik_move_run` の確認は 2 回ある**（`Start from this state? Plan the move …` と `Send this trajectory? …`）。**どちらにもタイムアウトがある**（30 秒。`step_runner.CONFIRM_TIMEOUT`、`ik_move.py:605-608`。答えが無ければ `NOT_CONFIRMED` で、何も送らずに止まる。1 回目は `ik_move.py:671`、2 回目は `ik_move.py:702`）。1 回目は計画を作るだけで、腕は動かない。2 回目の Enter で腕が動く。
@@ -213,7 +213,7 @@ python3 -u tools/ik_move_run.py --joints-deg <同じ 5 つの値> --csv $D/s3_r_
 
 ```bash
 ls $D/s3_rcheck.log
-python3 -u tools/camera_auto_run.py id1 --spot 1 --r-check-only --session $D 2>&1 | tee -i $D/s3_rcheck.log; echo "exit=${PIPESTATUS[0]}"
+python3 -u tools/camera_auto_run.py id1 --spot 1 --r-check-only --session $D 2>&1 | tee -i $D/s3_rcheck.log; rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia $D/s3_rcheck.log
 ```
 
 | 終わったことの確かめ方 | 止める条件・次の動き |
@@ -228,7 +228,7 @@ python3 -u tools/camera_auto_run.py id1 --spot 1 --r-check-only --session $D 2>&
 
 ```bash
 ls $D/s4_rstill.log
-python3 -u tools/camera_auto_run.py rstill --session $D 2>&1 | tee -i $D/s4_rstill.log; echo "exit=${PIPESTATUS[0]}"
+python3 -u tools/camera_auto_run.py rstill --session $D 2>&1 | tee -i $D/s4_rstill.log; rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia $D/s4_rstill.log
 ```
 
 既定は **10 回、5 秒間隔**（1 回 = R の ID 0 を 40 フレーム）。変えるときは `--count N --interval 秒`。
@@ -258,7 +258,7 @@ python3 -u tools/camera_auto_run.py rstill --session $D 2>&1 | tee -i $D/s4_rsti
 
 ```bash
 ls $D/s5_plan.log
-python3 -u tools/camera_auto_run.py plan --session $D 2>&1 | tee -i $D/s5_plan.log; echo "exit=${PIPESTATUS[0]}"
+python3 -u tools/camera_auto_run.py plan --session $D 2>&1 | tee -i $D/s5_plan.log; rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia $D/s5_plan.log
 ```
 
 | 終わったことの確かめ方 | 止める条件 |
@@ -271,7 +271,7 @@ python3 -u tools/camera_auto_run.py plan --session $D 2>&1 | tee -i $D/s5_plan.l
 
 ```bash
 ls $D/s5_spot1.log
-python3 -u tools/camera_auto_run.py id1 --spot 1 --session $D 2>&1 | tee -i $D/s5_spot1.log; echo "exit=${PIPESTATUS[0]}"
+python3 -u tools/camera_auto_run.py id1 --spot 1 --session $D 2>&1 | tee -i $D/s5_spot1.log; rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia $D/s5_spot1.log
 ```
 
 最初に `place ID 1 at x … y … (1/2), anywhere within 3 cm; the line below follows the sheet, press Enter when it says OK` が出る。**その下の 1 行が、5 Hz で書き換わる**（**端末にだけ出る。`tee` のログには残らない**）: `now x … y …  forward 3.2 cm, left 1.5 cm`（**台紙を動かす向きと量**。前 = +x、後ろ = −x、**左 = +y、右 = −y**。台座から腕の前を向いて）。見えない間は `not seen`（止まらない。待つ）。**3 cm 以内に入ると `OK (press Enter)`**。**`OK` が出てから Enter を押す**（出る前の Enter は、記録されずに 1 行の理由が出て、案内が続く）。**OK でない Enter は記録せず**、1 行（`not recorded: the sheet is … cm from the place …`）が出て、案内が続く。**Enter の時に見えていなければ、`ID 1 is not seen at Enter` で止まる**（終了コード 3。何も書かれない）。入力が尽きたとき（パイプなど）は `the input ended before Enter`（終了コード 2）。
@@ -289,7 +289,7 @@ Enter の後は、これまでどおり（台紙を測り、警告を調べて�
 
 ```bash
 ls $D/s5_spot2.log
-python3 -u tools/camera_auto_run.py id1 --spot 2 --session $D 2>&1 | tee -i $D/s5_spot2.log; echo "exit=${PIPESTATUS[0]}"
+python3 -u tools/camera_auto_run.py id1 --spot 2 --session $D 2>&1 | tee -i $D/s5_spot2.log; rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia $D/s5_spot2.log
 ```
 
 | 終わったことの確かめ方 | 止める条件・次の動き |
@@ -314,7 +314,7 @@ R から始まり R で終わる。
 
 ```bash
 ls $D/s6_auto.log
-python3 -u tools/camera_auto_run.py auto --session $D 2>&1 | tee -i $D/s6_auto.log; echo "exit=${PIPESTATUS[0]}"
+python3 -u tools/camera_auto_run.py auto --session $D 2>&1 | tee -i $D/s6_auto.log; rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia $D/s6_auto.log
 ```
 
 承認の画面で、**一覧**（その場で選ぶ点 14 点 + 足りないときだけ使う 6 点（`auto_session.py:64-65` の `PICK_MAIN_N` = 14、`PICK_TOTAL_N` = 20）。**最後は R → T → R**（R3 も R1 と同じく T から近づき、近づく向きをそろえる。一覧の最後の 3 行が R、T、R）。TCP z がすべて 58 mm 以上（`pose_selection.py:60` の `TCP_Z_MIN` = 0.058 m）。脚の数は、選んだ点で変わる（例（S5）: 32 脚））を見てから Enter（1 回）。
@@ -330,7 +330,7 @@ python3 -u tools/camera_auto_run.py auto --session $D 2>&1 | tee -i $D/s6_auto.l
   0. **腕が R にいるとき**（例: 全部記録済みで、`via_end` の前に止まった、など）は、**T を経由して戻す段（1・2）は要らない**。auto の入口は、腕が R から 0.06 rad 以内かを確かめるだけ（`REFUSED: the arm is not at R` が出なければ、3 へ進む）。
   1. **腕が R から離れているとき**: **腕を支える。** 腕は止まった点にいる。**R から離れているので、T へ戻す**: `python3 -u tools/ik_move_run.py --joints-deg 0 -22 30 83 0 --dry-run`（`--dry-run` を見てから、別に外して実行。`--csv $D/s6_back_t.csv`。拒否されたら RViz で T へ。書く前に `ls`）。
   2. **T から R へ**（段 3a と同じ。R のコマンドは `state.json` の選んだ R、または段 2 の出力から）。`REACHED` か、各関節 0.06 rad 以内の `SHORT`。
-  3. **台紙に触れない。** 同じコマンドをもう一度（ログは `s6_auto_2.log` のように別名。書く前に `ls`）: `python3 -u tools/camera_auto_run.py auto --session $D 2>&1 | tee -i $D/s6_auto_2.log; echo "exit=${PIPESTATUS[0]}"`。最初に `auto goes on after a stop (…); already recorded: [...]` の行が出る。
+  3. **台紙に触れない。** 同じコマンドをもう一度（ログは `s6_auto_2.log` のように別名。書く前に `ls`）: `python3 -u tools/camera_auto_run.py auto --session $D 2>&1 | tee -i $D/s6_auto_2.log; rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia $D/s6_auto_2.log`。最初に `auto goes on after a stop (…); already recorded: [...]` の行が出る。
   4. **承認の一覧には、記録済みの点（とそのための via）は出ない。腕は記録済みの点へ動かない**（決定 N）。残りの点だけを R から回る。**14 点がすべて記録済みなら、一覧は `via_end`（T）、`home_end`（R）の 2 脚だけ**（腕はすでに R にいるので、`home` の脚は無い）。記録済みの点の関節角が、選び直した点と 0.06 rad を超えて違うと `refused: P… was recorded at other joint angles …`（何も動かない。報告）。
   5. 検出できず飛ばした点は、一覧に残り、もう一度撮る。`id0.csv` には記録済みのラベルを書き足さない（同じラベルを 2 回書かない）。R1 は最初のものを使い、R3 と比べる。
   6. 時間は短くなる（記録済みの点の分は動かない）。
@@ -345,7 +345,7 @@ python3 -u tools/camera_auto_run.py auto --session $D 2>&1 | tee -i $D/s6_auto.l
 ```bash
 D=$HOME/so_arm101_check/c4_s5_<日付>     # 端末のいつもの準備のあと
 ls $D/SHA256SUMS_before_rlast.txt $D/s6b_rlast.log   # どちらも「無い」こと（2 回目以降の実行は、前の回のログがあるので、s6b_rlast_2.log のように別名にする）
-python3 -u tools/camera_auto_run.py rlast --session $D 2>&1 | tee -i $D/s6b_rlast.log; echo "exit=${PIPESTATUS[0]}"
+python3 -u tools/camera_auto_run.py rlast --session $D 2>&1 | tee -i $D/s6b_rlast.log; rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia $D/s6b_rlast.log
 diff $D/SHA256SUMS_before_rlast.txt $D/SHA256SUMS.txt
 ```
 
@@ -373,7 +373,7 @@ diff $D/SHA256SUMS_before_rlast.txt $D/SHA256SUMS.txt
 
 ```bash
 ls $D/s7_fit.log
-python3 -u tools/camera_offsets_fit_run.py --csv $D/id0.csv --id1-csv $D/id1.csv 2>&1 | tee -i $D/s7_fit.log; echo "exit=${PIPESTATUS[0]}"
+python3 -u tools/camera_offsets_fit_run.py --csv $D/id0.csv --id1-csv $D/id1.csv 2>&1 | tee -i $D/s7_fit.log; rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia $D/s7_fit.log
 ```
 
 | 終わったことの確かめ方 | 止める条件 |
@@ -389,7 +389,7 @@ python3 -u tools/camera_offsets_fit_run.py --csv $D/id0.csv --id1-csv $D/id1.csv
 ### 段 8. 停止
 
 1. **腕を支える**（R にいる。**出発点へ戻す段は入れない**）。端末 A で **Ctrl-C を 1 回**（S5。トルク OFF で腕が落ちる）。
-2. A の最後の行 `exit=…`（`exit=0` が期待）を貼る。**貼ってから、ps を実行する**。
+2. A の最後の行 `exit=…`（`exit=0` が期待。A のログ `a_arm_launch.log` の最後の行にも残る）を貼る。**貼ってから、ps を実行する**。
 3. A のログに `[deactivate] torque OFF and Lock=1 confirmed (read back) on all joints` と `deactivated. reads=…` の 2 行。`grep -c "clamp: '" $D/a_arm_launch.log` が 0。無ければ、腕を支えて 12 V を切る（S6）。
 4. 端末 B を Ctrl-C で止める（10 秒待って止まらなければ報告。`kill -9`・`pkill`・`killall` はしない）。
 5. 数秒待ってから、端末 D（`--no-daemon` を付ける）:
@@ -456,7 +456,7 @@ ls $D/SHA256SUMS_all.txt
 
 ## 4. 記録
 
-- **置き場所**: `$HOME/so_arm101_check/c4_s5_<日付>/`（`$D`）。ログは `tee -i` と `echo "exit=${PIPESTATUS[0]}"` で残す（上のコマンドのとおり）。
+- **置き場所**: `$HOME/so_arm101_check/c4_s5_<日付>/`（`$D`）。ログは `tee -i` で残し、終了コードは最後の行 `exit=N` として同じログに追記する（`rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia …`。上のコマンドのとおり）。`exit=` の行は、段の終わりに 1 行ずつ。
 - **道具が残すもの**: `state.json`（段、粗い外部パラメータ、R の候補と選んだもの、ID 1 の位置、R の観測、選んだ点と飛ばした点）、`events.log`、`id0.csv`・`id1.csv`・`rstill.csv`（と `.meta.yaml`。C2 の CSV の形式。`rstill.csv` は推定に使われない）、`moves.csv`（`ik_move` の 1 回 1 行）、`SHA256SUMS.txt`。
 - **最後に sha256**（段 8 の 6）。値は報告に貼る。
 - **反映は、この手順の外。**

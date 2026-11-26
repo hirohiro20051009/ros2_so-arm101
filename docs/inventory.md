@@ -4452,3 +4452,13 @@ dc64091 で、`docs/records/camera_c4_s5_results.md`（新規。S5 のデータ 
 - **records 8 節**: 「表を参照する形に直す予定（別の段階）」を「段 4b で済み」に直した（1 行）。
 - **manual から records への参照の行番号（776b76b → 今）**: 45 → 25（止め方の根拠。`docs/records/` のパス付きが 2 件）、36 → 16、103 → 83（この 2 つは `camera_c2_real_check.md` の名前だけで、`docs/records/` の付かない参照）、68 → 48（`zero_offset_apply_real_check.md`、名前だけ）、3 → 3（パス付き）。9e2749c では 3・25・48・178・430。段 3 まで触らない: 3・25・16・48・83（**名前だけの参照は段 3 で直す候補**）。
 - **残り（直していない）**: `docs/manual/large_move_real_check.md` の 94・101 行は、段 4b-2 の前の書き方（`tee` の外の `echo "exit=${PIPESTATUS[0]}"`）のまま（同じ書き方の残り）。段 8 の `(cd $D && sha256sum * > SHA256SUMS_all.txt)` は、`$D` にディレクトリ（`analysis/` など）があると `Is a directory` を出す（候補。今回は触らない）。
+
+## S5 手順書の整理（段 4b-2。2026-11-26）
+
+直前のコミット 0dfe0d9 から、元の書き方を取り出せる。変えたのは `docs/manual/camera_c4_s5_real_check.md` だけ。
+
+- **理由**: `; echo "exit=${PIPESTATUS[0]}"` は `tee` の外にあり、終了コードが端末にしか出なかった。S5 の `:114` の終了コードが、どのログにも残らなかった原因（records の 4.2 節）。
+- **直し方（案 A）**: `cmd 2>&1 | tee -i LOG; rc=${PIPESTATUS[N]}; echo "exit=$rc" | tee -ia LOG`。コマンド行 15 本（A・B の launch、段 1・2・3a・3a の move・3b・4・5-0・5a・5b・6・6 の再開・6b・7）。`printf 'n\n' |` の段 1 だけ `PIPESTATUS[1]`。本文は 4 か所（同名のファイルの行、段 1 の説明、段 8 の A の最後の行、4 章の置き場所）。
+- **試験**（ROS は起動していない。`bash -c` の非対話の bash で、実機の Ctrl-C は使っていない）: 終了 0・`sh -c 'exit 3'`・`printf | sh -c 'read x; exit 5'` の 3 通りで、ログの最後の行が `exit=0`・`exit=3`・`exit=5` になり、端末にも出た。`timeout -s INT 1 sleep 5` は `exit=124`（`timeout` 自身の終了コード。`--preserve-status` では `exit=130`）。**端末の Ctrl-C は、パイプ全体（`tee -i` は無視する）に SIGINT が届くので、`timeout -s INT`（1 つのプロセスだけに送る）とは送り先が違い、この試験では確かめていない**。
+- **同名のログの再利用**: 手順書は、再実行の段ごとに別名にして、書く前に `ls` で無いことを確かめる（`s6_auto_2.log`、`s6b_rlast_2.log`、`s5_spot1_2.log`、`s3_back_t*.log`）。1 つ目の `tee -i` は上書きなので、**同名にすると前の `exit=` の行も消える**（試験で、`exit=3` の入っていたログが 2 回目の実行で `exit=0` の 1 行になった）。追記（`-a`）にはしていない: 追記だと、1 つのログに複数回の実行が混ざる。
+- **残り**: `docs/manual/large_move_real_check.md` の 94・101 行は、古い書き方のまま（同じ書き方の残り）。`servo_real_check.md` などで同じ書き方があるかは、見ていない。
