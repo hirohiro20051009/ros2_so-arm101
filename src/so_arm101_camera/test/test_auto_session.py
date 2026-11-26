@@ -790,6 +790,7 @@ def test_move_legs_stops_at_a_short_over_the_tolerance_and_does_not_call_the_han
     stopped, called, events = _run_move_legs(
         monkeypatch, [_short([0.0, 0.0, 0.0, 0.0, 0.061]), sr.RunResult(sr.EXIT_OK, 'R', None, 1)])
     assert stopped.reason == 'SHORT' and called == []
+    assert stopped.exit_code == ik_move.EXIT_SHORT  # returned as it is: auto and coarse give 4
     assert events[-1].startswith('STOP at P1: SHORT')
 
 
@@ -1485,6 +1486,22 @@ def test_the_skip_refused_flag_is_in_auto_only_and_the_order_of_the_condition_is
     calls = [n for n in ast.walk(coarse) if isinstance(n, ast.Call)
              and getattr(n.func, 'id', '') == 'move_legs']
     assert len(calls) == 1 and len(calls[0].args) == 5 and not calls[0].keywords
+
+
+def test_cmd_auto_and_cmd_coarse_return_the_exit_code_of_the_stopped_move_as_it_is():
+    import ast
+    tool_path = ROOT / 'tools' / 'camera_auto_run.py'
+    tree = ast.parse(tool_path.read_text(encoding='utf-8'))
+    for name in ('cmd_auto', 'cmd_coarse'):
+        func = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == name)
+        stopped = [n for n in ast.walk(func) if isinstance(n, ast.Assign)
+                   and getattr(n.targets[0], 'id', '') == 'stopped'
+                   and getattr(getattr(n.value, 'func', None), 'id', '') == 'move_legs']
+        returns = [ast.unparse(n.value) for n in ast.walk(func)
+                   if isinstance(n, ast.Return) and n.value is not None
+                   and 'stopped' in ast.unparse(n.value)]
+        # the result of move_legs is bound once, and the only return that uses it is its code
+        assert len(stopped) == 1 and returns == ['stopped.exit_code'], name
 
 
 def test_auto_summary_does_not_raise_when_the_line_cannot_be_built(monkeypatch):

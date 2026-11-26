@@ -323,7 +323,7 @@ python3 -u tools/camera_auto_run.py auto --session $D 2>&1 | tee -i $D/s6_auto.l
 
 | 終わったことの確かめ方 | 止める条件 |
 |---|---|
-| `move to P1 (pick)` … `P1: recorded` の行が点ごとに出る。検出できなかった点は `the tag is not seen (skipped)` で飛ばす（予備の点が使われる）。**`P1: SHORT 11.2 mm accepted (every joint within 0.06 rad of the goal, …)` の行は正常**（決定 M。`SHORT` でも各関節が目標から 0.06 rad 以内なら撮影に進む。何回出てもよい。数を控える）。**`--skip-refused` を付けたときだけ、`P7: REFUSED (skipped): START_REFUSED MOVE_TIP_TOO_FAR; detail …; nothing was sent` の行が出てよい**（止まりではない。何も送られていない。`moves.csv` には拒否の 1 行が残る。数と理由を控える）。点の移動が終わると（止まったときも）、まとめの行が 1 行出る（下の表） | `STOP at …`（**その場で止まる。次へ飛ばさない**。`ik_move` の検査が拒否した。**`SHORT` は、0.06 rad を超える関節があるときだけ**。`--skip-refused` で飛ばせるのは、pick・extra の `START_REFUSED`（`BRANCH_SWITCH`・`MOVE_TIP_TOO_FAR`・`MOVE_JOINT_TOO_FAR`）と `PLAN_REFUSED`（`PATH_RANGE`・`PATH_FLOOR`・`DURATION`）だけ。ほかは付けても止まる）、`ARM_MOVED`、`NOT_IN_LIST` |
+| `move to P1 (pick)` … `P1: recorded` の行が点ごとに出る。検出できなかった点は `the tag is not seen (skipped)` で飛ばす（予備の点が使われる）。**`P1: SHORT 11.2 mm accepted (every joint within 0.06 rad of the goal, …)` の行は正常**（決定 M。`SHORT` でも各関節が目標から 0.06 rad 以内なら撮影に進む。何回出てもよい。数を控える）。**`--skip-refused` を付けたときだけ、`P7: REFUSED (skipped): START_REFUSED MOVE_TIP_TOO_FAR; detail …; nothing was sent` の行が出てよい**（止まりではない。何も送られていない。`moves.csv` には拒否の 1 行が残る。数と理由を控える）。点の移動が終わると（止まったときも）、まとめの行が 1 行出る（下の表） | `STOP at …`（**その場で止まる。次へ飛ばさない**。`ik_move` の検査が拒否した。**`SHORT` は、0.06 rad を超える関節があるときだけ（終了コード 4）**。`--skip-refused` で飛ばせるのは、pick・extra の `START_REFUSED`（`BRANCH_SWITCH`・`MOVE_TIP_TOO_FAR`・`MOVE_JOINT_TOO_FAR`）と `PLAN_REFUSED`（`PATH_RANGE`・`PATH_FLOOR`・`DURATION`）だけ。ほかは付けても止まる）、`ARM_MOVED`、`NOT_IN_LIST` |
 | 最後に R → T → R と動き、`r_drift R3 / R1: … mm (ok)`（**R1 と R3 の関節角が 0.0075 rad を超えて違うと `未検査`**。そのときは無効とは数えない。報告）、`ID 1 height drift: … mm (ok)`。**`未検査` ではない** | `session INVALID: CAMERA_MOVED`（R がずれた）または `ID1_MOVED`（2 か所目の ID 1 の高さが 2 mm 超変わった）。**どちらかが出たら推定しない。報告して、新しい `--session` で段 2 から** |
 | `done: N points picked. Next: tools/camera_offsets_fit_run.py --csv … --id1-csv …`、`exit=0`。**N が 7 以上、粗い点を含めて ID 0 が 11 点以上** | `only N poses can be chosen`・`not enough points`（終了コード 3。点が足りない。推定しない。報告） |
 
@@ -339,6 +339,7 @@ python3 -u tools/camera_auto_run.py auto --session $D 2>&1 | tee -i $D/s6_auto.l
 
 - **`summary: unavailable (<例外の型>: <メッセージ>)` の行**: まとめの行の組み立てだけが失敗した印。**止まりではない**（run は続き、点は `state.json` に残る）。報告に書く。
 - **終了コード 3 の見分け方**: `stop START_REFUSED at …` なら、`ik_move` の開始の拒否が止めた（3）。`stop none` で `not enough points …` なら、飛ばした点や見えなかった点が多くて点が足りない（3。`--skip-refused` で飛ばして最後まで行けば、点が足りていれば 0）。`stop none` で最後の確認が見えなかったときも 3（段 6b）。**同じ 3 でも意味が違うので、`stop` の欄と、その後の行で見分ける**。`only N poses can be chosen`（3）は移動の前なので、まとめの行は出ない。
+- **終了コード 4**: `stop SHORT at …` で、0.06 rad を超える関節がある `SHORT` が止めた（`STOP at …: SHORT …` の行と同じ。`ik_move_run` の段 3 の `exit=4` と同じ意味）。止まりの扱いは `STOP at …` と同じ（下の表）。段 2 の `coarse` はまとめの行が無いので、`STOP at …: SHORT …` の行で見分ける。
 - **`the arm is not at R (over 0.06 rad from the nominal R)` の行が出たら**、腕が名目の R から 0.06 rad を超えてずれている。**報告**（表示だけ。道具は止まらない。未検査かどうかは、R1 との比較 0.0075 rad だけで決まる）。
 - **`STOP at …` の後に、同じ `--session` で auto をやり直す**（決定 M・N。条件: `session INVALID` が出ていない。ID 1 の 2 か所と R1・R2 が記録済み）:
   0. **腕が R にいるとき**（例: 全部記録済みで、`via_end` の前に止まった、など）は、**T を経由して戻す段（1・2）は要らない**。auto の入口は、腕が R から 0.06 rad 以内かを確かめるだけ（`REFUSED: the arm is not at R` が出なければ、3 へ進む）。

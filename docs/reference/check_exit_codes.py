@@ -63,5 +63,16 @@ for l in doc:
             if v and int(v) not in alln|{0,1,2}: bad += 1; print('UNDEFINED VALUE', m.group(1), v)
 ln = [l for l in doc if re.search(r'\.(py|cpp|md|log):\d|`:\d+', l)]
 if ln: bad += len(ln); print('LINE NUMBERS', ln)
+# camera_auto_run returns the exit code of a stopped move as it is (a SHORT of ik_move is 4):
+# the doc must list 4 for it, and cmd_auto and cmd_coarse must both return stopped.exit_code
+for l in doc:
+    m = re.match(r'^\| `camera_auto_run\.py` \| ([0-9・]+)', l)
+    if m:
+        if '4' in m.group(1).split('・'): ok += 1
+        else: bad += 1; print('camera_auto_run.py row does not list 4', m.group(1))
+src = (root/'tools/camera_auto_run.py').read_text()
+n = src.count('return stopped.exit_code')
+if n == 2: ok += 1
+else: bad += 1; print('return stopped.exit_code in camera_auto_run.py: expected 2, found', n)
 print('constants checked', ok, 'tool rows', t3, 'problems', bad)
 sys.exit(1 if bad else 0)
