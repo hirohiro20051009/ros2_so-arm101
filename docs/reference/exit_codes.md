@@ -8,7 +8,7 @@
 
 - S5 の手順書（`docs/manual/camera_c4_s5_real_check.md`）は、`rc=${PIPESTATUS[0]}; echo "exit=$rc"` で終了コードを記録する。記録する道具は 3 つ（4 章）。
 - **同じ値でも、道具によって意味が違う**（5 章）。値だけで判断せず、道具の名前とあわせて読む。
-- Ctrl-C は、どの道具でも 130（6 章）。
+- Ctrl-C のとき、130 を返す道具と、Python が SIGINT で終わる道具と、0 で終わるノードがある（3 章の Ctrl-C の列）。**SIGINT で終わる道具は、手順書の形の 1 行で `exit=` がログに残らない**（6 章）。
 
 ## 2. 定数の定義（モジュールごと）
 
@@ -44,38 +44,41 @@
 
 先の 3 つは S5 の手順書が `exit=` を記録する道具（4 章）。
 
-| 道具 | 返す値 | 使うモジュール |
-|---|---|---|
-| `camera_auto_run.py` | 0・2・3・5・130 | 自分の定数（4 は返さない。`auto_session` が `ik_move` の `SHORT` を見分けるのに使う） |
-| `ik_move_run.py` | 0・2・3・4・130 | `step_runner`・`ik_move` |
-| `camera_offsets_fit_run.py` | 0・1・2 | 自分の定数 |
-| `camera_record_run.py` | 0・2・3・5・130 | `record`、`step_runner`（130） |
-| `camera_verify_run.py` | 0・2・3・5・130 | `record`、`step_runner`（130） |
-| `camera_extrinsics_run.py` | 0・2 | `extrinsics` |
-| `diff_mode_run.py` | 0・2・130（`step_runner` の結果の値をそのまま返すので、3 もありうる。**推測**） | `step_runner` |
-| `zero_offset_record_run.py` | 0・2・130 | `zero_offset`、自分の 130 |
-| `zero_offset_fit_run.py` | 0・1・2 | `zero_offset` |
-| `send_joint_delta.py` | 0、文字列の `sys.exit` は 1 | 定数なし。`main` が文字列で終わる |
-| `pose_margin.py` | 0、`xacro` の失敗・`--pose` の誤りは文字列の `sys.exit` で 1 | 定数なし。`urdf_limits`・`main` |
-| `ik_model_check.py` | 0、`RuntimeError` は 1、いずれかの行が許容を超えたら 2 | 定数なし。`main` の `code`（意味は 7 章の推測） |
-| `vr_follow`（ノード） | 0、`RuntimeError`・`ValueError` は 2 | 定数なし。`vr_follow_node.main` の `exit_code` |
+| 道具 | 返す値 | 使うモジュール | Ctrl-C |
+|---|---|---|---|
+| `camera_auto_run.py` | 0・2・3・5・130 | 自分の定数（4 は返さない。`auto_session` が `ik_move` の `SHORT` を見分けるのに使う） | (a) |
+| `ik_move_run.py` | 0・2・3・4・130 | `step_runner`・`ik_move` | (a) |
+| `camera_offsets_fit_run.py` | 0・1・2 | 自分の定数 | (b) |
+| `camera_record_run.py` | 0・2・3・5・130 | `record`、`step_runner`（130） | (a) |
+| `camera_verify_run.py` | 0・2・3・5・130 | `record`、`step_runner`（130） | (a) |
+| `camera_extrinsics_run.py` | 0・2 | `extrinsics` | (b) |
+| `diff_mode_run.py` | 0・2・130（`step_runner` の結果の値をそのまま返すので、3 もありうる。**推測**） | `step_runner` | (a) |
+| `zero_offset_record_run.py` | 0・2・130 | `zero_offset`、自分の 130 | (a) |
+| `zero_offset_fit_run.py` | 0・1・2 | `zero_offset` | (b) |
+| `send_joint_delta.py` | 0、文字列の `sys.exit` は 1 | 定数なし。`main` が文字列で終わる | (b)・未確認（rclpy あり） |
+| `pose_margin.py` | 0、`xacro` の失敗・`--pose` の誤りは文字列の `sys.exit` で 1 | 定数なし。`urdf_limits`・`main` | (b) |
+| `ik_model_check.py` | 0、`RuntimeError` は 1、いずれかの行が許容を超えたら 2 | 定数なし。`main` の `code`（意味は 7 章の推測） | (b)・未確認（rclpy あり） |
+| `vr_follow`（ノード） | 0、`RuntimeError`・`ValueError` は 2 | 定数なし。`vr_follow_node.main` の `exit_code` | 捕まえて 0 で終わる |
+
+**Ctrl-C の列**: (a) = `except KeyboardInterrupt` で捕まえて、自分で 130 を返す。(b) = 捕まえない（`tools/` のコードに `KeyboardInterrupt` が無いことを grep で確かめた）ので、Python が SIGINT で自分を終わらせる（シェルには 130 に見える）。`vr_follow` は `except KeyboardInterrupt: pass` で、`exit_code` が 0 のまま終わる。**(a) の道具で、rclpy が先に SIGINT を処理して `KeyboardInterrupt` が出ないことが無いかは、未確認**（rclpy のある道具は実行していない。`~/so_arm101_check/` のログに `exit=130` は 0 件）。
 
 ## 4. S5 の手順書で使う節（先に並べた 3 つ）
 
-出典は `docs/manual/camera_c4_s5_real_check.md`（コミット 2a5aec3）の見出し。手順書の行は、手順書の中の記録で、ここには置かない。
+出典は `docs/manual/camera_c4_s5_real_check.md`（コミット 2a5aec3）の見出し。手順書の行番号は置かず、節の名前で引く。
 
 | 道具 | 使う節 | `exit=` の意味が手順書に出るもの |
 |---|---|---|
-| `camera_auto_run.py` | 段 1（`coarse`、`n` を流し込む回）・段 2・段 3（`id1 --r-check-only`）・段 4（`rstill`）・段 5（`plan`、`id1 --spot 1・2`）・段 6（`auto`）・段 6b（`rlast`） | `exit=2`（段 1 の `n`）、`exit=3`（段 3 の R の候補）、`exit=0` |
-| `ik_move_run.py` | 段 3（`--dry-run` と本番の移動） | `exit=0`（`REACHED`・`DRY_RUN`）、`exit=4`（`ARRIVAL SHORT`。手順書は、5 つの誤差が基準以内なら続けてよいとする） |
-| `camera_offsets_fit_run.py` | 段 7（推定と表示） | `exit=2`（`result: FAILED (nothing to paste)`） |
+| `camera_auto_run.py`（Ctrl-C は (a)） | 段 1（`coarse`、`n` を流し込む回）・段 2・段 3（`id1 --r-check-only`）・段 4（`rstill`）・段 5（`plan`、`id1 --spot 1・2`）・段 6（`auto`）・段 6b（`rlast`） | `exit=2`（段 1 の `n`）、`exit=3`（段 3 の R の候補）、`exit=0` |
+| `ik_move_run.py`（Ctrl-C は (a)） | 段 3（`--dry-run` と本番の移動） | `exit=0`（`REACHED`・`DRY_RUN`）、`exit=4`（`ARRIVAL SHORT`。手順書は、5 つの誤差が基準以内なら続けてよいとする） |
+| `camera_offsets_fit_run.py`（Ctrl-C は (b)） | 段 7（推定と表示） | `exit=2`（`result: FAILED (nothing to paste)`） |
 
-残りの 10 の道具は、S5 の手順書に出ない（`camera_record_run`・`camera_verify_run`・`camera_extrinsics_run`・`diff_mode_run`・`zero_offset_record_run`・`zero_offset_fit_run`・`send_joint_delta`・`pose_margin`・`ik_model_check`、ノードの `vr_follow`。`grep` で 0 件を確かめた）。
+3 章の残りの 10（`tools/` の 9 本とノードの `vr_follow`）は、S5 の手順書に出ない（`camera_record_run`・`camera_verify_run`・`camera_extrinsics_run`・`diff_mode_run`・`zero_offset_record_run`・`zero_offset_fit_run`・`send_joint_delta`・`pose_margin`・`ik_model_check`、ノードの `vr_follow`。`grep` で 0 件を確かめた）。
 
 ## 5. 値の衝突
 
 - **1**: `zero_offset_fit_run`・`camera_offsets_fit_run` は「引数・読み込みの誤り」。**ほかの道具の引数の誤りは 1 ではなく 2**（下の 2）。`send_joint_delta`・`pose_margin` の文字列の `sys.exit` と、`ik_model_check` の `RuntimeError` も 1。
-- **2**: 「止めた・拒否した」が大半だが、意味の幅が違う。`step_runner` は停止、`record` は拒否または確認なし、`extrinsics`・`camera_offsets_fit_run`・`zero_offset` は検査の不合格、`ik_model_check` は許容の超過。**引数の誤り（argparse の既定）も 2**: `--nosuchflag` を渡すと、`camera_offsets_fit_run`・`zero_offset_fit_run` の 2 つ（`Parser.error` が 1 にしている）以外の 10 の道具は 2 で終わる（確認済み。3 章の全道具で、実行して確かめた）。
+- **2**: 「止めた・拒否した」が大半だが、意味の幅が違う。`step_runner` は停止、`record` は拒否または確認なし、`extrinsics`・`camera_offsets_fit_run`・`zero_offset` は検査の不合格、`ik_model_check` は許容の超過。**引数の誤り（argparse の既定）も 2**: `--nosuchflag` を渡すと、`camera_offsets_fit_run`・`zero_offset_fit_run` の 2 つ（`Parser.error` が 1 にしている）を除く 10 本（`tools/` の 12 本のうち）は 2 で終わる（確認済み。`tools/` の 12 本で実行して確かめた。ノードの `vr_follow` は実行していない）。
+- **2 の中の `ALREADY_AT_GOAL`**: `ik_move_run`（`step_runner` の `EXIT_STOPPED`）は、すでに目標にいて、計画が 1 点だけのとき、何も送らずに `ALREADY_AT_GOAL` で終わり、終了コードは 2。**失敗ではない**。S5 の手順書の段 3 は、この場合を扱っていない（止める条件に `ALREADY_AT_GOAL` が無い）。
 - **3**: `step_runner` は `EXIT_START_REFUSED`（開始の拒否）、`record`・`camera_auto_run` は `EXIT_NOT_SEEN`（タグが見えない）。**意味が違う**。`camera_verify_run` の docstring は、3 を「腕が動いている・タグが古い」と書く。コードで 3 を返す定数は `record.EXIT_NOT_SEEN` で、定数名とドキュメントの文言がずれている（どの検査がどの文言に当たるかは未照合）。
 - **4**: `ik_move_run` の `SHORT` と、`auto_session` の `EXIT_SHORT`（同じ値を保つ）だけ。
 - **5**: `record` と `camera_auto_run` の `EXIT_NO_INPUT`。
@@ -84,9 +87,11 @@
 
 | 値 | いつ | 状態 |
 |---|---|---|
-| 130 | Ctrl-C。道具が `EXIT_INTERRUPTED`（130）を返す。`KeyboardInterrupt` を捕まえない道具は、Python が SIGINT で自分を終わらせ、シェルは 130 と見る | 確認済み: `python3 -c 'raise KeyboardInterrupt'; echo $?` が 130（Python 3.10.12。サブプロセスで見ると returncode は -2 = SIGINT で終了） |
+| 130 | Ctrl-C。(a) の道具が `EXIT_INTERRUPTED`（130）を返す。(b) の道具は、Python が SIGINT で自分を終わらせ、シェルは 130 と見る（`vr_follow` は 0） | 確認済み: `python3 -c 'raise KeyboardInterrupt'; echo $?` が 130（Python 3.10.12。サブプロセスで見ると returncode は -2 = SIGINT で終了） |
 | 137 | 道具が SIGKILL で終わったとき（シェルが 128 + 9 で報告する） | 確認済み: `bash -c 'kill -9 $$'; echo $?` が 137（bash。Python 3.10.12 の環境） |
 | 1 | 文字列の `sys.exit("x")` | 確認済み: `python3 -c 'import sys; sys.exit("x")'; echo $?` が 1（stderr に `x`。Python 3.10.12） |
+
+**Ctrl-C のときに `exit=` がログに残るか（手順書の 1 行の形。実験）**: 対話の bash（`bash --norc --noprofile -i`）を pty の中で動かし、`python3 -u <道具> 2>&1 | tee -i LOG; rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia LOG` を打ち、端末の Ctrl-C と同じに、pty へ `\x03` を書いた（tty のドライバが、前景のプロセスグループ全体へ SIGINT を送る）。bash 5.1.16、Python 3.10.12、3 回とも同じ結果。(a) のダミー（`except KeyboardInterrupt` で `sys.exit(130)`）は、**ログに `exit=130` が残る**。(b) のダミー（捕まえない）は、**`exit=` の行が残らない**（トレースバックだけ。そのあとの次のコマンドは動く。つまり、行の後半だけが捨てられる）。**実際の道具では実行していない**（実機・rclpy を使うため）。(b) の道具では、Ctrl-C のとき `exit=` が残らない、と読む。
 
 **注意（実行の仕方）**: 非対話の bash で、子が SIGINT で死ぬと、bash は「ユーザーが Ctrl-C を打った」と見て、**スクリプトの残りを実行しない**ことがある（Bash ツールでは、`echo $?` まで届かず、全体が 130 で終わった）。確かめるときは、`bash -c '…; echo $?'` の中で実行する（そのときは 130 が出る）。launch 自身の終了コードは、この一覧に入れない。
 

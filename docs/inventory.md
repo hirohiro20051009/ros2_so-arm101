@@ -4592,4 +4592,6 @@ dc64091 で、`docs/records/camera_c4_s5_results.md`（新規。S5 のデータ 
 - argparse の引数エラーの 2 が、道具の「拒否・STOP」の 2 と重なる（12 の道具のうち 10 が 2、`camera_offsets_fit_run`・`zero_offset_fit_run` は 1）。一般リリースの整理で、値を分けるか検討する。
 - 照合スクリプト `docs/reference/check_exit_codes.py`: 道具ごとの「返す値」は、定義済みの値の範囲にあるかだけを見ている（実際に返るかは見ていない）。
 - 他の manual の行番号（`calibration_new_arm_remote.md`・`camera_c4_s5_real_check.md`・`large_move_real_check.md`。件数は上の「その 3」）を、節の名前に直す。**`camera_c4_s5_real_check.md` を先に直す**（実機の手順書で、`stop_procedures.md` と `exit_codes.md` が引いているため）。
+- S5 の手順書: Ctrl-C のとき、`exit=` がログに残らない道具がある（`docs/reference/exit_codes.md` の 6 章。pty の実験で、捕まえない道具は `exit=` の行が残らなかった）。S5 で `exit=` を記録する 3 つのうち、`camera_auto_run`・`ik_move_run` は (a)（残る）、`camera_offsets_fit_run` は (b)（残らない）。案: 手順書に「Ctrl-C したのに `exit=` が無ければ、中断と読む」と 1 行足す、または `camera_offsets_fit_run` に `KeyboardInterrupt` を捕まえて 130 を返す処理を足す（`src/`・`tools/` の変更になるので、承認を待つ）。
+- S5 の手順書の段 3（`ik_move_run`）: すでに目標にいる場合（`ALREADY_AT_GOAL`、`exit=2`、失敗ではない。`tools/ik_move_run.py` の冒頭に書いてある）を、止める条件にも正常の欄にも書いていない（`ARM_MOVED`・`NOT_CONFIRMED`・`PLAN_REFUSED`・`OTHER_GOAL`・`SHORT` の 5 つだけ）。案: 「`ALREADY_AT_GOAL`（`exit=2`）は、すでに R にいる。3b へ進んでよい」と足す。
 
