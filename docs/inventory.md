@@ -4675,3 +4675,13 @@ dc64091 で、`docs/records/camera_c4_s5_results.md`（新規。S5 のデータ 
 - **戻し先**: この段の直前のコミット 96ad48e から取り出せる（変えたのは `auto_session.py`・`test_auto_session.py`・`test_auto_session_static.py` の 3 ファイルだけ。削除なし）。
 - **変えたもの**: `auto_session.py` に名簿の定数（`SKIPPABLE_START_REASONS`・`SKIPPABLE_PLAN_REASONS`・`SKIPPABLE_REASONS`・`SKIP_KINDS`・止める側 4 組）と `may_skip_refused(kind, result)`。どこからも呼ばない（挙動は変わらない）。拒否の経路のコードを ast で集めて名簿と過不足なく照合する静的試験と、非定数の `_Stop` の第 1 引数（今は `bad[0]` の 1 か所）の数を固定する試験を足した。範囲は試験の docstring に書いた。
 - **試験**: 全体 1909 件（96ad48e の 1899 件から camera が +10: 821 → 831。bringup 41・calibration 236・hardware 149・ik 652 は同じ）。失敗 0。1 回目は flake8 の E501 が 3 件（試験の長い行）で落ち、直して流し直した。`build/*/test_results/` だけを消して流した（`build/`・`install/`・`log/` は消していない）。照合 3 本（`check_exit_codes.py` 25 定数 12 行・`check_warnings.py`・`check_integration.py`）OK。
+
+## 「記録して進む」第 3a 段: `ConfirmGate.skip`・`refused_legs`・`summary_line`（2026-11-26。HEAD a35de53 の作業ツリー）
+
+- **戻し先**: この段の直前のコミット a35de53 から取り出せる（変えたのは `auto_session.py`・`test_auto_session.py` の 2 ファイルだけ。削除なし）。
+- **変えたもの**: `ConfirmGate` に `refused_legs` と `skip(index)`（`begin` が最後に受けた番号だけ、かつ `armed > 0` の間だけ受け付け、`armed = 0`・`accepted` から外して `refused_legs` へ。`begin` が `next` を進めるので、次の脚の `begin` の通り方は変わらない。念のための武装解除）、純粋な関数 `summary_line(recorded, this_run, not_seen, refused, not_tried, stop)`。どこからも呼ばない（`camera_auto_run.py` は変えていない。挙動は変わらない）。
+- **試験**: 全体 1919 件（a35de53 の 1909 件から camera が +10: 831 → 841。bringup 41・calibration 236・hardware 149・ik 652 は同じ）。件数は xunit の `<testcase` で数えた（`colcon test-result` は 1993 件・失敗 0・エラー 0・skip 0 と出す。数え方が違う）。`build/*/test_results/` だけを消して流した（`build/`・`install/`・`log/` は消していない）。照合 3 本（`check_exit_codes.py` 25 定数 12 行・`check_warnings.py` 13 定数 23 文言・`check_integration.py` 118 件）OK。
+- **まとめの行の定義**（第 3b で `cmd_auto` が出す）: `recorded` は state 全体（`(N this run)` で今回の分を添える）、`not seen` は今回の分、`refused` は今回拒否で飛ばした点、`not tried` は止まった脚より後の pick・extra の数（止まった脚は stop の欄。不要と判断された予備は数えない）、`stop` は `none` または `<reason> at <label>`。
+- **第 4 段の docs に書くこと**: START_REFUSED の終了コード 3 は `EXIT_NOT_SEEN` と同じ値で衝突している（今回は変えない）。まとめの行の `stop` の欄（`START_REFUSED at …` か `none` か）で見分けられる、と書く。
+- **後の候補**: handler や測定の最中の `KeyboardInterrupt` は `main` まで抜け、まとめの行も state も出ない（今の挙動のまま。変えていない）。
+- **未確認**: 飛ばした後の次の脚で `ALREADY_AT_GOAL` が誘発されるか（腕が名目と違う位置にいるとき）は、確かめていない。

@@ -1157,3 +1157,98 @@ def test_the_names_of_the_skip_list_do_not_overlap_the_stop_names():
     assert not au.STOP_GOAL_ONLY_REASONS & au.STOP_REASONS
     assert not au.STOP_PLAN_OTHER_REASONS & au.STOP_REASONS
     assert not set(au.SKIPPABLE_REASONS) & stop
+
+
+# ------------------------------------------------------ skip of a refused leg (--skip-refused)
+
+A_DEG = (0.0, 0.0, 0.0, 0.0, 0.0)
+B_DEG = (1.0, 0.0, 0.0, 0.0, 0.0)
+C_DEG = (2.0, 0.0, 0.0, 0.0, 0.0)
+
+
+def test_skip_disarms_the_refused_leg_and_records_it():
+    gate = au.ConfirmGate(Io(), legs3())
+    assert gate.begin(0, A_DEG) == 0
+    assert gate.skip(0) is True
+    assert gate.confirm('q', 1.0) == 'no'  # no question is answered 'yes' any more
+    assert gate.accepted == [] and gate.refused_legs == [0]
+    assert gate.rejected == []  # it was not refused by the gate
+
+
+def test_skip_works_after_the_first_question_too_but_not_after_both():
+    gate = au.ConfirmGate(Io(), legs3())
+    assert gate.begin(0, A_DEG) == 0
+    assert gate.confirm('start', 1.0) == 'yes'  # PLAN_REFUSED: only the first one was asked
+    assert gate.skip(0) is True and gate.confirm('send', 1.0) == 'no'
+    sent = au.ConfirmGate(Io(), legs3())
+    assert sent.begin(0, A_DEG) == 0
+    assert [sent.confirm('q', 1.0) for _ in range(2)] == ['yes', 'yes']  # it was sent
+    assert sent.skip(0) is False and sent.accepted == [0] and sent.refused_legs == []
+
+
+def test_a_refused_required_leg_then_the_next_leg_is_accepted():
+    gate = au.ConfirmGate(Io(), legs3())
+    assert gate.begin(0, A_DEG) == 0
+    assert gate.skip(0) is True
+    assert gate.begin(2, C_DEG) == 2  # B is optional; A (required) is behind us, not NOT_IN_LIST
+    assert gate.accepted == [2] and gate.refused_legs == [0]
+    assert [gate.confirm('q', 1.0) for _ in range(3)] == ['yes', 'yes', 'no']
+
+
+def test_skip_takes_only_the_leg_that_begin_accepted_last():
+    gate = au.ConfirmGate(Io(), legs3())
+    assert gate.skip(0) is False  # nothing was accepted
+    assert gate.begin(0, A_DEG) == 0
+    for other in (1, 2, -1, None, '0', 0.0):
+        assert gate.skip(other) is False
+    assert gate.armed == au.ConfirmGate.QUESTIONS  # a refused skip does not disarm
+    assert gate.confirm('q', 1.0) == 'yes'
+    assert gate.accepted == [0] and gate.refused_legs == []
+
+
+def test_skip_twice_is_refused_the_second_time():
+    gate = au.ConfirmGate(Io(), legs3())
+    assert gate.begin(0, A_DEG) == 0
+    assert gate.skip(0) is True and gate.skip(0) is False
+    assert gate.refused_legs == [0]
+
+
+def test_a_skipped_leg_cannot_be_begun_again_and_a_wrong_skip_keeps_the_order_rules():
+    gate = au.ConfirmGate(Io(), legs3())
+    assert gate.begin(0, A_DEG) == 0 and gate.skip(0)
+    assert gate.begin(0, A_DEG) is None  # not behind the legs already accepted
+    assert gate.begin(1, B_DEG) == 1  # the next leg (optional) passes as before
+    jump = au.ConfirmGate(Io(), legs3())
+    assert jump.begin(0, A_DEG) == 0 and jump.skip(0)
+    assert jump.begin(3, A_DEG) is None  # home: C (required) was never accepted or skipped
+
+
+def test_the_gate_without_skip_works_as_before():
+    gate = au.ConfirmGate(Io(), legs3())
+    assert gate.refused_legs == []
+    assert gate.begin(0, A_DEG) == 0 and gate.begin(2, C_DEG) == 2
+    assert gate.accepted == [0, 2]
+
+
+# ------------------------------------------------------------------------------ summary_line
+
+def test_the_summary_line_of_a_run_that_went_to_the_end():
+    assert au.summary_line(14, 14, [], [], 0) == (
+        'summary: 14 recorded (14 this run), 0 not seen, 0 refused, 0 not tried, stop none')
+
+
+def test_the_summary_line_of_a_resumed_run_names_every_point():
+    refused = [('P7', ('MOVE_TIP_TOO_FAR',)), ('P10', ('PATH_RANGE',))]
+    line = au.summary_line(12, 3, ['P3'], refused, 0)
+    assert line == ('summary: 12 recorded (3 this run), 1 not seen (P3), '
+                    '2 refused (P7: MOVE_TIP_TOO_FAR; P10: PATH_RANGE), 0 not tried, stop none')
+
+
+def test_the_summary_line_of_a_stop_says_the_reason_and_the_leg():
+    line = au.summary_line(9, 9, ['P3', 'P4'], [('P8', ('BRANCH_SWITCH', 'MOVE_TIP_TOO_FAR'))], 6,
+                           ('PLAN_FAILED', 'P12'))
+    assert line == ('summary: 9 recorded (9 this run), 2 not seen (P3 P4), '
+                    '1 refused (P8: BRANCH_SWITCH,MOVE_TIP_TOO_FAR), 6 not tried, '
+                    'stop PLAN_FAILED at P12')
+    assert au.summary_line(0, 0, [], [], 0, ('START_REFUSED', 'mid_via_P8')).endswith(
+        'stop START_REFUSED at mid_via_P8')

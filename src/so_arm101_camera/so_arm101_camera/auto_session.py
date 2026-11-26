@@ -557,6 +557,7 @@ class ConfirmGate:
         self.tol_deg = tol_deg
         self.accepted = []  # indices of the legs that were accepted
         self.rejected = []  # q_deg of the moves that were refused
+        self.refused_legs = []  # indices of the legs that were accepted, then refused by ik_move
 
     def begin(self, index, q_deg):
         """Return the index of the accepted leg, or None (then every confirm() is 'no')."""
@@ -572,6 +573,24 @@ class ConfirmGate:
         self.accepted.append(index)
         return index
 
+    def skip(self, index):
+        """
+        Disarm and record the leg that begin() accepted last and that ik_move then refused.
+
+        Return True, or False (nothing is changed). Only the leg that begin() accepted last is
+        taken, and only while a question is still left (armed > 0): a leg that was answered twice
+        was sent. The leg moves from accepted to refused_legs. begin() has already set next, so
+        the next leg passes begin() as before; this only makes sure that no confirm() answers
+        'yes' for the refused leg any more.
+        """
+        if not (isinstance(index, int) and self.accepted and self.accepted[-1] == index
+                and self.armed > 0):
+            return False
+        self.armed = 0
+        self.accepted.pop()
+        self.refused_legs.append(index)
+        return True
+
     def confirm(self, text, timeout):
         if self.armed > 0:
             self.armed -= 1
@@ -582,6 +601,24 @@ class ConfirmGate:
         if name == 'io':
             raise AttributeError(name)
         return getattr(self.io, name)
+
+
+def summary_line(recorded, this_run, not_seen, refused, not_tried, stop=None):
+    """
+    Return the line that says how the moves of auto ended (it is written in every run).
+
+    recorded: the points recorded in the session (a resumed run counts the earlier ones too);
+    this_run: how many of them this run recorded; not_seen: the labels (this run); refused:
+    [(label, codes)] the points that were skipped after a refusal (this run); not_tried: the
+    points (pick, extra) after the leg that stopped the run; stop: None, or (reason, label).
+    """
+    seen = f'{len(not_seen)} not seen' + (f' ({" ".join(not_seen)})' if not_seen else '')
+    refused_text = f'{len(refused)} refused' + (
+        ' (' + '; '.join(f'{label}: {",".join(codes)}' for label, codes in refused) + ')'
+        if refused else '')
+    stop_text = 'none' if stop is None else f'{stop[0]} at {stop[1]}'
+    return (f'summary: {recorded} recorded ({this_run} this run), {seen}, {refused_text}, '
+            f'{not_tried} not tried, stop {stop_text}')
 
 
 # ------------------------------------------------------------------------------ choices
