@@ -15,7 +15,7 @@ find_package(yaml-cpp REQUIRED)
 # Add the include directory for the header file
 include_directories(include)
 
-# Feetech STS3215 を直接読む SystemInterface（読み取り専用）。LeRobot には依存しない（基準の値・式は LeRobot 0.4.2 由来。docs/third_party.md）。
+# Feetech STS3215 を直接読む SystemInterface（読み取り専用）。LeRobot には依存しない（基準の値・式は LeRobot 0.4.2 由来。docs/reference/third_party.md）。
 add_library(so_arm101_sts3215 SHARED
   src/serial_port.cpp
   src/sts3215_bus.cpp

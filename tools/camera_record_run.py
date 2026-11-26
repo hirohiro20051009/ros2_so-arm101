@@ -9,7 +9,7 @@
 
 購読するのは /joint_states、/detections、/tf（タグの位置と向き）と、新しい CSV のときだけ
 camera_info と /tf_static。CSV と meta を書くのは so_arm101_camera.record の write_point だけで、
-この道具は open を使わない。腕を動かすのは tools/ik_move_run.py（docs/camera_stage_plan.md の 8 章）。
+この道具は open を使わない。腕を動かすのは tools/ik_move_run.py（docs/design/camera_stage_plan.md の 8 章）。
 終了コード: 0 成功、2 拒否または確認なし、3 タグが見えない、5 入力なし、130 Ctrl-C。
 """
 

@@ -26,7 +26,7 @@ SO-ARM101 統合ランチャー（ルート名前空間）。
   mock:=false        : 実機（Sts3215System。STS3215 を直接制御。LeRobot を使わない）
                        read_only:=true (既定) は読み取り専用で、サーボのレジスタには書き込まない。
                        書き込みモード（トルク ON。腕が動く）は read_only:=false を明示したときだけ
-                       （手順は docs/feetech_write_check.md）
+                       （手順は docs/manual/feetech_write_check.md）
 
 宣言していない引数（打ち間違いや、削除した hardware 引数など）が渡されたら、どのノードも起動する前に
 エラーで止まる（_check_launch_arguments。LaunchDescription の最初の動作）。
@@ -144,7 +144,7 @@ def generate_launch_description():
         DeclareLaunchArgument(
             "read_only", default_value="true", choices=["true", "false"],
             description="true=読み取り専用（既定）/ false=書き込みモード（トルク ON。腕が動く。"
-            "read_only:=false を明示したときだけ有効。手順は docs/feetech_write_check.md）",
+            "read_only:=false を明示したときだけ有効。手順は docs/manual/feetech_write_check.md）",
         )
     )
     ld.add_action(

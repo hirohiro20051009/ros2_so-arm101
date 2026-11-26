@@ -19,7 +19,9 @@
 # SOFTWARE.
 
 """
-Steps of "move, stop, measure" around the differential mode (P5; docs/analytic_diff_plan.md 7.14).
+Steps of "move, stop, measure" around the differential mode.
+
+(P5; docs/design/analytic_diff_plan.md 7.14)
 
 This module has no ROS, no clock of its own and no I/O: the caller supplies an `io` object (the
 inputs, the time, the confirmation, the status of the actions) and a `sender` (the destination:

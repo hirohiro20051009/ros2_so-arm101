@@ -19,7 +19,7 @@
 # SOFTWARE.
 
 """
-Choice of the poses of ID 0 (C4, docs/camera_c4_relative_plan.md 3).
+Choice of the poses of ID 0 (C4, docs/design/camera_c4_relative_plan.md 3).
 
 Pure functions (numpy only). Nothing here moves the arm, opens the camera or touches a file. The
 tool of S3 will call these functions; the offline study (scratch scripts gate1.py, gate2b.py of

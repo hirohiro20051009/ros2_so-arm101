@@ -5,7 +5,7 @@
 
 何も書かない（yaml・CSV・meta・サーボのどれも）。合格したときだけ、承認のあとで手で貼る行
 （zero_offset_deg の新しい値と、camera_extrinsics.yaml の中身）を表示する。ROS は使わない。
-計算は so_arm101_camera.joint_offsets（docs/camera_c4_relative_plan.md）。
+計算は so_arm101_camera.joint_offsets（docs/design/camera_c4_relative_plan.md）。
 
 --csv: ID 0 の記録（C2 の CSV の形式。label は、粗い点が C で始まり、R の観測が R で始まり
 （R1 が当てはめに入り、R2 以降はセッションの検査だけに使う）、それ以外が選んだ点）。

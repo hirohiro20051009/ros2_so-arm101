@@ -648,7 +648,7 @@ TEST(DesignLimits, StepLimitCoversTheWorstCaseTrajectoryStep)
     << "max_joint_speed*limit_window_s must cover 1.2 * max_velocity * 2 / update_rate (" << needed << " rad)";
 }
 
-// ---- バス層の修正（docs/bus_layer_fix_plan.md）: 失敗時の待ち（最大 10 ms）が制御周期（約 20 ms）に与える影響の測定
+// ---- バス層の修正（docs/design/bus_layer_fix_plan.md）: 失敗時の待ち（最大 10 ms）が制御周期（約 20 ms）に与える影響の測定
 // 1 サイクル = read + write。毎サイクルに故障を注入し、所要時間と「20 ms を超えたサイクルの数」を出す。
 namespace
 {

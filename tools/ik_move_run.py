@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""解析 IK で関節の目標を出し、MoveIt に計画だけさせて、検査した軌道を実行する（大きな移動。docs/large_move_plan.md）。
+"""解析 IK で関節の目標を出し、MoveIt に計画だけさせて、検査した軌道を実行する（大きな移動。docs/design/large_move_plan.md）。
 
   # 何も送らない（クライアントも作らない）。読み取り専用の起動でも動く（desired は無くてよい）
   python3 tools/ik_move_run.py --dry-run --goal 0.200 0.000 0.060

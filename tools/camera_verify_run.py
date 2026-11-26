@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""C4 の独立した確認（docs/camera_stage_plan.md 9.2 と 2026-11-19 の注記、inventory.md の C4-0）。
+"""C4 の独立した確認（docs/design/camera_stage_plan.md 9.2 と 2026-11-19 の注記、inventory.md の C4-0）。
 
 腕には何も送らない。シリアルもカメラも開かない。購読するのは /joint_states と
 /arm_controller/controller_state だけ（TF は tf2_ros の listener で読む）。CSV は so_arm101_camera.record の

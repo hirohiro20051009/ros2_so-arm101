@@ -6,7 +6,7 @@
 // 公開する書き込みは用途別の関数だけ。任意アドレス・任意値の汎用 write は公開しない
 // （レジスタと値の範囲を関数ごとに固定する）。EEPROM に書くのは write_servo_setting() の allow-list
 // （P/I/D、Return_Delay_Time、gripper の 3 項目）だけで、Operating_Mode は書けない。
-// パケット形式は scservo_sdk（protocol_packet_handler.py の writeTxRx / syncWriteTxOnly）と同じ。出典は docs/third_party.md。
+// パケット形式は scservo_sdk（protocol_packet_handler.py の writeTxRx / syncWriteTxOnly）と同じ。出典は docs/reference/third_party.md。
 #pragma once
 
 #include <vector>

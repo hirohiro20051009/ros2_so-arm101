@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""1 つの関節だけを、今の位置から delta [rad] だけ、ゆっくり動かす（docs/feetech_write_check.md の W1〜W3 用）。
+"""1 つの関節だけを、今の位置から delta [rad] だけ、ゆっくり動かす（docs/manual/feetech_write_check.md の W1〜W3 用）。
 
   python3 tools/send_joint_delta.py wrist_roll 0.2 --seconds 4
   python3 tools/send_joint_delta.py gripper 0.3 --seconds 3

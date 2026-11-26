@@ -8,7 +8,7 @@
 // read_only:=true のドライバはこのクラスだけを生成する。
 //
 // パケット形式・命令コード・レジスタ表は LeRobot 0.4.2 (Apache-2.0, Copyright 2024 The
-// HuggingFace Inc. team) が使う Feetech の仕様に基づく。出典は docs/third_party.md。
+// HuggingFace Inc. team) が使う Feetech の仕様に基づく。出典は docs/reference/third_party.md。
 //   lerobot/motors/feetech/tables.py        STS_SMS_SERIES_CONTROL_TABLE, STS_SMS_SERIES_ENCODINGS_TABLE
 //   scservo_sdk/protocol_packet_handler.py  txPacket / rxPacket / syncReadTx
 //   scservo_sdk/scservo_def.py              INST_*, BROADCAST_ID

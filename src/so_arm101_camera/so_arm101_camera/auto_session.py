@@ -19,7 +19,7 @@
 # SOFTWARE.
 
 """
-The pure part of the C4 automatic session (S3; docs/camera_c4_relative_plan.md 5.2).
+The pure part of the C4 automatic session (S3; docs/design/camera_c4_relative_plan.md 5.2).
 
 No ROS and no clock. tools/camera_auto_run.py (coarse / id1 / auto) calls these functions; the arm
 is moved only by so_arm101_ik.ik_move.MoveLoop, whose checks are not touched. What is here:

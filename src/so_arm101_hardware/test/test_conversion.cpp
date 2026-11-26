@@ -336,7 +336,7 @@ TEST(InverseConversion, HardwareLimitsAreInsideTheLimitsOfTheYaml)
   }
 }
 
-// ---- 角度の補正値 zero_offset_deg（J1。docs/joint_offset_plan.md）----
+// ---- 角度の補正値 zero_offset_deg（J1。docs/design/joint_offset_plan.md）----
 namespace
 {
 constexpr double kDegToRad = kPi / 180.0;

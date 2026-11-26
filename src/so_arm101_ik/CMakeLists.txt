@@ -8,7 +8,7 @@ find_package(ament_cmake_python REQUIRED)
 # vr_follow_node.py (the VR follow node, P6) uses ROS.
 ament_python_install_package(${PROJECT_NAME})
 
-# The VR follow node, its launch file and parameters (P6; docs/p6_plan.md).
+# The VR follow node, its launch file and parameters (P6; docs/design/p6_plan.md).
 install(PROGRAMS scripts/vr_follow DESTINATION lib/${PROJECT_NAME})
 install(DIRECTORY launch config DESTINATION share/${PROJECT_NAME})
 

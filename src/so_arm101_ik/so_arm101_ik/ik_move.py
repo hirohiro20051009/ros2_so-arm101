@@ -19,7 +19,9 @@
 # SOFTWARE.
 
 """
-Large move (docs/large_move_plan.md): the analytic IK gives a joint goal, MoveIt only plans it.
+Large move: the analytic IK gives a joint goal, MoveIt only plans it.
+
+(docs/design/large_move_plan.md)
 
 This module has no ROS, no clock of its own and no I/O: the caller supplies an `io` object (the
 inputs, the time, the confirmation, the status of the actions) and a `sender` (MoveIt: plan only,
@@ -27,7 +29,7 @@ then execute the checked trajectory). MoveLoop only decides; it never sends anyt
 Units: m, rad, s (the command line uses degrees and the module converts at the entrance).
 Joint order: shoulder_pan, shoulder_lift, elbow_flex, wrist_flex, wrist_roll.
 
-Rules that this module keeps (docs/large_move_plan.md):
+Rules that this module keeps (docs/design/large_move_plan.md):
 - The goal is checked from q only: the strict joint range and a margin from its ends, the floor
   (0.048 m), the radial distance, abs(D), the elbow branch of the measured pose, and the size of
   the move (the tip, every joint). The measured tip must be above the measured floor (0.045 m).
@@ -53,7 +55,7 @@ from . import step_runner as sr
 JOINT_NAMES = dm.JOINT_NAMES
 _CONFIG = dm.DiffModeConfig()
 
-# Size of a move (docs/large_move_plan.md 3.4; guesses: they stop a mistyped target)
+# Size of a move (docs/design/large_move_plan.md 3.4; guesses: they stop a mistyped target)
 MAX_TIP_MOVE = 0.15  # m, abs(FK(q_goal) - FK(q_meas))
 MAX_JOINT_MOVE = 1.0  # rad, abs(q_goal - q_meas) of every joint
 MAX_ANGLE_DEG = 180.0  # the limit of an angle that is typed in degrees
@@ -62,17 +64,17 @@ MAX_ANGLE_DEG = 180.0  # the limit of an angle that is typed in degrees
 GOAL_FLOOR = _CONFIG.floor_z  # m, the goal (diff_mode.py floor_z)
 PATH_FLOOR = _CONFIG.measured_floor_z  # m, the start and every point of the plan
 
-# The plan (docs/large_move_plan.md 3.5, 4, 8)
+# The plan (docs/design/large_move_plan.md 3.5, 4, 8)
 FIRST_DESIRED_TOL = _CONFIG.max_windup  # rad: the bound of the wind-up of the differential mode
 MAX_PLAN_DURATION = 20.0  # s (guess)
 PATH_STEP = 0.01  # rad (guess): the spacing of the points where a plan is checked
 LIMIT_ROUNDING = dm.LIMIT_ROUNDING  # rad
 
-# Right before the send (docs/large_move_plan.md 5)
+# Right before the send (docs/design/large_move_plan.md 5)
 RECHECK_MEAS_TOL = sr.STOP_TOL  # rad
 RECHECK_DESIRED_TOL = sr.DESIRED_TOL_DIRECT  # rad
 
-# Arrival (docs/large_move_plan.md 6)
+# Arrival (docs/design/large_move_plan.md 6)
 REACHED_MM = 10.0  # mm, the policy of the user (about 1 cm)
 BAND_MM = _CONFIG.deadband_enter * 1000.0  # mm, the dead band of the differential mode
 EXIT_SHORT = 4
@@ -349,7 +351,9 @@ class MovePlanCheck:
 def check_plan(points, joint_names, q_goal, q_desired, q_meas, tolerance=sr.MOVEIT_TOLERANCE,
                max_duration=MAX_PLAN_DURATION):
     """
-    Check a trajectory that MoveIt planned, before it is executed (docs/large_move_plan.md 4).
+    Check a trajectory that MoveIt planned, before it is executed.
+
+    (docs/design/large_move_plan.md 4)
 
     It is check_planned_trajectory() of the differential mode with the first point compared with
     the desired at FIRST_DESIRED_TOL (the arm stops short of the desired; 0.005 would refuse it

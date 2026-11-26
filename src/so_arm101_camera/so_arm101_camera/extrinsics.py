@@ -25,7 +25,7 @@ Pure code: no ROS, no clock of its own. It reads the CSV and the meta file writt
 and computes everything from them. The only writes are in write_outputs (the extrinsics file and
 its record), which never overwrites without force and never writes a file that failed the checks.
 
-Every limit below is a guess (推測) until the first run; see docs/camera_stage_plan.md (9.1).
+Every limit below is a guess (推測) until the first run; see docs/design/camera_stage_plan.md (9.1).
 """
 
 import csv
@@ -47,7 +47,7 @@ from . import tag_mount as tm
 
 # Row selection (all rows that satisfy every condition are used).
 CAM_N_MIN = 10  # frames kept per point (推測: about 2/3 of the 15 asked for)
-INCIDENCE_MAX_DEG = 60.0  # same as the study of the points (docs/camera_pose_study.md)
+INCIDENCE_MAX_DEG = 60.0  # same as the study of the points (docs/design/camera_pose_study.md)
 CAM_STD_MAX_M = 0.001  # m, on each axis (推測)
 GROUP_DISTANCE_M = 0.010  # m, rows this close are left out together in the leave-one-out (推測)
 
@@ -57,7 +57,7 @@ RMS_MAX_M = 0.005  # the old warning of cal_to_tf.py:169 (推測)
 LOO_MAX_M = 0.008  # (推測)
 SCALE_WARN = 0.01  # |scale - 1| over this is a warning, the result is still accepted
 SCALE_FAIL = 0.05  # |scale - 1| over this fails (user decision of 2026-11-17)
-S_MIN_MIN_M = 0.025  # docs/camera_pose_study.md 3.3 (推測)
+S_MIN_MIN_M = 0.025  # docs/design/camera_pose_study.md 3.3 (推測)
 
 EXIT_OK = 0
 EXIT_FAIL = 2  # the checks failed or something refused: nothing was written

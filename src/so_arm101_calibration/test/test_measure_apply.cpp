@@ -289,7 +289,7 @@ TEST(Measure, CommErrorsWhileRecordingAreTolerated)
   EXPECT_EQ(ms.run(&m, &text), kExitOk) << text;
 }
 
-// 上の試験の決定的な版（docs/bus_layer_fix_plan.md の 4 章の 5）。id 1 の応答を 3 回壊し、id 2〜6 の応答を
+// 上の試験の決定的な版（docs/design/bus_layer_fix_plan.md の 4 章の 5）。id 1 の応答を 3 回壊し、id 2〜6 の応答を
 // 1.5 ms 遅らせる（失敗の「後」に着く）。pty のスケジューリングの偶然に頼らず、古い応答が必ず残る。
 TEST(Measure, CommErrorsWhileRecordingAreToleratedWithDelayedReplies)
 {
@@ -1183,7 +1183,7 @@ TEST(ApplyZeroOffset, TheHeaderCommentNamesBothCalibrations)
   ApplyRig t;
   const std::string text = render_calibration_yaml(t.yaml, t.m, "B.json", "M.json", "2026-11-16T00:00:00");
   const std::string head = text.substr(0, text.find("schema_version:"));
-  EXPECT_NE(head.find("# zero_offset_deg は オフセットキャリブ（zero-offset calibration。docs/zero_offset_calib_plan.md）の値。\n"),
+  EXPECT_NE(head.find("# zero_offset_deg は オフセットキャリブ（zero-offset calibration。docs/design/zero_offset_calib_plan.md）の値。\n"),
     std::string::npos) << head;
   EXPECT_NE(head.find("# center・min・max・eeprom などは センターキャリブ（so_arm101_calib measure・apply）の値。\n"),
     std::string::npos) << head;

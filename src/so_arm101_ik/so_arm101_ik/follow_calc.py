@@ -19,7 +19,7 @@
 # SOFTWARE.
 
 """
-Pure computation of the VR follow node (P6; docs/p6_plan.md).
+Pure computation of the VR follow node (P6; docs/design/p6_plan.md).
 
 No ROS, no clock, no I/O. Units: m, rad, s (the configuration of angles that people type is in
 degrees: *_deg). Joint order: shoulder_pan, shoulder_lift, elbow_flex, wrist_flex, wrist_roll.
@@ -62,7 +62,7 @@ GRIPPER_LOWER = 0.0  # rad. The driver clamps below the calibrated minimum (raw 
 GRIPPER_UPPER = 1.74533  # rad (URDF upper limit)
 
 SCALE_MAX = 3.0
-FLOOR_SAFE = 0.045  # m: the floor of the arm that can move (docs/p6_plan.md)
+FLOOR_SAFE = 0.045  # m: the floor of the arm that can move (docs/design/p6_plan.md)
 FLOOR_MIN = 0.01  # m: lower floors only for an arm that cannot move (the node checks read_only)
 SINGULAR_EPS = 1e-3  # the in-plane part of the tool axis below which the pitch is undefined
 THETA_ITERATIONS = 4
@@ -196,7 +196,8 @@ class FollowConfig:
     """Values of the follower (every value is provisional; the checks of the constructor)."""
 
     scale: float = 1.0
-    rate_hz: float = 10.0  # b0: 20 Hz makes 0.1 rad jumps of the controller (docs/p6_plan.md 7)
+    rate_hz: float = 10.0  # b0: 20 Hz makes 0.1 rad jumps of the controller
+    # (docs/design/p6_plan.md 7)
     point_time_s: float = 0.08  # time_from_start of the one point (b0)
     max_joint_speed: float = 0.5  # rad/s of the tick (the real limit; the driver cap is a net)
     jump_pos: float = 0.05  # m, in the space of the target

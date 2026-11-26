@@ -623,7 +623,8 @@ class RecordLoop:
 
 
 # ------------------------------------------------------------------ C4: verification (pure)
-# docs/camera_stage_plan.md (the notes of 2026-11-19) and docs/inventory.md "C4-0". Nothing here
+# docs/design/camera_stage_plan.md (the notes of 2026-11-19) and docs/inventory.md "C4-0".
+# Nothing here
 # touches the world. The angles that go in are the ones of /joint_states, which the driver has
 # already corrected by zero_offset_deg: NO function below takes a zero offset (it would be applied
 # twice). The only delta is the estimate of estimate_delta(), which is an output.

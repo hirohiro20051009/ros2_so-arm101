@@ -3,7 +3,7 @@
 
 センターキャリブ（so_arm101_calib measure・apply）ではない。読み取り専用で、購読するのは
 /joint_states だけ。腕・サーボ・カメラには何も送らず、シリアルポートも開かない。
-腕はトルク OFF の読み取り専用の起動（ユーザーが実施。docs/zero_offset_calib_plan.md 7.5）で、
+腕はトルク OFF の読み取り専用の起動（ユーザーが実施。docs/design/zero_offset_calib_plan.md 7.5）で、
 手で動かして先端を机にそっと当てる。
 
   python3 tools/zero_offset_record_run.py --csv ~/so_arm101_check/zero_offset_NEW/zero.csv \

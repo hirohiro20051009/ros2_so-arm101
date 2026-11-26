@@ -21,7 +21,8 @@
 """
 Simultaneous fit of the camera extrinsics and the zero-offset increments (C4).
 
-The plan is docs/camera_c4_relative_plan.md. Pure functions (numpy only): nothing is read from or
+The plan is docs/design/camera_c4_relative_plan.md. Pure functions (numpy only): nothing is
+read from or
 written to a file here and nothing is sent.
 
 Model. The tag of ID 0 is seen by the camera at ``cam`` (optical frame) and computed by the forward
@@ -58,7 +59,8 @@ FIT_JOINTS = ('shoulder_lift', 'elbow_flex', 'wrist_flex')
 Q_INDEX = {'shoulder_pan': 0, 'shoulder_lift': 1, 'elbow_flex': 2, 'wrist_flex': 3,
            'wrist_roll': 4}
 
-# Targets and gates (docs/camera_c4_relative_plan.md 6; numbers are guesses, S4 revises them).
+# Targets and gates (docs/design/camera_c4_relative_plan.md 6; numbers are guesses,
+# S4 revises them).
 SD_TARGET_DEG = {'shoulder_lift': 0.5, 'elbow_flex': 0.5, 'wrist_flex': 1.5}
 MIN_ID0 = 11  # coarse points included
 MIN_PICKS = 7  # points chosen in place

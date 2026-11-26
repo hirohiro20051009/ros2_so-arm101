@@ -186,7 +186,7 @@ def fixture_is_stale(meta, urdf_text):
         return None
     return (f'the fixture is stale: urdf_sha256 is {meta.get("urdf_sha256")} but the installed '
             f'URDF is {actual}. Record it again (mock launch, see '
-            f'docs/analytic_diff_plan.md 7.11): '
+            f'docs/design/analytic_diff_plan.md 7.11): '
             f'python3 tools/ik_model_check.py --record-fixture '
             f'src/so_arm101_ik/test/data/moveit_fk.csv --overwrite')
 

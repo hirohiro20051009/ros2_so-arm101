@@ -19,7 +19,7 @@
 # SOFTWARE.
 
 """
-VR follow node (P6; docs/p6_plan.md): a thin ROS shell around follow_machine.Follower.
+VR follow node (P6; docs/design/p6_plan.md): a thin ROS shell around follow_machine.Follower.
 
 Input : sensor_msgs/Joy (buttons) and geometry_msgs/PoseStamped (the hand, base_link or a frame
         that TF can turn into base_link).
@@ -67,7 +67,8 @@ STATUS_TOPIC = '/vr_follow/status'
 GRIPPER_ACTION = '/gripper_controller/gripper_cmd'
 JOINT_STATES = '/joint_states'
 CONTROLLER_STATE = '/arm_controller/controller_state'
-# Goals of these actions (another user of the controller) stop the follow (docs/p6_plan.md 2-4).
+# Goals of these actions (another user of the controller) stop the follow
+# (docs/design/p6_plan.md 2-4).
 STATUS_TOPICS = (
     '/arm_controller/follow_joint_trajectory/_action/status',
     '/move_action/_action/status',

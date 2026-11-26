@@ -3,7 +3,7 @@
 
 センターキャリブ（so_arm101_calib measure・apply）ではない。表示だけで、何も書かない
 （yaml・CSV・meta・サーボのどれも）。合格したときに表示される「貼る行」を、ユーザーの承認のあとで
-手で yaml に入れる（docs/zero_offset_calib_plan.md 6.1）。ROS は使わない。
+手で yaml に入れる（docs/design/zero_offset_calib_plan.md 6.1）。ROS は使わない。
 
   python3 tools/zero_offset_fit_run.py zero_offset_YYYYMMDD.csv [--exclude P3#2]
 

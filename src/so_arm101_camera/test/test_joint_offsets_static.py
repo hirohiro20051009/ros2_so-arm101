@@ -91,4 +91,4 @@ def test_the_tool_has_no_option_that_writes():
 
 def test_the_guessed_gates_of_joint_offsets_say_so_in_the_docstring_or_the_plan():
     text = SOURCES['joint_offsets.py'].read_text(encoding='utf-8')
-    assert 'guesses' in text and 'docs/camera_c4_relative_plan.md' in text
+    assert 'guesses' in text and 'docs/design/camera_c4_relative_plan.md' in text

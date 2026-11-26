@@ -36,7 +36,8 @@ SAMPLES = 20  # samples averaged for one record (about 1 s; 推測)
 TARGET_X_TOL_MM = 10.0
 TARGET_EPS_TOL_DEG = 5.0
 REPEATS = 2
-# The poses of the plan: (target elevation deg, target x mm).  docs/zero_offset_calib_plan.md 5.2.
+# The poses of the plan: (target elevation deg, target x mm).
+# docs/design/zero_offset_calib_plan.md 5.2.
 # The targets are of the REAL arm (true angles).  The tool compares them with the state plus the
 # expected offset (--expected-offset), which is only a guide for the hand; the fit never sees it.
 POSES = {'P1': (90.0, 100.0), 'P2': (90.0, 300.0), 'P3': (70.0, 150.0), 'P4': (50.0, 250.0)}

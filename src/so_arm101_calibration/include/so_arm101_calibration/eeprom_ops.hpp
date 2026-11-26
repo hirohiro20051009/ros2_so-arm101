@@ -17,7 +17,7 @@
 namespace so_arm101_calibration
 {
 
-/// 終了コード（計画 docs/stage2c_plan.md 2 章）。
+/// 終了コード（計画 docs/design/stage2c_plan.md 2 章）。
 enum ExitCode
 {
   kExitOk = 0,           // 全成功

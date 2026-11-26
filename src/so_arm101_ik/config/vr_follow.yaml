@@ -1,4 +1,4 @@
-# VR 追従ノード（vr_follow）のパラメータ。値はすべて暫定（docs/p6_plan.md）。
+# VR 追従ノード（vr_follow）のパラメータ。値はすべて暫定（docs/design/p6_plan.md）。
 # 実行中に変えられるのは scale だけ（ros2 param set /vr_follow scale 0.5）。ほかは起動し直す。
 # 値の範囲は follow_calc.FollowConfig が検査する（範囲外ならノードは起動しない）。
 # 0 で無効にできるもの: ik_jump（C1）、max_lag（C2）、max_tracking_error（C3）、joy_timeout_s（C4）。
@@ -6,7 +6,7 @@ vr_follow:
   ros__parameters:
     # --- 動き
     scale: 1.0                 # 腕の目標の位置 = 腕の基準 + scale × (入力 − 入力の基準)。(0, 3]
-    rate_hz: 10.0              # 1 点を送る周期。20 Hz は不可（docs/p6_plan.md 7）
+    rate_hz: 10.0              # 1 点を送る周期。20 Hz は不可（docs/design/p6_plan.md 7）
     point_time_s: 0.08         # 1 点の time_from_start [s]
     max_joint_speed: 0.5       # 各関節の速さの上限 [rad/s]（ドライバの 1 周期の上限は安全網）
     input_rotation_rpy_deg: [0.0, 0.0, 0.0]   # VR の軸を base_link に合わせる回転 [度]（roll pitch yaw）

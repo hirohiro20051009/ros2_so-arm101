@@ -6,7 +6,7 @@ This is NOT the center calibration (center/min/max are decided by so_arm101_cali
 The tip of the fixed jaw is put on the desk in several poses with the torque off, and the joint
 angles of
 those touches give the deltas.  True angle = measured angle + delta
-(docs/zero_offset_calib_plan.md).
+(docs/design/zero_offset_calib_plan.md).
 
 Model of one touch: the lowest vertex of the fixed jaw (the visual meshes of gripper_link) is at
 the height h

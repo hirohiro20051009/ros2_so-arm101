@@ -19,7 +19,7 @@
 # SOFTWARE.
 
 """
-State machine of the VR follow node (P6; docs/p6_plan.md).
+State machine of the VR follow node (P6; docs/design/p6_plan.md).
 
 No ROS, no clock of its own and no I/O: the node calls Follower.update() once per tick with the
 time and the latest inputs, and sends what the returned Output says. The machine only decides.

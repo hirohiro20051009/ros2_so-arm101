@@ -184,7 +184,7 @@ def test_an_unreachable_target_is_refused():
 
 def test_a_goal_outside_the_joint_range_is_refused_in_two_steps():
     # +z with the pitch kept: wrist_flex runs out first (the strict range at +28.5 mm, the
-    # margin of 0.02 rad at +25.6 mm; docs/analytic_diff_plan.md 7.12.4)
+    # margin of 0.02 rad at +25.6 mm; docs/design/analytic_diff_plan.md 7.12.4)
     z0 = ik.fk(T_Q)[0]
     far = _reasons(q_meas=T_Q, goal=tuple(z0 + np.array([0.0, 0.0, 0.040])))
     assert 'JOINT_LIMIT' in far
