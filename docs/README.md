@@ -70,6 +70,7 @@ docs を「今も正しいように保守する文書」と「書いた時点の
 | [camera_c2_real_check.md](records/camera_c2_real_check.md) | 実機確認手順: カメラの段 C2（腕を動かして 13 点を記録する） |
 | [camera_c4_real_check.md](records/camera_c4_real_check.md) | C4 の実機の手順（机の ID 1 と定規による独立した確認） |
 | [camera_c4_relative_real_check.md](records/camera_c4_relative_real_check.md) | C4 の新しい計画の実機の確認（会場・家。S4 の手順書） |
+| [camera_c4_s5_results.md](records/camera_c4_s5_results.md) | C4 の S5（2026-11-25、家）の結果の記録（fit は FAILED。時刻・版・ファイル・校正値） |
 | [camera_real_check.md](records/camera_real_check.md) | 実機確認手順: カメラの段 C1（`camera.launch.py`。腕は使わない） |
 | [diff_mode_real_check.md](records/diff_mode_real_check.md) | 実機確認手順: 解析 IK の差分モード（P5。`tools/diff_mode_run.py`） |
 | [feetech_readonly_check.md](records/feetech_readonly_check.md) | 実機確認手順: 自前ドライバ（feetech。読み取り専用）と LeRobot 経路の比較（段階2b-2） |
