@@ -4521,3 +4521,14 @@ dc64091 で、`docs/records/camera_c4_s5_results.md`（新規。S5 のデータ 
 - `src/so_arm101_bringup/launch/bringup.launch.py:203-211`: `ros2_control_node`、`:213-220`: controller spawner
 
 外した文は、直前のコミット 31fe99a から取り出せる。残したもの: `/opt/ros` の launch の行（`launch_service.py:191-199` など。`src/` ではない）、`tools/` の行（`ik_move_run.py:21` など。`src/` ではないので判断を待つ）。
+
+## 止め方の手順書: 出典の行の移動 その 2（2026-11-26）
+
+`docs/manual/stop_procedures.md` から、`tools/` と `/opt/ros` の launch のファイル:行も外した（manual にはファイル:行を置かない決まりに統一）。外した出典:
+
+- `tools/` の行（コミット 68af75c の時点。各ファイルの最終変更: `ik_move_run.py`・`diff_mode_run.py` は e57a4f5、`send_joint_delta.py` は 962283d、`camera_auto_run.py` は f11049b）: `ik_move_run.py:21`（止め方のコメント）・`:220-232`、`diff_mode_run.py:19`・`:268-286`、`send_joint_delta.py:34-36`、`camera_auto_run.py:4-12`・`:855`
+- `src/so_arm101_camera/so_arm101_camera/auto_session.py:266・273`（68af75c の時点。最終変更 962283d）
+- `/opt/ros/humble/` の launch（パッケージ ros-humble-launch 1.0.16。`dpkg-query` で 1.0.16-1jammy.20261031.121509）: `launch_service.py:191-199`（`_on_sigint`）・`:201-202`（2 回目の SIGINT を無視）、`actions/execute_local.py:426-430`（`send_sigint`）・`:90-93`（既定の 5 秒）・`:249-281`・`:443-473`（タイマー、SIGKILL）。パスは `/opt/ros/humble/lib/python3.10/site-packages/launch/` 以下（推測。着手時に探した場所の記録は無い）。
+
+外した文は、直前のコミットから取り出せる。残したもの: manual どうしの行（`large_move_real_check.md:59-67` など）、`docs/records/` の行、実機のログの行（`a_arm_launch.log:1099` など。ログは変わらない）。これらは判断を待つ。
+

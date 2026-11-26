@@ -35,7 +35,7 @@
 - **送った後の Ctrl-C は、何も取り消さない。** 道具は終わるが、進行中のゴールは軌道の最後まで進む。腕を止めたいときは、2 章に進む。
 - 記録の道具（`camera_record_run`・`zero_offset_record_run`）は、何も送らない。Ctrl-C は `interrupted: nothing was sent by this tool`、終了コード 130。
 
-**出典**: `docs/manual/large_move_real_check.md:59-67`（モックで確かめた事実。16.6 の d）、`docs/records/camera_c2_real_check.md:52-60`、`docs/records/zero_offset_calib_real_check.md:75-80`。`tools/ik_move_run.py:21`・`tools/diff_mode_run.py:19` のコメントも同じ内容（向け直しは別コミット）。
+**出典**: `docs/manual/large_move_real_check.md:59-67`（モックで確かめた事実。16.6 の d）、`docs/records/camera_c2_real_check.md:52-60`、`docs/records/zero_offset_calib_real_check.md:75-80`。`tools/ik_move_run.py`・`tools/diff_mode_run.py` の冒頭のコメントも同じ内容（向け直しは別コミット）。
 
 Claude Code の決まり: CLAUDE.md の「実機（サーボ）を動かすコマンドは実行しない」に従う（実機を動かすコマンドは、Claude Code は実行しない）。
 
@@ -63,10 +63,10 @@ Claude Code の決まり: CLAUDE.md の「起動したものを止めた後は�
 
 `/opt/ros/humble/lib/python3.10/site-packages/launch/` のソースで確かめたこと（`ros2 launch` で起動した launch に限る）:
 
-1. **1 回目の Ctrl-C で、launch は終了の手順に入る。** `launch_service.py:191-199`（`_on_sigint` が `_shutdown` を呼ぶ）。
-2. **2 回目の Ctrl-C は、launch が無視する。** ログに `user interrupted with ctrl-c (SIGINT) again, ignoring...` と出るだけで、何も送らない（`launch_service.py:201-202`）。つまり、2 回目を打っても launch は何も早くならない。
-3. **launch は、自分から子プロセスへ SIGINT を送らない。** 端末で打った Ctrl-C のとき、`send_sigint=not due_to_sigint or context.noninteractive` が偽になるため（`actions/execute_local.py:426-430`）。子プロセス（`ros2_control_node` など）は、端末が配る SIGINT を直接受ける。
-4. **終了の手順に入った時から、タイマーが動く。** 既定で 5 秒後に SIGTERM、その 5 秒後（合計 10 秒）に **SIGKILL** をノードへ送る（`actions/execute_local.py:90-93`・`:249-281`・`:443-473`）。`bringup.launch.py` の `ros2_control_node` は、この既定のままで（`sigterm_timeout`・`sigkill_timeout` の指定は `src/so_arm101_*/launch/` に無い）、**10 秒以内に終わらなければ、SIGKILL で強制終了される**。SIGKILL は捕捉も無視もできないので、10 秒の時点では、ノードのプロセスは消えている（OS の一般的な動作。実機で 10 秒の側は観察していない）。強制終了された場合、ハードウェアの `deactivate`（トルク OFF の読み戻し）が終わらないことがある。
+1. **1 回目の Ctrl-C で、launch は終了の手順に入る。** ros-humble-launch の `launch_service.py`（`_on_sigint` が `_shutdown` を呼ぶ）。
+2. **2 回目の Ctrl-C は、launch が無視する。** ログに `user interrupted with ctrl-c (SIGINT) again, ignoring...` と出るだけで、何も送らない（ros-humble-launch の `launch_service.py`）。つまり、2 回目を打っても launch は何も早くならない。
+3. **launch は、自分から子プロセスへ SIGINT を送らない。** 端末で打った Ctrl-C のとき、`send_sigint=not due_to_sigint or context.noninteractive` が偽になるため（ros-humble-launch の `actions/execute_local.py`）。子プロセス（`ros2_control_node` など）は、端末が配る SIGINT を直接受ける。
+4. **終了の手順に入った時から、タイマーが動く。** 既定で 5 秒後に SIGTERM、その 5 秒後（合計 10 秒）に **SIGKILL** をノードへ送る（ros-humble-launch の `actions/execute_local.py`。既定値、タイマーの開始、SIGKILL の送信）。`bringup.launch.py` の `ros2_control_node` は、この既定のままで（`sigterm_timeout`・`sigkill_timeout` の指定は `src/so_arm101_*/launch/` に無い）、**10 秒以内に終わらなければ、SIGKILL で強制終了される**。SIGKILL は捕捉も無視もできないので、10 秒の時点では、ノードのプロセスは消えている（OS の一般的な動作。実機で 10 秒の側は観察していない）。強制終了された場合、ハードウェアの `deactivate`（トルク OFF の読み戻し）が終わらないことがある。
 5. **実機の例（1 回）**: `~/so_arm101_check/c4_s5_20261125/a_arm_launch.log`。`ros2_control_node` が SIGINT を受けた行（`:1099`、`signal_handler(SIGINT/SIGTERM)`）から、`[deactivate] torque OFF and Lock=1 confirmed (read back) on all joints` の行（`:1113`）まで、**約 12.5 ms**（`:1099` の時刻 1795613306.807001 と `:1113` の 1795613306.819482 の差）。時刻は epoch 秒（UTC に直すと 2026-11-25 13:28:26。JST では 22:28:26）。launch の `user interrupted with ctrl-c (SIGINT)` の行（`:1097`）には時刻が付いていないので、起点は `:1099` にした。
 
 そのため、**12 V を切るかどうかは、時間ではなく、ログの行で決める**。launch を止めた後に `[deactivate] torque OFF and Lock=1 confirmed` の行が出なければ、**腕を支えたまま、12 V を切る**。10 秒待つ必要はない（10 秒の時点では、プロセスは消えているので、待っても行は増えない）。
@@ -108,11 +108,11 @@ Claude Code の決まり: CLAUDE.md の「起動したものを止めた後は�
 
 | 道具 | 自動で戻る動作 | 出典 |
 |---|---|---|
-| `tools/ik_move_run.py` | 無し。`--goal`・`--offset`・`--joints-deg` で指定した 1 回の移動だけ。折りたたみ姿勢からは `START_FLOOR_MEASURED` で拒否される（`camera_c4_s5_real_check.md:48`） | `ik_move_run.py:220-232` |
-| `tools/diff_mode_run.py` | 無し | `diff_mode_run.py:268-286` |
-| `tools/send_joint_delta.py` | 無し（1 関節の差分だけ） | `send_joint_delta.py:34-36` |
+| `tools/ik_move_run.py` | 無し。`--goal`・`--offset`・`--joints-deg` で指定した 1 回の移動だけ。折りたたみ姿勢からは `START_FLOOR_MEASURED` で拒否される（`camera_c4_s5_real_check.md:48`） | `ik_move_run.py`（終了時の処理） |
+| `tools/diff_mode_run.py` | 無し | `diff_mode_run.py`（終了時の処理） |
+| `tools/send_joint_delta.py` | 無し（1 関節の差分だけ） | `send_joint_delta.py`（引数の上限） |
 | `vr_follow`（ノード） | 無し。クラッチを離すと止まり、JTC が最後の点を保持する | `vr_follow_quickstart.md:170-172` |
-| `tools/camera_auto_run.py` | **折りたたみ姿勢へは戻らない。** `coarse` は T へ戻る、`auto` は出発の姿勢（home。S5 では R）へ戻る。どちらも終わった後の姿勢で止まる | `camera_auto_run.py:4-12`・`:855`、`auto_session.py:266・273` |
+| `tools/camera_auto_run.py` | **折りたたみ姿勢へは戻らない。** `coarse` は T へ戻る、`auto` は出発の姿勢（home。S5 では R）へ戻る。どちらも終わった後の姿勢で止まる | `camera_auto_run.py` の冒頭の説明、`auto_session.py` |
 | 校正の道具（`so_arm101_calib`・`zero_offset_record_run`・`camera_record_run`） | 腕を動かさない（読み取り専用）。トルク OFF のまま、人が腕を動かす | `src/so_arm101_calibration/`・`tools/` を `send_goal`・`create_publisher` で grep して、見つからなかった |
 
 **書き込みモード（`feetech_write_check.md`）の W4 は例外**: 開いた姿勢のまま Ctrl-C すると腕が落ちるので、戻す先と手順は、その手順書の W4（`:263-272`）に従う。この文書の方針（戻す段を入れない）は、**通常の作業の終わり**に当てはまり、W4 の試験の手順には当てはめない。
@@ -148,8 +148,8 @@ Claude Code の決まり: CLAUDE.md の「起動したものを止めた後は�
 | S1・S2・S3・S4 | `servo_real_check.md:32-35` | 集めない（Servo は削除済み。6.2） |
 | S5（launch を Ctrl-C） | `servo_real_check.md:36`、`large_move_real_check.md:59-67` ほか | 2 章「launch を止める」 |
 | S6（12 V を切る） | `servo_real_check.md:37・39-43` ほか | 0 章の表、6.1 の項目 2 |
-| `tools/ik_move_run.py:21` の「止め方 S5・S6」 | | 2 章・0 章 |
-| `tools/diff_mode_run.py:19` の「止め方 S1〜S6」 | | 2 章・0 章（S1〜S4 は無い） |
+| `tools/ik_move_run.py` の冒頭のコメントの「止め方 S5・S6」 | | 2 章・0 章 |
+| `tools/diff_mode_run.py` の冒頭のコメントの「止め方 S1〜S6」 | | 2 章・0 章（S1〜S4 は無い） |
 
 注意: `camera_c4_s5_real_check.md` の「S5」は、止め方の番号ではなく、2026-11-25 のセッションの名前。
 
