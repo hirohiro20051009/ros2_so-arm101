@@ -49,7 +49,7 @@ Claude Code の決まり: CLAUDE.md の「実機（サーボ）を動かすコ�
    - `[deactivate] torque OFF and Lock=1 confirmed (read back) on all joints`
    - `deactivated. reads=…`
    無ければ（または `could NOT confirm Lock=1` の ERROR が出たら）、**腕を支えたまま、12 V を切る**。判断は、時間ではなく、この行の有無で決める。
-   実際の文言は `src/so_arm101_hardware/src/sts3215_system.cpp:949`（`[%s] torque OFF and Lock=1 confirmed (read back) on all joints`。`[deactivate]` は呼び出し側が付ける）と `:427`（`deactivated. reads=…`）。`shutdown_servos("deactivate")` は `:417`。確認できなかったときは `:943-946` の ERROR（`could NOT confirm Lock=1`）。
+   実際の文言は、`[deactivate] torque OFF and Lock=1 confirmed (read back) on all joints`（`[deactivate]` は呼び出し側が付ける）と、`deactivated. reads=…`。確認できなかったときは、`could NOT confirm Lock=1` の ERROR。（出典のファイル:行は `docs/inventory.md` の「止め方の手順書: 出典の行の移動」。）
 4. カメラの launch（端末 B）は、Ctrl-C を 1 回。腕は落ちない。止まったかは、4 章の `ps` で確かめる。残っていれば、報告して指示を待つ（パターンで止めない）。
 5. 4 章の確認をする。
 
@@ -66,8 +66,8 @@ Claude Code の決まり: CLAUDE.md の「起動したものを止めた後は�
 1. **1 回目の Ctrl-C で、launch は終了の手順に入る。** `launch_service.py:191-199`（`_on_sigint` が `_shutdown` を呼ぶ）。
 2. **2 回目の Ctrl-C は、launch が無視する。** ログに `user interrupted with ctrl-c (SIGINT) again, ignoring...` と出るだけで、何も送らない（`launch_service.py:201-202`）。つまり、2 回目を打っても launch は何も早くならない。
 3. **launch は、自分から子プロセスへ SIGINT を送らない。** 端末で打った Ctrl-C のとき、`send_sigint=not due_to_sigint or context.noninteractive` が偽になるため（`actions/execute_local.py:426-430`）。子プロセス（`ros2_control_node` など）は、端末が配る SIGINT を直接受ける。
-4. **終了の手順に入った時から、タイマーが動く。** 既定で 5 秒後に SIGTERM、その 5 秒後（合計 10 秒）に **SIGKILL** をノードへ送る（`actions/execute_local.py:90-93`・`:249-281`・`:443-473`）。`bringup.launch.py:203-211` の `ros2_control_node` は、この既定のままで（`sigterm_timeout`・`sigkill_timeout` の指定は `src/so_arm101_*/launch/` に無い）、**10 秒以内に終わらなければ、SIGKILL で強制終了される**。SIGKILL は捕捉も無視もできないので、10 秒の時点では、ノードのプロセスは消えている（OS の一般的な動作。実機で 10 秒の側は観察していない）。強制終了された場合、ハードウェアの `deactivate`（トルク OFF の読み戻し）が終わらないことがある。
-5. **実機の例（1 回）**: `~/so_arm101_check/c4_s5_20261125/a_arm_launch.log`。`ros2_control_node` が SIGINT を受けた行（`:1099`、`signal_handler(SIGINT/SIGTERM)`）から、`[deactivate] torque OFF and Lock=1 confirmed (read back) on all joints` の行（`:1113`）まで、**約 12.5 ms**（`:1099` の時刻 1795613306.807001 と `:1113` の 1795613306.819482 の差）。時刻は **UTC**（ROS のログの epoch。2026-11-25 13:28:26 UTC = 22:28:26 JST）。launch の `user interrupted with ctrl-c (SIGINT)` の行（`:1097`）には時刻が付いていないので、起点は `:1099` にした。
+4. **終了の手順に入った時から、タイマーが動く。** 既定で 5 秒後に SIGTERM、その 5 秒後（合計 10 秒）に **SIGKILL** をノードへ送る（`actions/execute_local.py:90-93`・`:249-281`・`:443-473`）。`bringup.launch.py` の `ros2_control_node` は、この既定のままで（`sigterm_timeout`・`sigkill_timeout` の指定は `src/so_arm101_*/launch/` に無い）、**10 秒以内に終わらなければ、SIGKILL で強制終了される**。SIGKILL は捕捉も無視もできないので、10 秒の時点では、ノードのプロセスは消えている（OS の一般的な動作。実機で 10 秒の側は観察していない）。強制終了された場合、ハードウェアの `deactivate`（トルク OFF の読み戻し）が終わらないことがある。
+5. **実機の例（1 回）**: `~/so_arm101_check/c4_s5_20261125/a_arm_launch.log`。`ros2_control_node` が SIGINT を受けた行（`:1099`、`signal_handler(SIGINT/SIGTERM)`）から、`[deactivate] torque OFF and Lock=1 confirmed (read back) on all joints` の行（`:1113`）まで、**約 12.5 ms**（`:1099` の時刻 1795613306.807001 と `:1113` の 1795613306.819482 の差）。時刻は epoch 秒（UTC に直すと 2026-11-25 13:28:26。JST では 22:28:26）。launch の `user interrupted with ctrl-c (SIGINT)` の行（`:1097`）には時刻が付いていないので、起点は `:1099` にした。
 
 そのため、**12 V を切るかどうかは、時間ではなく、ログの行で決める**。launch を止めた後に `[deactivate] torque OFF and Lock=1 confirmed` の行が出なければ、**腕を支えたまま、12 V を切る**。10 秒待つ必要はない（10 秒の時点では、プロセスは消えているので、待っても行は増えない）。
 
@@ -89,7 +89,7 @@ ros2 node list --no-daemon
 | `ps` | 空 | 残りがある: **パターンで止めない。** 報告して指示を待つ（自分で起動したものを止めるのは、控えた PID に `kill -INT` だけ） |
 | `ros2 node list --no-daemon` | 空 | **ps が空で、こちらにだけ残る**: 数秒待って、もう一度。それでも残るなら、**プロセスは止まっているので腕は安全**。残りの名前を記録して報告する。**`ps` が空なら、次の launch を起動してよい。** 起動した後に `ros2 node list --no-daemon` で、**同じ名前のノードが重複していない**ことを確かめる。重複していたら、止めて報告する。ros2 daemon の stop・start はしない |
 
-**この式の作り方**（HEAD 1fad4d4 で `grep` して取った実行ファイル名）: `src/so_arm101_bringup/launch/bringup.launch.py` の `robot_state_publisher`・`ros2_control_node`、`src/so_arm101_moveit_config/launch/` の `move_group`、`bringup.launch.py:213-220` の controller spawner（`spawn_controllers.launch.py`）と `moveit_rviz.launch.py` 経由の `rviz2`（この 2 つの実行ファイル名は、リポジトリの launch には直に書かれていない。MoveIt の標準の launch が起動する。名前は `servo_real_check.md:25` などの旧い式から採った）、`src/so_arm101_camera/launch/` の `apriltag_node`・`static_transform_publisher`・`realsense`、`src/so_arm101_ik/launch/` の `vr_follow`、`tools/` の `ik_move_run`・`diff_mode_run`・`send_joint_delta`・`camera_auto_run`。`servo_node_main` は、Servo が削除済みなので入れない。**この式は、残りを探すだけで、止めるのには使わない。**
+**この式の作り方**（HEAD 1fad4d4 で `grep` して取った実行ファイル名）: `src/so_arm101_bringup/launch/bringup.launch.py` の `robot_state_publisher`・`ros2_control_node`、`src/so_arm101_moveit_config/launch/` の `move_group`、`bringup.launch.py` の controller spawner（`spawn_controllers.launch.py`）と `moveit_rviz.launch.py` 経由の `rviz2`（この 2 つの実行ファイル名は、リポジトリの launch には直に書かれていない。MoveIt の標準の launch が起動する。名前は `servo_real_check.md:25` などの旧い式から採った）、`src/so_arm101_camera/launch/` の `apriltag_node`・`static_transform_publisher`・`realsense`、`src/so_arm101_ik/launch/` の `vr_follow`、`tools/` の `ik_move_run`・`diff_mode_run`・`send_joint_delta`・`camera_auto_run`。`servo_node_main` は、Servo が削除済みなので入れない。**この式は、残りを探すだけで、止めるのには使わない。**
 
 **kill を使わない理由**:
 - `pkill`・`killall`: 自分が起動していないプロセス（ほかの人の launch、ros2 daemon）まで止める。実機の launch を止めると、トルクが切れて腕が落ちる。
