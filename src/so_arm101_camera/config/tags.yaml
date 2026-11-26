@@ -1,0 +1,28 @@
+# Read by: camera.launch.py (the size, ids and frames of apriltag_node) and the camera tools
+# (so_arm101_camera/tags.py). Written by hand. At the venue this is the ONLY file to edit when a
+# tag is printed again: measure it and change `scale` of that role (one line), nothing else.
+# The side of a tag = nominal_size_m x scale (the outer edge of the black square). The nominal
+# size is what was printed (the file of the print); the scale is measured_mean / nominal.
+# `measured` is a record only: it is not used to compute anything (tags.py only warns if its mean
+# and the scale disagree by more than 0.5 %).
+# arm: the tag on the gripper (the one tag_mount.yaml refers to). ground: the tag on the desk.
+arm:
+  id: 0
+  frame: tag36h11_0
+  nominal_size_m: 0.060
+  scale: 0.9933
+  measured:
+    height_mm: 59.4
+    width_mm: 59.8
+    date: '2026-11-26'
+    note: caliper on paper, 0.1 mm reading uncertain
+ground:
+  id: 1
+  frame: tag36h11_1
+  nominal_size_m: 0.060
+  scale: 0.9933
+  measured:
+    height_mm: 59.4
+    width_mm: 59.8
+    date: '2026-11-26'
+    note: caliper on paper, 0.1 mm reading uncertain
