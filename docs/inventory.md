@@ -4491,3 +4491,7 @@ dc64091 で、`docs/records/camera_c4_s5_results.md`（新規。S5 のデータ 
 - **未確認**: 2 回目の Ctrl-C のときの子プロセスの動き、`deactivate` の実機の所要時間、ps の式の `spawner`・`rviz2` の名前（リポジトリの launch には直に書かれていない）、node list（`--no-daemon`）にだけ残るときの扱い（文書に「確認中」と書いた）。
 - **自動で折りたたみ姿勢へ戻る道具**: 今は無い（`ik_move_run`・`diff_mode_run`・`send_joint_delta`・`vr_follow`・`camera_auto_run`・校正の道具。表は新文書の 5 章）。新しく作っていない。
 - **後で直す候補**: `docs/manual/feetech_write_check.md:20` の `ros2 daemon stop; start`（CLAUDE.md:16 と衝突）、`docs/manual/calibration_new_arm_remote.md:201` の `ros2 node list`（`--no-daemon` が無い）。`tools/ik_move_run.py:21`・`tools/diff_mode_run.py:19` のコメントの向け直しは、別のコミット（colcon test つき）。
+
+## CLAUDE.md: --packages-select の 1 行（2026-11-26）
+
+試験の基準（件数）は全体の colcon test で取り、`--packages-select` は承認を得て途中の確認に使うときだけにする、という 1 行を CLAUDE.md の「ルール」の最後（22 行）に足した。14 行の目の前ではなく最後にしたのは、`docs/manual/stop_procedures.md` が引く行番号（CLAUDE.md:15・16・18）を動かさないため。元の CLAUDE.md は直前のコミットから取り出せる。
