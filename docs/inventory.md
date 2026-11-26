@@ -4495,3 +4495,19 @@ dc64091 で、`docs/records/camera_c4_s5_results.md`（新規。S5 のデータ 
 ## CLAUDE.md: --packages-select の 1 行（2026-11-26）
 
 試験の基準（件数）は全体の colcon test で取り、`--packages-select` は承認を得て途中の確認に使うときだけにする、という 1 行を CLAUDE.md の「ルール」の最後（22 行）に足した。14 行の目の前ではなく最後にしたのは、`docs/manual/stop_procedures.md` が引く行番号（CLAUDE.md:15・16・18）を動かさないため。元の CLAUDE.md は直前のコミットから取り出せる。
+
+## 既知の不安定な試験: BusFixCycleImpact（2026-11-26）
+
+`BusFixCycleImpact.FailureWaitDoesNotBreakTheCycleBudgetBeyondTheExistingTimeouts`（`src/so_arm101_hardware/test/test_sts3215_system.cpp:723`）が、全体の `colcon test` で 1 回失敗した（`log/test_2026-11-26_16-05-31/so_arm101_hardware/stdout.log:2055-2057`）。`Expected: (on.max_ms) < (off.max_ms + 1.5), actual: 22.2682 vs 21.9151`（`all silent (odd)` の行で、drain_quiet_ms=0 の最大が 20.42 ms、=2 の最大が 22.27 ms。余裕 1.5 ms を 約 0.35 ms 超えた）。同じ試験は単独で 3 回合格し、全体を流し直した 2 回目は合格した（基準の 5 パッケージで 1891 件・失敗 0）。
+
+- **過去に同じ失敗が無かったか**（`inventory.md` と `log/` を grep した）: `log/` に、この試験が `FAILED` で終わった実行は 2 回あった。(1) `log/test_2026-11-24_11-41-15/so_arm101_hardware/stdout.log:1361-2073`: **`:717` の `on.failed_cycles`（期待 0、実際 1）**。`:723` ではない別の検査。`inventory.md:3818` の「1 回目の全体実行で、`BusFixCycleImpact` が 1 回落ちた」がこれ。(2) 上の 11-26 16:05（`:723`）。同じ検査の失敗は、`log/` では今回が初めて。この試験が `OK` で終わった `stdout.log` は 61 個（実行回数は、`log/` が古い分を残しているので、ここまで）。
+- **見立て**: どちらも全体の試験（並列実行）のときだけで、単独では通る。並列実行の負荷による不安定さの可能性（原因は未確認）。
+- **後の候補（今は直さない）**: 試験の余裕（`:723` の 1.5 ms）や、周期の測り方を見直す。
+
+## 後の候補: ros2_control_node の終了の待ち時間（2026-11-26）
+
+`src/so_arm101_bringup/launch/bringup.launch.py:203-211` の `ros2_control_node` に、終了の待ち時間（`sigterm_timeout`・`sigkill_timeout`。既定 5 秒・5 秒。`launch/actions/execute_local.py:90-93`）を指定する案。`deactivate` の実機の所要時間が 1 回の例（約 12.5 ms。`docs/manual/stop_procedures.md` の 3 章）しか分かっていないので、今は変えない。`src/` の変更なので、承認を待つ。
+
+## 止め方の手順書: 直し（2026-11-26）
+
+`docs/manual/stop_procedures.md` を直した。12 V を切る判断を「10 秒待って止まらなければ」から、ログの行（`[deactivate] torque OFF and Lock=1 confirmed`。`sts3215_system.cpp:949`）の有無に変えた。node list にだけ残るときは、`ps` が空なら次の launch を起動してよい（起動後に同名の重複が無いことを確かめる）に決めた（「確認中」を外した）。CLAUDE.md の行番号は書かず、決まりの要旨で引くようにした。`deactivate` の所要時間は、S5 の `a_arm_launch.log:1099-1113` の 1 例（約 12.5 ms、UTC）。直前のコミットから、元の文書を取り出せる。

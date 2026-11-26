@@ -18,14 +18,13 @@
 | ログに `COMMUNICATION LOST` | 通信が切れた。**ソフトからトルクを OFF にできない** | **腕を支えて、12 V を切る**。USB をつなぎ直して、起動し直す |
 | ログに `FAULT:`（`commands were invalid`・保護エラー・電源断のリセット） | 送信は止まっている | 腕を支えて、launch の端末で Ctrl-C を 1 回。原因を報告 |
 | ログに `read failed`・`step limit`・`clamp: '`（グリッパーの `ramping toward it` は除く）、異音、予想しない動き | 異常。`clamp: '` は elbow_flex の指令が範囲を超えた印 | その場で止めて、腕を支えて、launch の端末で Ctrl-C を 1 回。原因を報告してから再開する。RViz の Joints タブで、elbow_flex を +91° より上にしない |
-| launch の端末で Ctrl-C を 1 回した後、10 秒待っても終わらない | launch は、10 秒でノードを強制終了する（3 章） | **2 回目の Ctrl-C は打たない。** 腕を支えたまま **12 V を切る** |
-| 止めた後、ログに `[deactivate] torque OFF and Lock=1 confirmed` が無い | トルクが ON のまま残っているかもしれない | **腕を支えて、12 V を切る** |
+| launch を止めた後（Ctrl-C を 1 回）、ログに `[deactivate] torque OFF and Lock=1 confirmed (read back) on all joints` が出ない（`could NOT confirm Lock=1` の ERROR が出た場合も含む） | トルクが ON のまま残っているかもしれない | **腕を支えたまま、12 V を切る。** 時間で決めない。**ログの行で決める**。2 回目の Ctrl-C は打たない（3 章） |
 | 普通に終えるとき | 折りたたみ姿勢へ自動で戻る道具は無い（5 章） | **腕を支えて、launch の端末で Ctrl-C を 1 回**（そのままの姿勢で止める） |
 | 止めた後 | | `ps` で残りが無いことを確かめる（4 章） |
 
 - **終了コード**: 道具の Ctrl-C は 130。ほかの終了コードは、後で作る `docs/reference/` の終了コード一覧を参照（まだ無い）。
 - **してはいけないこと**: `kill -9`・`pkill`・`killall`・端末を閉じる・PC の電源を切る（4 章）。2 回目の Ctrl-C。
-- Claude Code が作業するときの決まり: CLAUDE.md:15・16・18 に従う。
+- Claude Code が作業するときの決まり: CLAUDE.md の「実機（サーボ）を動かすコマンドは実行しない」「起動したものを止めた後は、ps と ros2 node list --no-daemon」「pkill や killall など、名前・パターンでプロセスを止めない」に従う。
 
 ## 1. 道具の Ctrl-C と、確認の画面
 
@@ -38,26 +37,27 @@
 
 **出典**: `docs/manual/large_move_real_check.md:59-67`（モックで確かめた事実。16.6 の d）、`docs/records/camera_c2_real_check.md:52-60`、`docs/records/zero_offset_calib_real_check.md:75-80`。`tools/ik_move_run.py:21`・`tools/diff_mode_run.py:19` のコメントも同じ内容（向け直しは別コミット）。
 
-Claude Code の決まり: CLAUDE.md:15 に従う（実機を動かすコマンドは、Claude Code は実行しない）。
+Claude Code の決まり: CLAUDE.md の「実機（サーボ）を動かすコマンドは実行しない」に従う（実機を動かすコマンドは、Claude Code は実行しない）。
 
 ## 2. launch を止める（腕のトルクが OFF になる。腕が落ちる）
 
 **人が取れる操作**
 
 1. **腕を支える。** 止める前に支える（Ctrl-C でトルクが OFF になり、腕は落ちる）。折りたたみ姿勢へ戻す必要は無い（5 章）。もう片手は 12 V の電源の近く。
-2. launch の端末で、**Ctrl-C を 1 回だけ**。終わるまで待つ。
+2. launch の端末で、**Ctrl-C を 1 回だけ**。終わるまで待つ（launch は、10 秒でノードを強制終了する。3 章）。
 3. ログに、次の 2 行が出ることを確かめる:
    - `[deactivate] torque OFF and Lock=1 confirmed (read back) on all joints`
    - `deactivated. reads=…`
-   無ければ、**腕を支えたまま、12 V を切る**。
-4. カメラの launch（端末 B）は、Ctrl-C を 1 回。腕は落ちない。10 秒待って止まらなければ、報告して指示を待つ。
+   無ければ（または `could NOT confirm Lock=1` の ERROR が出たら）、**腕を支えたまま、12 V を切る**。判断は、時間ではなく、この行の有無で決める。
+   実際の文言は `src/so_arm101_hardware/src/sts3215_system.cpp:949`（`[%s] torque OFF and Lock=1 confirmed (read back) on all joints`。`[deactivate]` は呼び出し側が付ける）と `:427`（`deactivated. reads=…`）。`shutdown_servos("deactivate")` は `:417`。確認できなかったときは `:943-946` の ERROR（`could NOT confirm Lock=1`）。
+4. カメラの launch（端末 B）は、Ctrl-C を 1 回。腕は落ちない。止まったかは、4 章の `ps` で確かめる。残っていれば、報告して指示を待つ（パターンで止めない）。
 5. 4 章の確認をする。
 
 **終了時の `move_group`・`rviz2` の exit code -11 は既知**（無視してよい）。`ros2_control_node` が -11 で終わった場合は、3 の 2 行が出ているかで判断する（出ていれば、ハードウェアの `deactivate` は終わっている。`docs/records/servo_real_check.md:73-75` のモックの調査）。
 
 **出典**: `docs/manual/vr_follow_quickstart.md:193-198`（7 章の 1〜3。見出しは 193）、`docs/manual/camera_c4_s5_real_check.md:389-394`（段 8 の 1〜4）、`docs/manual/feetech_write_check.md:12-15`、`docs/records/gripper_stage1_real_check.md:143-147`、共通の止める条件（`read failed`・`step limit`・`clamp: '`・異音・elbow +91°）は `docs/records/zero_offset_apply_real_check.md:38-44`・`docs/records/camera_c4_real_check.md:31-35`・`docs/records/p6_real_check.md:31-37`。
 
-Claude Code の決まり: CLAUDE.md:16・18 に従う。
+Claude Code の決まり: CLAUDE.md の「起動したものを止めた後は…」「名前・パターンでプロセスを止めない」に従う。
 
 ## 3. 2 回目の Ctrl-C を打たない理由（ソースで確かめた事実）
 
@@ -66,13 +66,14 @@ Claude Code の決まり: CLAUDE.md:16・18 に従う。
 1. **1 回目の Ctrl-C で、launch は終了の手順に入る。** `launch_service.py:191-199`（`_on_sigint` が `_shutdown` を呼ぶ）。
 2. **2 回目の Ctrl-C は、launch が無視する。** ログに `user interrupted with ctrl-c (SIGINT) again, ignoring...` と出るだけで、何も送らない（`launch_service.py:201-202`）。つまり、2 回目を打っても launch は何も早くならない。
 3. **launch は、自分から子プロセスへ SIGINT を送らない。** 端末で打った Ctrl-C のとき、`send_sigint=not due_to_sigint or context.noninteractive` が偽になるため（`actions/execute_local.py:426-430`）。子プロセス（`ros2_control_node` など）は、端末が配る SIGINT を直接受ける。
-4. **終了の手順に入った時から、タイマーが動く。** 既定で 5 秒後に SIGTERM、その 5 秒後（合計 10 秒）に **SIGKILL** をノードへ送る（`actions/execute_local.py:90-93`・`:249-281`・`:443-473`）。`bringup.launch.py:203-211` の `ros2_control_node` は、この既定のままで（`sigterm_timeout`・`sigkill_timeout` の指定は `src/so_arm101_*/launch/` に無い）、**10 秒以内に終わらなければ、強制終了される**。強制終了された場合、ハードウェアの `deactivate`（トルク OFF の読み戻し）が終わらないことがある。
+4. **終了の手順に入った時から、タイマーが動く。** 既定で 5 秒後に SIGTERM、その 5 秒後（合計 10 秒）に **SIGKILL** をノードへ送る（`actions/execute_local.py:90-93`・`:249-281`・`:443-473`）。`bringup.launch.py:203-211` の `ros2_control_node` は、この既定のままで（`sigterm_timeout`・`sigkill_timeout` の指定は `src/so_arm101_*/launch/` に無い）、**10 秒以内に終わらなければ、SIGKILL で強制終了される**。SIGKILL は捕捉も無視もできないので、10 秒の時点では、ノードのプロセスは消えている（OS の一般的な動作。実機で 10 秒の側は観察していない）。強制終了された場合、ハードウェアの `deactivate`（トルク OFF の読み戻し）が終わらないことがある。
+5. **実機の例（1 回）**: `~/so_arm101_check/c4_s5_20261125/a_arm_launch.log`。`ros2_control_node` が SIGINT を受けた行（`:1099`、`signal_handler(SIGINT/SIGTERM)`）から、`[deactivate] torque OFF and Lock=1 confirmed (read back) on all joints` の行（`:1113`）まで、**約 12.5 ms**（`:1099` の時刻 1795613306.807001 と `:1113` の 1795613306.819482 の差）。時刻は **UTC**（ROS のログの epoch。2026-11-25 13:28:26 UTC = 22:28:26 JST）。launch の `user interrupted with ctrl-c (SIGINT)` の行（`:1097`）には時刻が付いていないので、起点は `:1099` にした。
 
-そのため、「10 秒待っても止まらないとき、または `[deactivate]` の行が無いとき」は、**腕を支えたまま、12 V を切る**。
+そのため、**12 V を切るかどうかは、時間ではなく、ログの行で決める**。launch を止めた後に `[deactivate] torque OFF and Lock=1 confirmed` の行が出なければ、**腕を支えたまま、12 V を切る**。10 秒待つ必要はない（10 秒の時点では、プロセスは消えているので、待っても行は増えない）。
 
 **未確認**:
 - 2 回目の Ctrl-C を端末で打つと、端末は、子プロセスにもう一度 SIGINT を配る（一般的な端末の動作。launch のソースには書かれていない）。ノードがそれをどう扱うかは、確かめていない。**そのため、2 回目は打たない**（食い違い 1。6 章）。
-- 10 秒以内に `deactivate` が終わるかどうかの、実機の所要時間は、このソースの調査では確かめていない。
+- `deactivate` の所要時間は、上の 1 回（約 12.5 ms）の例だけ。ほかの回・ほかの起動のログは見ていない。
 
 ## 4. 止めた後の確認（ps を正とする）
 
@@ -86,7 +87,7 @@ ros2 node list --no-daemon
 | 見るもの | 期待 | 違うとき |
 |---|---|---|
 | `ps` | 空 | 残りがある: **パターンで止めない。** 報告して指示を待つ（自分で起動したものを止めるのは、控えた PID に `kill -INT` だけ） |
-| `ros2 node list --no-daemon` | 空 | **ps が空で、こちらにだけ残る（確認中）**: 数秒待って、もう一度。それでも残るなら、**プロセスは止まっているので腕は安全**。残りの名前を記録して報告し、**次の launch を起動する前に、残りが無いことをもう一度確かめる**。ros2 daemon の stop・start はしない |
+| `ros2 node list --no-daemon` | 空 | **ps が空で、こちらにだけ残る**: 数秒待って、もう一度。それでも残るなら、**プロセスは止まっているので腕は安全**。残りの名前を記録して報告する。**`ps` が空なら、次の launch を起動してよい。** 起動した後に `ros2 node list --no-daemon` で、**同じ名前のノードが重複していない**ことを確かめる。重複していたら、止めて報告する。ros2 daemon の stop・start はしない |
 
 **この式の作り方**（HEAD 1fad4d4 で `grep` して取った実行ファイル名）: `src/so_arm101_bringup/launch/bringup.launch.py` の `robot_state_publisher`・`ros2_control_node`、`src/so_arm101_moveit_config/launch/` の `move_group`、`bringup.launch.py:213-220` の controller spawner（`spawn_controllers.launch.py`）と `moveit_rviz.launch.py` 経由の `rviz2`（この 2 つの実行ファイル名は、リポジトリの launch には直に書かれていない。MoveIt の標準の launch が起動する。名前は `servo_real_check.md:25` などの旧い式から採った）、`src/so_arm101_camera/launch/` の `apriltag_node`・`static_transform_publisher`・`realsense`、`src/so_arm101_ik/launch/` の `vr_follow`、`tools/` の `ik_move_run`・`diff_mode_run`・`send_joint_delta`・`camera_auto_run`。`servo_node_main` は、Servo が削除済みなので入れない。**この式は、残りを探すだけで、止めるのには使わない。**
 
@@ -97,7 +98,7 @@ ros2 node list --no-daemon
 
 **出典**: `docs/manual/vr_follow_quickstart.md:199-205`（7 章の 4。kill の理由は 205）、`docs/manual/camera_c4_s5_real_check.md:394-405`、`docs/manual/feetech_write_check.md:13・20`、`docs/manual/calibration_new_arm_remote.md:199-203`。
 
-Claude Code の決まり: CLAUDE.md:16・18 に従う。
+Claude Code の決まり: CLAUDE.md の「起動したものを止めた後は、ps と ros2 node list --no-daemon」「名前・パターンでプロセスを止めない」に従う。
 
 ## 5. 作業を普通に終えるとき（折りたたみ姿勢へ戻す段は入れない）
 
@@ -124,10 +125,10 @@ Claude Code の決まり: CLAUDE.md:16・18 に従う。
 
 | 項目 | 食い違い | 決め方 | 理由・出典 |
 |---|---|---|---|
-| 1. 2 回目の Ctrl-C | `camera_real_check.md:61`（腕が無い時期）は「10 秒待っても止まらないときだけ」。`camera_c2_real_check.md:61`・`camera_c4_s5_real_check.md:394` は「報告」 | **打たない。10 秒待っても止まらなければ、腕を支えたまま 12 V を切る** | 3 章（ソースで確かめた事実と、未確認の事項） |
+| 1. 2 回目の Ctrl-C | `camera_real_check.md:61`（腕が無い時期）は「10 秒待っても止まらないときだけ」。`camera_c2_real_check.md:61`・`camera_c4_s5_real_check.md:394` は「10 秒待って止まらなければ報告」 | **打たない。12 V を切るかは、時間ではなく `[deactivate]` の行の有無で決める**（行が無ければ、腕を支えたまま 12 V を切る） | 3 章（ソースで確かめた事実と、未確認の事項） |
 | 2. 12 V を切る条件 | `servo_real_check.md:39-43` の (a)〜(d) は「S1〜S4 が効かないとき」が前提。`gripper_stage1_real_check.md:152` は「FAULT のとき切る」 | **2 層**。切る: 停止の操作の後も腕が 1 秒以上動く／床・体・物に向かう／異音・焦げ・異常な発熱／**`COMMUNICATION LOST`（常にこちら）**／launch を止められない／`[deactivate]` の 2 行が無い。切らず、支えて Ctrl-C を 1 回: `FAULT: commands were invalid`・保護エラー・電源断のリセット | `servo_real_check.md:39-43`、`feetech_write_check.md:14-15・286-288`。通信が切れると、ソフトからトルクを OFF にできない |
-| 3. node list にだけ残る | `servo_real_check.md:25`（「daemon の古い一覧（既知）」）、`feetech_write_check.md:20`（`ros2 daemon stop; start`）、`vr_follow_quickstart.md:205`・`camera_c4_s5_real_check.md:405`（数秒待って再確認） | **ps を正とする。** 4 章（確認中） | CLAUDE.md:16。`feetech_write_check.md:20` の `daemon stop; start` は、CLAUDE.md:16 と衝突する。直す案は inventory に書いた |
-| 4. kill を使わない理由 | `vr_follow_quickstart.md:205` にだけ、理由がある | 4 章に、理由を 1 か所に集めた | CLAUDE.md:18 |
+| 3. node list にだけ残る | `servo_real_check.md:25`（「daemon の古い一覧（既知）」）、`feetech_write_check.md:20`（`ros2 daemon stop; start`）、`vr_follow_quickstart.md:205`・`camera_c4_s5_real_check.md:405`（数秒待って再確認） | **ps を正とする。** ps が空なら次の launch を起動してよい。起動後に node list で同名の重複が無いことを確かめる（4 章） | CLAUDE.md の「起動したものを止めた後は…」（ros2 daemon には触らない）。`feetech_write_check.md:20` の `daemon stop; start` は、CLAUDE.md の「ros2 daemon には触らない」と衝突する。直す案は inventory に書いた |
+| 4. kill を使わない理由 | `vr_follow_quickstart.md:205` にだけ、理由がある | 4 章に、理由を 1 か所に集めた | CLAUDE.md の「名前・パターンでプロセスを止めない」 |
 | 5. ps の式 | 手順書ごとにプロセス名が違う | 4 章の 1 本の式 | `vr_follow_quickstart.md:201`、`camera_c4_s5_real_check.md:398`、`servo_real_check.md:25`、`feetech_write_check.md:20`、`calibration_new_arm_remote.md:200`（全部の和から `servo_node_main` を除く） |
 
 ### 6.2 集めなかったもの
@@ -154,6 +155,5 @@ Claude Code の決まり: CLAUDE.md:16・18 に従う。
 
 ### 6.4 未確認
 
-- 3 章の 2 つの未確認の事項（2 回目の Ctrl-C のときの子プロセスの動き、`deactivate` の所要時間）。
+- 3 章の未確認の事項: 2 回目の Ctrl-C のときの子プロセスの動き。`deactivate` の所要時間は 1 回の例（約 12.5 ms）だけで、ほかの回は見ていない。
 - `calibration_new_arm_remote.md:201` の確認は `ros2 node list`（`--no-daemon` が無い）。直す候補。
-- 4 章の node list にだけ残るときの扱いは「確認中」。
