@@ -40,7 +40,7 @@
 | `so_arm101_calibration/floor_touch.py` | `so_arm101_calibration/zero_offset.py`（と `zero_offset_record.py`） | モジュール名で zero_offset_deg と結びつく |
 | CSV `floor_touch_YYYYMMDD.csv`、材料の置き場 `~/so_arm101_check/floor_touch_YYYYMMDD/` | `zero_offset_YYYYMMDD.csv`、`~/so_arm101_check/zero_offset_YYYYMMDD/` | 同上 |
 
-  決定: 改名する。F1 で `git mv docs/floor_touch_plan.md docs/design/zero_offset_calib_plan.md`（作業ツリーを変える git の操作。F1 の承認の項目）と本書の全置換を 1 回で行う。`docs/floor_touch_real_check.md`・`tools/`・モジュール・CSV はまだ無いので、新しい名前で作る（`git mv` は計画書の 1 件だけ）。**既存の材料 `~/so_arm101_check/floor_touch_20261117/`（git 管理外。3.4.6 の sha256）は動かさず、名前も変えない**（本書の 3 章に出る名前はそのまま）。新しい記録の置き場は `~/so_arm101_check/zero_offset_YYYYMMDD/`。F1 で本文を全置換した（この節の旧名の記述と、既存の材料のパスだけが floor_touch のまま）。
+  決定: 改名する。F1 で `git mv docs/floor_touch_plan.md docs/zero_offset_calib_plan.md`（作業ツリーを変える git の操作。F1 の承認の項目）と本書の全置換を 1 回で行う。`docs/floor_touch_real_check.md`・`tools/`・モジュール・CSV はまだ無いので、新しい名前で作る（`git mv` は計画書の 1 件だけ）。**既存の材料 `~/so_arm101_check/floor_touch_20261117/`（git 管理外。3.4.6 の sha256）は動かさず、名前も変えない**（本書の 3 章に出る名前はそのまま）。新しい記録の置き場は `~/so_arm101_check/zero_offset_YYYYMMDD/`。F1 で本文を全置換した（この節の旧名の記述と、既存の材料のパスだけが floor_touch のまま）。
 - 道具の最初の表示: 起動時の最初の行に `[zero-offset calibration] zero_offset_record_run: records touch poses for zero_offset_deg (NOT the center calibration: center/min/max are decided by so_arm101_calib measure/apply). Read-only: nothing is written.`。fit は最初の行に `[zero-offset calibration] zero_offset_fit_run: result for zero_offset_deg (display only; the yaml is not written)`。最後の判定の行にも `[zero-offset calibration]` を付ける。
 - CSV の最初の行は `# zero-offset calibration (floor touch). Not the center calibration.`（`#` で始まる行は読み込みで飛ばす。試験 1 件）。meta に `calibration_kind: zero_offset`。fit は `calibration_kind` が違う meta を拒否する。
 - yaml のコメント案（J5 で手で入れるとき。`zero_offset_deg` を入れる関節の行の上、`joints:` の直前）:
@@ -581,7 +581,7 @@ ament_add_pytest_test(test_zero_offset_fit_tool test/test_zero_offset_fit_tool.p
 
 | 項目 | 私の推奨 | 理由 |
 |---|---|---|
-| 1. F1 の `git mv docs/floor_touch_plan.md docs/design/zero_offset_calib_plan.md`（作業ツリーとインデックスを変える git の操作） | 承認する（1 件だけ） | 改名は決定済み。実装前に 1 回で行う |
+| 1. F1 の `git mv docs/floor_touch_plan.md docs/zero_offset_calib_plan.md`（作業ツリーとインデックスを変える git の操作） | 承認する（1 件だけ） | 改名は決定済み。実装前に 1 回で行う |
 | 2. F2 の `CMakeLists.txt`・`package.xml` の変更（5.1 の具体） | 承認する | camera・ik と同じ形 |
 | 3. lint: `ament_flake8()` と `ament_pep257()` だけを明示で足す（`ament_lint_auto` は使わない） | 足す（+9 件） | camera・ik と同じ水準を保てる。足さなければ CMake・package.xml の行が 4 行減り、件数は 9 減る |
 | 4. F1b の C++ の変更（`apply.cpp` のコメント 2 行と gtest 2 件） | 承認する | 決定済み。yaml の中身は変えない |

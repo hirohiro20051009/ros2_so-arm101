@@ -3159,14 +3159,14 @@ elbow の関節角に δ を足して fk_tag を計算し直し、道具と同�
 | 段 | コミット | 内容 | 試験の増分 |
 |---|---|---|---|
 | F0 | c54930f | 計画書と 3 章（オフラインの検討）の結果 | docs だけ |
-| F1 | 9037af3 | `git mv docs/floor_touch_plan.md docs/design/zero_offset_calib_plan.md`、名前の置換、9.2 の回答の反映 | docs だけ |
+| F1 | 9037af3 | `git mv docs/floor_touch_plan.md docs/zero_offset_calib_plan.md`、名前の置換、9.2 の回答の反映 | docs だけ |
 | F1b | 62ada76 | `apply.cpp` の yaml ヘッダーに 2 行のコメント（zero_offset_deg はオフセットキャリブ。center・min・max・EEPROM はセンターキャリブ）。数えるキーの試験 2 件は `zero_offset_deg:` を探すように | gtest +2 |
 | F2 | 2777bcd | `zero_offset.py`（固定あごのメッシュ・モデル・重みつき当てはめ・wrist 固定の再当てはめ・検査・貼る行）。CMake の `ament_python_install_package`、pytest ×2、flake8・pep257（`ament_lint_auto` は使わない）、package.xml | pytest +57、lint +5 |
 | F3 | 8a24492 | `zero_offset_record.py`（CSV・meta・識別・拒否。camera と同じ規則を重複して持つ）と `tools/zero_offset_record_run.py`（`/joint_states` だけを購読、書くのは `write_point` だけ）。package.xml に rclpy・sensor_msgs | pytest +35、lint +3 |
 | F4 | 598f401 | `tools/zero_offset_fit_run.py`（表示だけ。yaml を書く引数も呼び出しも無い。終了コード 0・2・1） | pytest +14、lint +1 |
 | F4b | 66a0644 | 目標の座標を実物（真の角度）に。下の節 | pytest +39 |
 
-戻し方: どの段も `git revert` か、その前のコミット（F4b なら 598f401）から取り出せる。削除したファイルは無い。F1 の `git mv` で `docs/floor_touch_plan.md` が `docs/design/zero_offset_calib_plan.md` になった（9037af3 の前の名前は `git show 9037af3^:docs/floor_touch_plan.md`）。
+戻し方: どの段も `git revert` か、その前のコミット（F4b なら 598f401）から取り出せる。削除したファイルは無い。F1 の `git mv` で `docs/floor_touch_plan.md` が `docs/zero_offset_calib_plan.md` になった（9037af3 の前の名前は `git show 9037af3^:docs/floor_touch_plan.md`）。
 
 ### F4b: 目標の座標を実物に（コミット 66a0644）
 
@@ -3451,7 +3451,7 @@ F5 の結果の 5 の「未解決」（床当ては (b)(c) を支持し、R1 の
 5. 変えない: wrist_roll の判定（0.02 / 0.052 rad）、elbow の上限 +92.20°（戻し先は +91° 以下）、elbow の大きい側 +0.05、wrist_flex の 0.10。
 
 - 他の手順書（`camera_c2_real_check.md`、`large_move_real_check.md`、`diff_mode_real_check.md` など）の同じ判定は、今回は直さない。C3-b 以降で使うときに合わせる（残課題。下）。
-- 戻し方（git 管理下の docs の変更）: 変更の直前のコミット 963ef65 から取り出せる（`git show 963ef65:docs/records/zero_offset_apply_real_check.md`、`docs/design/f6_plan.md`）。
+- 戻し方（git 管理下の docs の変更）: 変更の直前のコミット 963ef65 から取り出せる（`git show 963ef65:docs/zero_offset_apply_real_check.md`、`docs/f6_plan.md`）。
 
 ### 3. 残課題
 
