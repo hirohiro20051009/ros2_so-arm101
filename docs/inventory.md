@@ -4591,4 +4591,5 @@ dc64091 で、`docs/records/camera_c4_s5_results.md`（新規。S5 のデータ 
 - `tools/camera_verify_run.py` の docstring が、3 を「腕が動いている・タグが古い」と書くのに、コードで 3 を返す定数は `record.EXIT_NOT_SEEN`（タグが見えない）。文言と定数名のずれ（`docs/reference/exit_codes.md` の 5 章）。
 - argparse の引数エラーの 2 が、道具の「拒否・STOP」の 2 と重なる（12 の道具のうち 10 が 2、`camera_offsets_fit_run`・`zero_offset_fit_run` は 1）。一般リリースの整理で、値を分けるか検討する。
 - 照合スクリプト `docs/reference/check_exit_codes.py`: 道具ごとの「返す値」は、定義済みの値の範囲にあるかだけを見ている（実際に返るかは見ていない）。
+- 他の manual の行番号（`calibration_new_arm_remote.md`・`camera_c4_s5_real_check.md`・`large_move_real_check.md`。件数は上の「その 3」）を、節の名前に直す。**`camera_c4_s5_real_check.md` を先に直す**（実機の手順書で、`stop_procedures.md` と `exit_codes.md` が引いているため）。
 
