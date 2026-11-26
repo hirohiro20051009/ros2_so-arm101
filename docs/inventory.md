@@ -4466,3 +4466,10 @@ dc64091 で、`docs/records/camera_c4_s5_results.md`（新規。S5 のデータ 
 ## S5 の結果の記録: 8 節の誤りに注を足した（2026-11-26）
 
 `docs/records/camera_c4_s5_results.md` の 8 節の `auto_session.py:794-804` の文（events.log に手で足すと道具が止まる、の趣旨）は誤り。文は書き換えず、直後に注を 1 行足した。元の内容は直前のコミット bf8be2b から取り出せる。
+
+## 試験の件数の数え方（2026-11-26）
+
+- **基準**: 5 パッケージ（bringup・calibration・camera・hardware・ik）の `build/<pkg>/test_results/` の XML の testcase の数。962283d と 0dfe0d9 で、合計 1891 件・失敗 0（検査の内訳: bringup 41、calibration 236、camera 816、hardware 149、ik 649。15:27〜15:36 JST の結果ファイル）。
+- **比べる数には使わない**: `colcon test-result --all` の合計（1965 件）は、`build/*/Testing/*/Test.xml`（ctest のまとめ。5 パッケージで 72 件）の重複と、description の 2 件（ctest だけ）を含む。差は 74 件。
+- **古い `Testing/` の Test.xml（11-12 など）が 1965 件に入っていない根拠**: colcon-cmake の `colcon_cmake/test_result/ctest.py` は、`Testing/TAG` の 1 行目（最新の日付のディレクトリ名）の `Test.xml` だけを読む。TAG は 6 パッケージとも `20261126-0627` または `-0628` で、`colcon test-result --all` が出した Test.xml も、この 6 ファイルだけだった。`Testing/` には古い日付のディレクトリが残っている（ik は 40 個）。
+- **未確認**: xunit・gtest の XML（`test_results/`）は、ファイル名が固定で、試験を流すたびに上書きされる。試験を消したあとに古い XML が残っていないかは、確かめていない（今の 1891 件は、build/ の今の XML を数えた値）。
