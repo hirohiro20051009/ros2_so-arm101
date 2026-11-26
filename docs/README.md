@@ -34,6 +34,7 @@ docs を「今も正しいように保守する文書」と「書いた時点の
 | ファイル | 題 |
 |---|---|
 | [exit_codes.md](reference/exit_codes.md) | 道具の終了コード（定数・意味・出典。S5 の手順書で `exit=` を記録する道具が先） |
+| [warnings.md](reference/warnings.md) | S5 の手順書で見える警告の意味（道具・意味・読み手がすること。照合は `check_warnings.py`） |
 | [third_party.md](reference/third_party.md) | 第三者ソフトウェアの利用と出典 |
 
 ## design（計画書と決定）

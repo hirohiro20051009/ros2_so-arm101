@@ -4586,6 +4586,17 @@ dc64091 で、`docs/records/camera_c4_s5_results.md`（新規。S5 のデータ 
 
 **他の manual に、同じ形の参照がある（件数だけ。今は直さない。8623a11 の時点）**: `calibration_new_arm_remote.md` は、`.md:N` が 4、コードの `ファイル:N` が 15。`camera_c4_s5_real_check.md` は、コードの `ファイル:N` が 8、バッククォートの `` `:N` `` が 24。`large_move_real_check.md` は、`.md:N` が 17、`` `:N` `` が 5。`feetech_write_check.md`・`vr_follow_quickstart.md` は 0。
 
+## reference: 警告の意味（2026-11-26。HEAD 7161c3c の作業ツリー）
+
+`docs/reference/warnings.md` と、照合の `docs/reference/check_warnings.py`（流した結果: 12 定数・23 文言、OK）を追加した。範囲は S5 手順書の手順で見える WARNING・ERROR の文言。
+
+- **件数（(a)(b)(c) の内訳）**: 表の行は 23（2 章 9、4 章 3、5 章 11。ID 1 の 5 つは 1 行、noise 2 つは 2 行）。文言の単位では、(a) 手順書に出る = 12（noise 2、`CAMERA_TOO_*` 3、`CAMERA_WARNING_LINE` 1、ID 1 の 5 つ、tags 1）。(b) S5 のログに出る = 15（scale 1、launch の Ctrl-C 1、WRITE mode 1、-11 の ERROR 1、起動ノイズ 11）。(a) と (b) は重ならない（合わせて 27）。(c) 自作のソースで出典を確かめた = 14（scale、noise 2、`CAMERA_TOO_*` 3、`CAMERA_WARNING_LINE`、ID 1 の 5 つ、tags 1、WRITE mode）。launch の Ctrl-C は ros-humble-launch の出典を確かめた（下）。**(a) の 12 は、すべて S5 のログに出ていない。** `※` は、コードが S5 より後に入った 3 行（`git log -S` で確かめた。S5 の最後のログは 11-25 22:28 JST、最後の S5 のコミットは 8f52353 の 22:12）: noise 2 行 = 30eb055（11-26 10:26 JST）、tags = 618c5d3（11-26 10:57 JST）。S5 手順書の「露出と警告の行」を入れたコミットは 9e2749c（11-26 14:50 JST）で、noise の行がその部分に当たる。ほかの警告（`CAMERA_TOO_*`・`CAMERA_WARNING_LINE`・ID 1 の 5 つ・scale）はコードが S5 の前にあり（00d7046・7e3656c は 11-24、`scale_warning` は cef7a65 の 11-17）、S5 では条件に当たらなかっただけなので、`※` を付けない。`NO_R_MESSAGE` は範囲の外（`exit_codes.md`）なので、表から外した。
+- **launch の Ctrl-C の出典（ros-humble-launch 1.0.16-1jammy）**: `/opt/ros/humble/lib/python3.10/site-packages/launch/launch_service.py`、`LaunchService._prepare_run_loop` の中の `_on_sigint`（191-195 行。`self.__logger.warning(base_msg)`、`manager.handle(signal.SIGINT, _on_sigint)` は 215 行）。
+- **tags の警告に `WARNING` の文字は付かない**: `tags.warnings` は接頭辞の無い文を返し、`camera.launch.py` が `LogInfo`（INFO）の `apriltag sides from config/tags.yaml: …` の行の後ろに ` | ` でつなぐ。S5 手順書の 1.3 節の「`WARNING` のような行」「`WARNING` が無いこと」は、この形と合わない（直す候補。今は直さない）。
+- **決定 P との比較**: `MEASURED_DISAGREE`（0.005、ノギスの平均と nominal × scale の比）と、決定 P の「段 7 の `scale` が 1 ± 0.005」は、数字は同じで測るものが別。P の条件を実装した定数は `src/`・`tools/` に無い（`SCALE_WARN` 0.01・`SCALE_FAIL` 0.05 は今のまま）。
+- **未確認の一覧**: (1) 起動ノイズ 11 行の出典（`/opt/ros`・第三者ソフト。読んでいない）。(2) `exit code -11`（`rviz2`・`move_group`）の原因と、その行を出す launch のソース。(3) (a) の 12 が実機で出たときの文面（S5 のログに無い）。
+- **範囲の外**: `camera_verify_run` の 2 つの WARNING、`joint_offsets` の反射の補正と増分の警告、`scale_warning` 以外の `extrinsics` の警告（どれも S5 の手順書・ログに文言が無い）。`could NOT confirm Lock=1`・`Torque_Enable=0` の ERROR（S5 のログに無い。`stop_procedures.md` が受け持つ）。終了コードのメッセージ（`NO_R_MESSAGE` を含む。`exit_codes.md`）。
+
 ## 後の候補（2026-11-26。今は直さない）
 
 - `tools/camera_verify_run.py` の docstring が、3 を「腕が動いている・タグが古い」と書くのに、コードで 3 を返す定数は `record.EXIT_NOT_SEEN`（タグが見えない）。文言と定数名のずれ（`docs/reference/exit_codes.md` の 5 章）。
@@ -4594,4 +4605,6 @@ dc64091 で、`docs/records/camera_c4_s5_results.md`（新規。S5 のデータ 
 - 他の manual の行番号（`calibration_new_arm_remote.md`・`camera_c4_s5_real_check.md`・`large_move_real_check.md`。件数は上の「その 3」）を、節の名前に直す。**`camera_c4_s5_real_check.md` を先に直す**（実機の手順書で、`stop_procedures.md` と `exit_codes.md` が引いているため）。
 - S5 の手順書: Ctrl-C のとき、`exit=` がログに残らない道具がある（`docs/reference/exit_codes.md` の 6 章。pty の実験で、捕まえない道具は `exit=` の行が残らなかった）。S5 で `exit=` を記録する 3 つのうち、`camera_auto_run`・`ik_move_run` は (a)（残る）、`camera_offsets_fit_run` は (b)（残らない）。案: 手順書に「Ctrl-C したのに `exit=` が無ければ、中断と読む」と 1 行足す、または `camera_offsets_fit_run` に `KeyboardInterrupt` を捕まえて 130 を返す処理を足す（`src/`・`tools/` の変更になるので、承認を待つ）。
 - S5 の手順書の段 3（`ik_move_run`）: すでに目標にいる場合（`ALREADY_AT_GOAL`、`exit=2`、失敗ではない。`tools/ik_move_run.py` の冒頭に書いてある）を、止める条件にも正常の欄にも書いていない（`ARM_MOVED`・`NOT_CONFIRMED`・`PLAN_REFUSED`・`OTHER_GOAL`・`SHORT` の 5 つだけ）。案: 「`ALREADY_AT_GOAL`（`exit=2`）は、すでに R にいる。3b へ進んでよい」と足す。
-
+- `vr_follow`（ノード）は Ctrl-C で終了コード 0 を返す。確かめたもの: `src/so_arm101_ik/so_arm101_ik/vr_follow_node.py` の `main`（HEAD 7161c3c）は、`except KeyboardInterrupt: pass` で捕まえ、`exit_code` が 0 のままなので `sys.exit` を呼ばずに戻る（`RuntimeError`・`ValueError` だけ 2）。`exit_codes.md` の 3 章・6 章の「`vr_follow` は 0」と同じ。ノードを実際に動かして確かめてはいない（`rclpy.spin` の SIGINT の扱いは rclpy 側）。
+- 決定 P（段 7 の `scale` が 1 ± 0.005）を実装した定数は、`src/` にも `tools/` にも無い。S5 の `scale` 0.9863 は決定 P の外（1 − 0.9863 = 0.0137）だが、コードでは `SCALE_WARN`（0.01）の警告にしか掛からない（`SCALE_FAIL` 0.05 の内なので、`accepted` と WARNING）。
+- S5 手順書 1.3 節の「`WARNING` のような行」「`WARNING` が無いこと」は、tags の警告の実際の形（接頭辞なし、INFO の行の後ろ）と合わない。`apriltag sides … ` の行に `% from nominal x scale` が付いていないことを見る、に直す候補。
