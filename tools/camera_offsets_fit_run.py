@@ -274,7 +274,7 @@ def main(argv=None):
                 print(f'r_drift {label} / {first[0]}: 未検査(R に着いていない、q の差 {d.note})')
                 continue
             print(f'R check {label} against {first[0]}: drift {d.drift_m * 1000:.2f} mm '
-                  f'({"ok" if d.ok else "OVER"})')
+                  f'({"ok" if d.ok else "OVER"}); {jo.drift_detail(d, "fitted rotation")}')
     else:
         failures.append('no second observation of R: the camera cannot be checked')
     height_ok = True

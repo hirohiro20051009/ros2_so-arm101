@@ -792,7 +792,7 @@ def drift_lines(label, first_label, result):
     if not result.comparable:
         return f'r_drift {label} / {first_label}: 未検査(R に着いていない、q の差 {result.note})'
     return (f'r_drift {label} / {first_label}: {result.drift_m * 1000:.2f} mm '
-            f'({"ok" if result.ok else "OVER"})')
+            f'({"ok" if result.ok else "OVER"}); {jo.drift_detail(result, "rough rotation")}')
 
 
 def r_command(q_deg, dry_run):

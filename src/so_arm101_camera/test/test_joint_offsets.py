@@ -23,6 +23,7 @@
 import functools
 import importlib.util
 import inspect
+import itertools
 import math
 from pathlib import Path
 
@@ -369,6 +370,61 @@ def test_r_drift_subtracts_what_the_arm_motion_explains():
     assert np.linalg.norm(cam2 - cam1) > 1e-4
     moved = jo.r_drift(CHAIN, OFFSET, cam1, q1, cam2 + [0.0, 0.0, 0.003], q2, r)
     assert not moved.ok
+
+
+def _drift_case(dq, shift=(0.0, 0.0, 0.0), rotation_error_deg=0.0):
+    q1 = np.array(ps.coarse_poses()[4])
+    t, r = camera_at(0.8, 0.0, 0.6)
+    cam1 = np.array(camera_of(q1, t, r, delta={}))
+    cam2 = np.array(camera_of(q1 + dq, t, r, delta={})) + np.asarray(shift)
+    used = r
+    if rotation_error_deg:
+        a = math.radians(rotation_error_deg)
+        used = np.array([[math.cos(a), -math.sin(a), 0], [math.sin(a), math.cos(a), 0],
+                         [0, 0, 1]]) @ r
+    return jo.r_drift(CHAIN, OFFSET, cam1, q1, cam2, q1 + dq, used)
+
+
+def test_r_drift_is_what_is_left_after_the_arm_motion_whatever_the_joint_difference():
+    # (b) the camera moved 1.5 mm in depth: that is what is left, for any joint difference
+    for dq in ([0, 0, 0, 0, 0], [0, 0.006, 0.0015, 0, 0], [0.003, -0.007, 0.005, -0.004, 0]):
+        result = _drift_case(np.array(dq, dtype=float), shift=(0.0, 0.0, 0.0015))
+        assert result.drift_m == pytest.approx(0.0015, abs=1e-9)
+        assert result.observed_m >= 0.0 and result.explained_m >= 0.0
+    # nothing moved but the arm: the explained part is all of what was seen
+    plain = _drift_case(np.array([0, 0.006, 0.0015, 0, 0], dtype=float))
+    assert plain.drift_m < 1e-9 and plain.explained_m == pytest.approx(plain.observed_m)
+    assert plain.explained_m > 1e-3  # a joint difference of 0.006 rad moves the tag over 1 mm
+
+
+def test_a_rough_rotation_that_is_3_5_deg_off_changes_the_left_over_by_a_small_part_only():
+    # (c) the explained vector is turned by the rotation error: at most |explained| * 3.5 deg
+    dq = np.array([0, 0.006, 0.0015, 0, 0], dtype=float)
+    true = _drift_case(dq)
+    off = _drift_case(dq, rotation_error_deg=3.5)
+    bound = true.explained_m * math.radians(3.5) * 1.001
+    assert off.drift_m <= bound and abs(off.drift_m - true.drift_m) <= bound
+    assert off.explained_m == pytest.approx(true.explained_m)  # the length does not change
+
+
+def test_the_worst_corner_of_the_allowed_joint_difference_moves_the_tag_over_the_limit():
+    # (d) 0.0075 rad on four joints at once moves the tag by more than the limit of 2 mm; the
+    # subtraction brings the left-over to 0
+    worst = None
+    for signs in itertools.product((-1.0, 1.0), repeat=4):
+        dq = np.array(list(np.array(signs) * jo.R_Q_MAX_RAD * 0.999) + [0.0])
+        result = _drift_case(dq)
+        assert result.comparable and result.drift_m < 1e-9
+        worst = result if worst is None or result.observed_m > worst.observed_m else worst
+    assert worst.observed_m > jo.R_DRIFT_MAX_M * 1.5  # without the subtraction it would be refused
+
+
+def test_the_drift_text_says_observed_explained_and_unexplained():
+    result = _drift_case(np.array([0, 0.006, 0.0015, 0, 0], dtype=float), shift=(0, 0, 0.0016))
+    text = jo.drift_detail(result, 'rough rotation')
+    assert text.startswith('observed ') and 'explained by the arm ' in text
+    assert 'unexplained 1.60 mm (rough rotation)' in text
+    assert jo.drift_detail(result, 'fitted rotation').endswith('(fitted rotation)')
 
 
 def test_r_drift_does_not_compare_when_the_arm_is_not_at_r():

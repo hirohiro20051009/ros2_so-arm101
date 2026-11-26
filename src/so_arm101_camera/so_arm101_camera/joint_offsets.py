@@ -406,6 +406,8 @@ class DriftResult:
     drift_m: float  # the part that the arm's own motion does not explain
     ok: bool  # comparable and drift_m within the limit
     note: str = ''
+    observed_m: float = math.nan  # | cam_later - cam_first |: what was seen
+    explained_m: float = math.nan  # | R^T (FK(q_later) - FK(q_first)) |: the arm motion explains
 
 
 def r_drift(chain, tag_offset, cam_first, q_first, cam_later, q_later, rotation,
@@ -427,7 +429,21 @@ def r_drift(chain, tag_offset, cam_first, q_first, cam_later, q_later, rotation,
     explained = np.asarray(rotation, dtype=float).T @ moved
     observed = np.asarray(cam_later, dtype=float) - np.asarray(cam_first, dtype=float)
     drift = float(np.linalg.norm(observed - explained))
-    return DriftResult(True, drift, drift <= limit)
+    return DriftResult(True, drift, drift <= limit, '', float(np.linalg.norm(observed)),
+                       float(np.linalg.norm(explained)))
+
+
+def drift_detail(result, rotation_name):
+    """
+    Return the text that says how a drift came about: observed, explained by the arm, unexplained.
+
+    The drift of r_drift is the unexplained part: the vector of what was seen minus the vector that
+    the arm motion explains (their lengths do not subtract). rotation_name says which optical to
+    base_link rotation was used ('rough rotation' of auto, 'fitted rotation' of step 7).
+    """
+    return (f'observed {result.observed_m * 1000:.2f} mm, explained by the arm '
+            f'{result.explained_m * 1000:.2f} mm, unexplained {result.drift_m * 1000:.2f} mm '
+            f'({rotation_name})')
 
 
 def height_drift(first_z, later_z, limit=HEIGHT_DRIFT_MAX_M):
