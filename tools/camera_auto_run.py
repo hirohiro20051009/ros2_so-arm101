@@ -906,9 +906,9 @@ def cmd_auto(ctx, mnode):
         return len(picked) >= au.PICK_MAIN_N
 
     stopped = move_legs(ctx, mnode, legs, handler, skip, skip_refused, refused)
+    state.update(picks=picked, skipped=skipped, refused=refused)
     ctx.event(auto_summary(legs, picked, len(recorded), skipped, refused, stopped,
                            ctx.stop_index, skip))
-    state.update(picks=picked, skipped=skipped, refused=refused)
     if stopped is not None:
         state['stage'] = 'aborted'
         state['reason'] = f'{stopped.reason} {stopped.detail}'
