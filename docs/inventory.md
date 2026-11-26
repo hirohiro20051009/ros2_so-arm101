@@ -4402,9 +4402,9 @@ docs を「今も正しいように保守する文書」と「書いた時点の
   - `d6e1430`: 同じ種類の 1 行 2 か所（F1 の改名の対応表）を戻した。
   - `962283d`: src と tools のパス参照（61 か所）、E501 の折り返し、pep257 のための括弧の移動。`colcon test` は全体で bringup 41 / calibration 236 / camera 816 / hardware 149 / ik 649 testcase（合計 1891、失敗 0、スキップ 0）。
 
-- 旧パス（`docs/<名前>.md`）を、意図して残している箇所（ファイル:行。種類は 4 つ）:
-  1. 書き出し済みの yaml と固定の fixture: `src/so_arm101_hardware/config/follower_calibration.yaml:1`、`src/so_arm101_hardware/test/data/follower_calibration_fixture_20260907.yaml:9`（どちらも `docs/inventory.md` を指す。inventory.md は動かしていないので、実際には古くならない）。
-  2. `CLAUDE.md:9`・`CLAUDE.md:10`（`docs/inventory.md` を指す）。同上。
+- 旧パス（`docs/<名前>.md`）を意図して残している箇所（種類 3・4）と、旧パスに見えるが今も有効なパス（種類 1・2）（ファイル:行。種類は 4 つ）:
+  1. **旧パスではなく、今も有効な `docs/inventory.md` へのパス**（書き出し済みの yaml と固定の fixture。inventory.md は動かしていないので、変えていない）: `src/so_arm101_hardware/config/follower_calibration.yaml:1`、`src/so_arm101_hardware/test/data/follower_calibration_fixture_20260907.yaml:9`。
+  2. **旧パスではなく、今も有効な `docs/inventory.md` へのパス**: `CLAUDE.md:9`・`CLAUDE.md:10`（同上）。
   3. 古いコミットや改名の当時のパスを組にした記録（今のパスにすると、そのコマンドが失敗するか、起きたことと違う記述になる）: `docs/design/zero_offset_calib_plan.md:38`・`:43`・`:584`（F1 の `git mv` と改名の対応表）、`docs/inventory.md:3162`・`:3169`（F1 の `git mv`、コミット `9037af3`）、`docs/inventory.md:3454`（`git show 963ef65:docs/zero_offset_apply_real_check.md`、`docs/f6_plan.md`）。
   4. 元から旧パスの記録: `docs/inventory.md:3169` の `git show 9037af3^:docs/floor_touch_plan.md`（このパスは移動の対象ではない）。
   - 次の 1 行は上の 4 種類のどれでもなく、決定して残している（下の項）。
@@ -4417,3 +4417,5 @@ docs を「今も正しいように保守する文書」と「書いた時点の
   - 確かめているのは、同じセッションの中だけ: メタファイルと今の yaml（`record.py:321-370`。追記の前に `write_point` が呼ぶ）、`fit` に渡す ID 0 と ID 1 の 2 つのメタファイルの間（`joint_offsets.py:178-190` の `check_same_session`。`tools/camera_offsets_fit_run.py:231-243` が呼ぶ）。
   - `fit` の入力は `--csv` と `--id1-csv` の 1 組だけで（`camera_offsets_fit_run.py:67-69`）、複数のセッションをまとめる道具は無い。S4 と S5 の増分の比較（決定 P）は、人が表示を突き合わせる。
   - したがって、S4・S5 と同じ校正値で撮ることは、運用で守る（yaml を変えない）。道具は検査しない。
+
+- 44 ファイルの旧パス（`docs/<名前>.md`）を grep すると、この節の 4408 行と 4412 行（このコミットの時点の行番号。種類 3 の記録と、`follower_calibration.yaml:17` の判断の引用）も出る。どちらも旧パスを引用しているだけで、残している参照ではない。
