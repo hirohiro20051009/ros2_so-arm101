@@ -416,7 +416,7 @@ python3 -u tools/camera_offsets_fit_run.py --csv $D/id0.csv --id1-csv $D/id1.csv
 5. 数秒待ってから、端末 D（`--no-daemon` を付ける）:
 
 ```bash
-ps aux | grep -E "ros2_control_node|move_group|robot_state_pub|rviz2|spawner|ik_move_run|camera_auto_run|apriltag|realsense" | grep -v -E "grep|gvfsd"
+ps aux | grep -E "ros2_control_node|move_group|robot_state_pub|rviz2|controller_manager/spawner|ik_move_run|camera_auto_run|apriltag|realsense" | grep -v -E "grep|gvfsd"
 ros2 node list --no-daemon
 ```
 

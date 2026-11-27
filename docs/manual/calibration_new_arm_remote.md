@@ -53,7 +53,7 @@ export YAML=$WS/src/so_arm101_hardware/config/follower_calibration.yaml
 ## 1. 事前確認（読むだけ）
 ```bash
 cd $WS && source /opt/ros/humble/setup.bash && source install/setup.bash
-ps aux | grep -E "ros2_control_node|move_group|robot_state_pub|rviz2|spawner|static_transform_publisher" | grep -v -E "grep|gvfsd"
+ps aux | grep -E "ros2_control_node|move_group|robot_state_pub|rviz2|controller_manager/spawner|static_transform_publisher" | grep -v -E "grep|gvfsd"
 ros2 node list --no-daemon
 ls -l /dev/ttyACM* /dev/serial/by-id/ 2>&1
 id -nG | tr ' ' '\n' | grep -x dialout
@@ -187,7 +187,7 @@ grep -E "initialized:|\[diag\]|MISMATCH" $D/calib_new_readonly.log
 - **停止は、launch の端末で Ctrl-C を 1 回だけ。** 終わるまで待つ。
 - 停止の確認:
 ```bash
-ps aux | grep -E "ros2_control_node|move_group|robot_state_pub|rviz2|spawner|static_transform_publisher" | grep -v -E "grep|gvfsd"
+ps aux | grep -E "ros2_control_node|move_group|robot_state_pub|rviz2|controller_manager/spawner|static_transform_publisher" | grep -v -E "grep|gvfsd"
 ros2 node list --no-daemon
 ```
 どちらも空であること。`ros2 node list` だけに残るなら、数秒待ってもう一度確認し、それでも残るなら報告して待つ。

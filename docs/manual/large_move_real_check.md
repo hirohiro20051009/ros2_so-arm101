@@ -22,7 +22,7 @@
 | **停止のたびに**、ログに `[deactivate] torque OFF and Lock=1 confirmed (read back) on all joints` と `deactivated. reads=…` の 2 行があること。無ければ、腕を支えて 12 V を切る（S6） | `servo_real_check.md:73-80` |
 | `move_group`・`rviz2` が exit code −11 は、終了時の既知の挙動（`deactivated.` の後なら無視してよい） | `servo_real_check.md:376` |
 | 止まっていることの確認（コマンド A） | `servo_real_check.md:47` |
-| 後始末の確認: `ps aux \| grep -E "ros2_control_node\|move_group\|robot_state_pub\|rviz2\|spawner\|static_transform_publisher" \| grep -v -E "grep\|gvfsd"` が空、`ros2 node list --no-daemon` が空 | `servo_real_check.md:25`（約束 8）、`diff_mode_real_check.md:146` |
+| 後始末の確認: `ps aux \| grep -E "ros2_control_node\|move_group\|robot_state_pub\|rviz2\|controller_manager/spawner\|static_transform_publisher" \| grep -v -E "grep\|gvfsd"` が空、`ros2 node list --no-daemon` が空 | `servo_real_check.md:25`（約束 8）、`diff_mode_real_check.md:146` |
 
 この道具に固有のこと:
 
@@ -44,7 +44,7 @@
 3. ps が空であること（前回の起動の残りが無い）:
 
    ```bash
-   ps aux | grep -E "ros2_control_node|move_group|robot_state_pub|rviz2|spawner|static_transform_publisher|ik_move_run" | grep -v -E "grep|gvfsd"
+   ps aux | grep -E "ros2_control_node|move_group|robot_state_pub|rviz2|controller_manager/spawner|static_transform_publisher|ik_move_run" | grep -v -E "grep|gvfsd"
    ros2 node list --no-daemon
    ```
 4. 保存先を作る（`<日付>` は実行する日。例: `large_20261116_M`）:

@@ -199,7 +199,7 @@ ros2 topic echo --no-daemon /vr_follow/status
 4. 残りがないことを確認する（`ros2 daemon` には触らない）:
 
 ```bash
-ps aux | grep -E "ros2_control_node|move_group|robot_state_pub|rviz2|spawner|ik_move_run|vr_follow" | grep -v -E "grep|gvfsd"
+ps aux | grep -E "ros2_control_node|move_group|robot_state_pub|rviz2|controller_manager/spawner|ik_move_run|vr_follow" | grep -v -E "grep|gvfsd"
 ros2 node list --no-daemon
 ```
 
