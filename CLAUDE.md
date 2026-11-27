@@ -11,7 +11,10 @@
    - build/ と install/ を消すのはクリーンビルドのときだけで、直前に報告する。log/ は消さない
    - 作業は段階ごとに計画を出し、承認を得てから実行する
    - 1段階ごとに colcon build が通ることを確認し、git commit する
-   - colcon build・colcon test のオプション（--symlink-install、--cmake-args など）は付けない。付けるときは先に理由を報告し、承認を得る。cmake の cache に値が残り、あとのビルドが失敗することがある
+   - colcon build は必ず --symlink-install を付ける。install 側の yaml（config）を src へのリンクにして、どの yaml を読んでいるかを 1 つに保つため。値を直したら build は不要で、プロセスの起動し直しだけでよい。config にファイルが増えたときだけ再 build する
+   - --symlink-install を付けずに build しない。付け忘れて build した場合は、報告して止まる
+   - --symlink-install 以外のオプション（--cmake-args など）は付けない。付けるときは先に理由を報告し、承認を得る。cmake の cache に値が残り、あとのビルドが失敗することがある
+   - colcon test は、--packages-select（確かめのための部分実行）のほかはオプションを付けない。件数の基準は全体の colcon test で取る（docs/reference/test_counts.md のとおり）
    - 実機（サーボ）を動かすコマンドは実行しない。必要なら私に依頼する
    - 起動したものを止めた後は、ps と `ros2 node list --no-daemon` の両方で残りがないことを確認する。`--no-daemon` だけに残り、ps が空なら、数秒待ってもう一度確認し、それでも残るなら報告して指示を待つ。ros2 daemon には触らない（stop・start をしない）。`--no-daemon` が使えるコマンドには必ず付け、daemon を自動で起動させない
    - MoveIt本体の設定（URDF・関節リミット・planning_frame・IK solver）は勝手に変えない

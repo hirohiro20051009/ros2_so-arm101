@@ -15,7 +15,7 @@ fi
 if [ -f "$_so_ws/install/setup.bash" ]; then
   source "$_so_ws/install/setup.bash"
 else
-  echo "so_arm101_env: WARN $_so_ws/install/setup.bash がありません（先に colcon build）" >&2
+  echo "so_arm101_env: WARN $_so_ws/install/setup.bash がありません（先に colcon build --symlink-install）" >&2
 fi
 
 export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp

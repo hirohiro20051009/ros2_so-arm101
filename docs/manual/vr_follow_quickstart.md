@@ -16,7 +16,7 @@
 ```bash
 cd ~/ros2_so-arm101
 source /opt/ros/humble/setup.bash
-colcon build
+colcon build --symlink-install
 source install/setup.bash
 ```
 
