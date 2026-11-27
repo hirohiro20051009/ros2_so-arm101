@@ -4878,3 +4878,9 @@ push、画像の置き場所（`reference/` か `records/`）、クイックマ�
 - 手順書は S5 手順書に 1 行だけ（別の場所・別の腕では `publish_extrinsics_tf:=false`）。第三者が打つコマンドは、後のクイックマニュアルで書く。`docs/records/camera_real_check.md` の「引数が 2 つだけ」は、実施した版の記録なので変えていない。
 - 試験: `test_camera_config.py` に 4 件（既定 `true`、`false` で TF のノードが無く 1 行、`false` はファイルを読まない・`true` は今までどおり、不正な値の拒否。「2 つの引数」の試験を 3 つに直した。引数ごとの試験が 1 件増えて、合計 5 件）。
 - 削除は無い（戻すためのコミットは不要）。
+
+## B1 事前確認のスクリプト `scripts/so_arm101_preflight.py`（2026-11-27。HEAD 6cb4648 の作業ツリー）
+
+- 追加: `scripts/so_arm101_preflight.py`（標準ライブラリだけ。読み取りだけ。15 項目を OK / WARN / NG / INFO で 1 行ずつ出し、最後に `preflight: OK n / WARN n / NG n`。NG があれば終了コード 1）。試験 `src/so_arm101_bringup/test/test_preflight.py`（`CMakeLists.txt` に登録）。`tools/` ではなく `scripts/`（check_integration.py が tools/ を数えるため）。終了コードは exit_codes.md・check_exit_codes.py には載せない。manual の「準備」・reference の版の表・docs/README.md の索引は B2 で書く。削除は無い（戻すためのコミットは不要）。
+- rosdep check は ROS を source していない端末（ROS_DISTRO 無し）では、キーを引けずに Cannot locate rosdep definition を出すのに、終了コード 0 になる。preflight は子プロセスにだけ ROS_DISTRO=humble・ROS_VERSION=2・ROS_PYTHON_VERSION=3 を入れて呼び、それでも Cannot locate が出れば WARN にする。依存の不足（rc=1、have not been satisfied）は NG、未初期化（not been initialized）は WARN。どちらも実際の実行で確かめた。
+- 64952f5 のコミットメッセージの「all 15 share config files」は誤りで、追跡している config は 64952f5・f594454・6cb4648 のどれでも 19 ファイル（15 の一覧は残っていない）。

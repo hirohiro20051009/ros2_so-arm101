@@ -34,6 +34,10 @@ if(BUILD_TESTING)
   set(ENV{PYTEST_DISABLE_PLUGIN_AUTOLOAD} 1)
   ament_add_pytest_test(test_launch_arg_check test/test_launch_arg_check.py
                         ENV PYTEST_DISABLE_PLUGIN_AUTOLOAD=1)
+
+  # judgments of scripts/so_arm101_preflight.py (fake inputs; reads no device, writes no file)
+  ament_add_pytest_test(test_preflight test/test_preflight.py
+                        ENV PYTEST_DISABLE_PLUGIN_AUTOLOAD=1)
 endif()
 
 ament_package()
