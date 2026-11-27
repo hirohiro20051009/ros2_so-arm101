@@ -41,8 +41,6 @@ if(BUILD_TESTING)
                         ENV PYTEST_DISABLE_PLUGIN_AUTOLOAD=1)
   ament_add_pytest_test(test_pose_selection test/test_pose_selection.py
                         ENV PYTEST_DISABLE_PLUGIN_AUTOLOAD=1)
-  ament_add_pytest_test(test_t_move test/test_t_move.py
-                        ENV PYTEST_DISABLE_PLUGIN_AUTOLOAD=1)
   ament_add_pytest_test(test_joint_offsets_static test/test_joint_offsets_static.py
                         ENV PYTEST_DISABLE_PLUGIN_AUTOLOAD=1)
   ament_add_pytest_test(test_auto_session test/test_auto_session.py

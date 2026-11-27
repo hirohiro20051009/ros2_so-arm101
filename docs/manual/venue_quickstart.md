@@ -108,7 +108,7 @@ git status --short
 |---|---|
 | A | 腕の launch。ログを流すだけ。**操作しない** |
 | B | カメラの launch。ログを流すだけ。操作しない。**最後まで止めない** |
-| C | 腕を動かす道具（`arm_to_t_run.py`・`ik_move_run.py`・`camera_auto_run.py`）。**同時に 2 つ起動しない** |
+| C | 腕を動かす道具（`ik_move_run.py`・`camera_auto_run.py`。1 回目の T は RViz なので、道具は使わない）。**同時に 2 つ起動しない** |
 | D | 確認のコマンド（`ls`・`ps`・`sha256sum`・`ros2 topic echo`・`camera_offsets_fit_run.py`） |
 
 **どの端末でも、最初に**（毎回）:
@@ -155,7 +155,7 @@ ros2 launch so_arm101_camera camera.launch.py use_apriltag:=true publish_extrins
 
 **launch を立て直したとき**も、必ず `tee` で `$D` に残す（名前は `a_arm_launch_2.log`・`b_camera_launch_2.log` など。書く前に `ls`）。
 
-出所: `camera_c4_s5_real_check.md` の「端末の準備」「端末の割り当て」「A と B の起動」と 1.3 節、`bringup.launch.py`・`camera.launch.py` の引数（`publish_extrinsics_tf`）、実機の初回ログ（`arm_to_t_run.py` の確認）。
+出所: `camera_c4_s5_real_check.md` の「端末の準備」「端末の割り当て」「A と B の起動」と 1.3 節、`bringup.launch.py`・`camera.launch.py` の引数（`publish_extrinsics_tf`）。
 
 ## 5. セッション（3 回。1 回ごとに、同じ手順）
 
@@ -168,31 +168,20 @@ ros2 launch so_arm101_camera camera.launch.py use_apriltag:=true publish_extrins
 
 道具のコマンドはすべて、`2>&1 | tee -i … ; rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia …` の形（`exit=` の値が、道具の終了コード。意味は 6 章）。**書く前に、同名が無いこと（`ls`）。**
 
-### 5.1 腕を T へ置く（端末 C）
+### 5.1 腕を T へ置く（1 回目は RViz、2・3 回目は端末 C）
 
 T = shoulder_pan 0、shoulder_lift −22、elbow_flex +30、wrist_flex +83、wrist_roll 0（度。gripper は触らない）。
 
-**1 回目（折りたたみ姿勢から）** — `arm_to_t_run.py`:
+**1 回目（折りたたみ姿勢から）** — RViz の MotionPlanning で、名前付き姿勢 `initial`（= T）へ:
 
-```bash
-ls $D/c_to_t_dry.log
-python3 -u tools/arm_to_t_run.py --dry-run 2>&1 | tee -i $D/c_to_t_dry.log; rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia $D/c_to_t_dry.log
-```
+1. **腕が止まっていること**（端末 D: `ros2 topic echo --once --no-daemon --field position /joint_states` を 10 秒あけて 2 回読み、差が 0.005 rad 以内）。
+2. A の launch が開いた RViz の MotionPlanning で、Planner を OMPL、Velocity Scaling と Acceleration Scaling を 0.1 のままにする。
+3. Planning タブの Start State は `<current>` のまま（変えない）。Goal State で `initial` を選ぶ。
+4. Plan → アニメーションを見る → Execute。動いている間は、AC アダプタの近くに片手、もう片手で腕を支える。
 
-見る行: `calibration yaml: …`（A の `initialized:` の `calibration=` と同じパス）、`plan: two-stage, … s in all`、`DRY-RUN: the plan passes every check. Nothing was sent.`、`exit=0`。`START_REFUSED`（`exit=3`）なら本番へ進まず、RViz の代替（下）へ。
+Plan が失敗する（経路が出ない）、または Execute の後に腕が止まらない・明らかに T と違う姿勢のときは、6 章の対応表のとおり。5.2 の coarse が始めに `REFUSED: the arm is not at T`（`exit=2`）を出したときも、6 章の対応表のとおり。
 
-```bash
-ls $D/c_to_t_run.log
-python3 -u tools/arm_to_t_run.py 2>&1 | tee -i $D/c_to_t_run.log; rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia $D/c_to_t_run.log
-```
-
-- **腕を支え、AC アダプタの近くに手を置いてから**、`Send this move to the arm? … [y/N]` に `y` と Enter。
-- 動いている間（約 30 秒）、道具は何も表示しない。1 段目は elbow だけ（先端が上がる）、2 段目で残りの関節。
-- 終わりの印: `the goal: SUCCEEDED`、`arrived at T.`、`exit=0`。
-- **Ctrl-C は、goal を cancel して、その場で止める**（`exit=130`。**実機で確認済み**: 2026-11-27、開発用の腕、折りたたみ姿勢から。止まった後の関節角と T との差が表示される）。**この道具だけ**が、Ctrl-C で腕を止める。ほかの道具の Ctrl-C は、送った後の腕を止めない。
-- すでに T なら、何も送らず `exit=0`。
-
-**2・3 回目（R から）** — `ik_move_run.py`（`arm_to_t_run.py` を R から使えるかは、実機で未確認）:
+**2・3 回目（R から）** — `ik_move_run.py`:
 
 ```bash
 ls $D/c_to_t_dry.log
@@ -206,11 +195,9 @@ ls $D/c_to_t_move.log $D/c_to_t_move.csv
 python3 -u tools/ik_move_run.py --joints-deg 0 -22 30 83 0 --csv $D/c_to_t_move.csv 2>&1 | tee -i $D/c_to_t_move.log; rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia $D/c_to_t_move.log
 ```
 
-`REACHED` と `exit=0`。`ARRIVAL SHORT`（`exit=4`）でも、表示の `q_meas - q_goal [rad]` の 5 つの値がすべて ±0.06 以内なら正常。`STOP ALREADY_AT_GOAL`（`exit=2`）も失敗ではない。拒否されたら、RViz の代替へ。
+`REACHED` と `exit=0`。`ARRIVAL SHORT`（`exit=4`）でも、表示の `q_meas - q_goal [rad]` の 5 つの値がすべて ±0.06 以内なら正常。`STOP ALREADY_AT_GOAL`（`exit=2`）も失敗ではない。拒否されたら、1 回目と同じ RViz の手順（`initial`）で T へ。
 
-**代替（RViz で T へ）**: A の launch が開いた RViz の MotionPlanning で、Planner を OMPL、Velocity Scaling と Acceleration Scaling を 0.1 のままにする。Start State と Goal State を `<current>` に選び直し、Joints タブで、上の T の角度（整数の度）を入れる（**gripper は触らない**。**elbow は +91° 以下**。この値は、開発用の腕の上限。道具は、校正 yaml から腕ごとの上限を出す）。Plan して、アニメーションを見てから Execute。動いている間は、AC アダプタの近くに片手、もう片手で腕を支える。**その前に、腕が止まっていること**（端末 D: `ros2 topic echo --once --no-daemon --field position /joint_states` を 10 秒あけて 2 回読み、差が 0.005 rad 以内）。
-
-出所: `camera_c4_s5_real_check.md` の 1.2 節の項目 2、段 6 の「同じ `--session` で auto をやり直す」の項目 1、`arm_to_t_run.py` の冒頭の説明、実機の初回ログ（`docs/inventory.md`）。
+出所: `camera_c4_s5_real_check.md` の 1.2 節の項目 2、段 6 の「同じ `--session` で auto をやり直す」の項目 1、実機の初回ログ（`docs/inventory.md`）。
 
 ### 5.2 coarse（粗い点。端末 C）
 
@@ -341,7 +328,7 @@ python3 -u tools/camera_offsets_fit_run.py --csv $D/id0.csv --id1-csv $D/id1.csv
 | どの段でも | `refused: the calibration yaml of the launch differs …`（`exit=2`）、画角の検査の `refused:`（`exit=2`） | **そこまでのデータをまとめて終える** |
 | どの段でも | `WARNING calibration: …`（A のログが `$D` に無い） | 続ける（止まりではない。2・3 回目で出る） |
 | 5.1〜5.2 | `REFUSED: the arm is not at T` | 再開: 5.1 で T へ置き直して、もう一度 |
-| 5.1 | `arm_to_t_run.py` の `exit=3`（計画が検査を通らない）・`exit=2`（不到着・不承認） | RViz の代替（5.1）。それでも着かなければ、**まとめて終える** |
+| 5.1 | RViz で、Plan が失敗する（経路が出ない）、または Execute の後に腕が止まらない・明らかに T と違う姿勢。2・3 回目に `ik_move_run.py` が拒否され、RViz でもそうなる場合も同じ | **腕を支えて、A の launch の端末で Ctrl-C。データをまとめて終える** |
 | 5.1〜5.2 | `exit=5`（`no fresh joint angles`・`no camera_info or no camera_link TF`） | A・B のログを見て、起動を直してから、もう一度（再開） |
 | 5.2 | `STOP at …`（`PLAN_REFUSED`・`ARM_MOVED`・`NOT_CONFIRMED`・0.06 rad を超える `SHORT`） | **まとめて終える**（再試行しない） |
 | 5.2 | `only N coarse points were seen`（`exit=3`）、`no candidate for R …`、`CAMERA_TOO_CLOSE` | **まとめて終える** |
@@ -359,7 +346,7 @@ python3 -u tools/camera_offsets_fit_run.py --csv $D/id0.csv --id1-csv $D/id1.csv
 | 5.6 | `r_drift … 未検査` | 続ける（その比較をしていない印。控える） |
 | 5.6 | `STOP at …`、`session INVALID: …`、`not enough points`・`only N poses can be chosen`（`exit=3`） | **まとめて終える** |
 | 5.7 | `result: FAILED`、`session INVALID: …` | そのまま残して、次のセッションへ（または**まとめて終える**） |
-| どの段でも | 道具の Ctrl-C（`exit=130`） | `arm_to_t_run.py` 以外は、送った後の腕は止まらない。腕が止まったのを見てから、再開 |
+| どの段でも | 道具の Ctrl-C（`exit=130`） | どの道具も、送った後の腕は止まらない。腕が止まったのを見てから、再開 |
 
 出所: `camera_c4_s5_real_check.md` の 3 章の表（「報告して指示を待つ」を「まとめて終える」に置き換えた）、1.1 節・1.2 節・1.3 節（画角と校正の突き合わせの `refused:`）、`exit_codes.md`。
 
@@ -375,7 +362,7 @@ python3 -u tools/camera_offsets_fit_run.py --csv $D/id0.csv --id1-csv $D/id1.csv
 2. 数秒待ってから（端末 D）、残りが無いことを確かめる:
 
 ```bash
-ps aux | grep -E "ros2_control_node|move_group|robot_state_pub|rviz2|controller_manager/spawner|static_transform_publisher|ik_move_run|arm_to_t_run|camera_auto_run|apriltag|realsense" | grep -v -E "grep|gvfsd"
+ps aux | grep -E "ros2_control_node|move_group|robot_state_pub|rviz2|controller_manager/spawner|static_transform_publisher|ik_move_run|camera_auto_run|apriltag|realsense" | grep -v -E "grep|gvfsd"
 ros2 node list --no-daemon
 ```
 
