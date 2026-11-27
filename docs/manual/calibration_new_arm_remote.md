@@ -129,17 +129,11 @@ ros2 run so_arm101_calibration so_arm101_calib compare --calibration $YAML \
 - 16 tick を超えたら、`measure_new_3.json`（ログは `calib_new_measure_3.log`）で測り直し、報告する。**超えたまま `apply` に進まず、依頼者の判断を待つ。**
 - 「今の yaml との差」「zero_shift」の表は無視する（比べる相手が開発用の腕の値のため）。
 
-## 5. コピーの zero_offset_deg を 0 にする（apply の前に行う）
-`apply` は、yaml の `zero_offset_deg` をそのまま持ち越す（`apply.cpp:85-93`）。先に 0 にしておけば、持ち越しの表示も WARN も出ない。**対象はコピー（`$YAML`）だけ。**
-```bash
-grep -n "zero_offset_deg" $YAML
-sed -i 's/, zero_offset_deg: -6\.3//' $YAML
-grep -n "zero_offset_deg" $YAML
-```
-- 1 回目の `grep` では、コメントの行（17 行目あたり）と、`elbow_flex` の行（`zero_offset_deg: -6.3`）が出るはず。
-- 2 回目の `grep` では、**コメントの行だけ**が残るはず。`elbow_flex` の行そのものは消さず、`, zero_offset_deg: -6.3` の部分だけを消す。省略した関節は 0 として読まれる（`docs/manual/vr_follow_quickstart.md:41-43`）。
-- 値がこれと違っていたら、手で `zero_offset_deg: 0` にする（またはその項目を消す）。
-- この変更は、元の yaml（`src/` 側）には及ばない。
+## 5. コピーの zero_offset_deg は apply が 0 に戻す（この章の操作は無い）
+全関節を 1 回で書く `apply`（6 章）は、yaml の `zero_offset_deg` を**持ち越さず 0 に戻す**（キーを書かない。読み込みでは 0）。center が変わると、古い center との組だった補正値は意味を失うため。**コピー（`$YAML`）を手で編集する必要は無い。** 6 章の dry-run に `elbow_flex: zero_offset_deg -6.3 -> 0` の行が出る（コピーに補正値があるとき）。
+- `--joints` を付けた部分 apply は yaml を更新しないので、補正値はそのまま（0 に戻らない）。この手順では `--joints` を付けない。
+- 元の yaml（`src/` 側）には及ばない（`--calibration` で渡したコピーだけを更新する）。
+- 省略した関節は 0 として読まれる（`docs/manual/vr_follow_quickstart.md` の「zero_offset_deg」）。
 
 ## 6. apply（6 関節を 1 回で書く）
 **dry-run（何も書かない）:**
@@ -152,6 +146,7 @@ ros2 run so_arm101_calibration so_arm101_calib apply --port $PORT --calibration 
 - 合格: `OK 全関節がバックアップと一致`。`書き込む値` が 6 関節ぶん（`今` は LeRobot の値）。`全関節を 1 回で書く。成功したら yaml を 1 回だけ更新する: ` の後ろのパスが **`$YAML`（コピー）**であること。`dry-run: 何も書いていない`。`exit=0`（`apply.cpp:245-299`）。
 - **パスが `src/` や `install/` の yaml になっていたら、書かずに止めて報告する。**
 - `--joints` は付けない（付けると yaml が更新されない）。
+- コピーに `zero_offset_deg` があれば、`== yaml の補正値を 0 に戻す` の節に `<関節>: zero_offset_deg <値> -> 0` の行が出る（5 章）。
 
 **書き込み（確認文字列 `WRITE-EEPROM` を手で入力して Enter）:**
 ```bash

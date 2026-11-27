@@ -82,15 +82,8 @@ std::string render_calibration_yaml(
     o << "  " << j.name << ": {id: " << int(j.id) << ", kind: " << oj["kind"].as<std::string>()
       << ", direction: " << oj["direction"].as<int>();
     if (oj["kind"].as<std::string>() == "angle") {o << ", center: " << num(j.new_center);}
-    // zero_offset_deg は EEPROM と無関係な機械の量なので、そのまま持ち越す（元の文字列を写す）。
-    // キーが無かった関節にはキーを足さない。docs/design/joint_offset_plan.md 2.2
-    const YAML::Node zo = oj["zero_offset_deg"];
-    if (zo.IsDefined()) {
-      if (!zo.IsScalar() || zo.Scalar().empty()) {
-        throw std::runtime_error("joint " + j.name + ": zero_offset_deg in " + old_yaml_path + " is not a number");
-      }
-      o << ", zero_offset_deg: " << zo.Scalar();
-    }
+    // zero_offset_deg は書かない（読み込みでは 0 になる）。全関節を apply するときは center が変わるので、
+    // 古い center との組だった補正値は持ち越さず 0 に戻す。部分 apply は yaml を更新しないので、この関数を通らない。
     o << ", min: " << j.new_min << ", max: " << j.new_max << ", eeprom: {homing_offset: " << j.new_homing_offset
       << ", min_limit: " << j.new_min << ", max_limit: " << j.new_max << "}}\n";
   }
@@ -128,20 +121,17 @@ bool update_calibration_yaml(const std::string & yaml_path, const std::string & 
     std::remove(tmp.c_str());
     return false;
   }
-  // 補正値（zero_offset_deg）が、全関節で古い yaml と同じであること（この時点で real はまだ古い yaml）
+  // 補正値（zero_offset_deg）が、全関節で 0 であること（全関節 apply は 0 に戻す）
   try {
-    const auto oldc = so_arm101_hardware::load_calibration(real.string());
     const auto newc = so_arm101_hardware::load_calibration(tmp);
     for (const auto & nj : newc.joints) {
-      const auto * oj = oldc.find(nj.name);
-      if (!oj || oj->zero_offset_deg != nj.zero_offset_deg) {
+      if (nj.zero_offset_deg != 0.0) {
         throw std::runtime_error(
-                "zero_offset_deg of " + nj.name + " differs from the old yaml (" +
-                std::to_string(oj ? oj->zero_offset_deg : 0.0) + " -> " + std::to_string(nj.zero_offset_deg) + ")");
+                "zero_offset_deg of " + nj.name + " is " + std::to_string(nj.zero_offset_deg) + " (must be 0)");
       }
     }
   } catch (const std::exception & e) {
-    if (err) {*err = std::string("zero_offset_deg is not carried over: ") + e.what();}
+    if (err) {*err = std::string("zero_offset_deg is not reset to 0: ") + e.what();}
     std::remove(tmp.c_str());
     return false;
   }
@@ -263,16 +253,24 @@ static int run_apply_impl(
           << show_value(r, p.old_[i]) << " -> " << show_value(r, p.neu[i]) << "\n";
     }
   }
-  // 補正値（zero_offset_deg）の持ち越しと、center が動いた関節の警告（古い yaml が読めなければ黙って省く）
+  // 補正値（zero_offset_deg）の扱いの表示（全関節: 0 に戻す。部分: yaml を更新しないので今のまま）と、
+  // 部分 apply で center が動いた関節の警告（古い yaml が読めなければ黙って省く）
   try {
     const auto oldc = so_arm101_hardware::load_calibration(a.yaml_path);
     bool header = false;
     for (const auto & oj : oldc.joints) {
       if (oj.zero_offset_deg == 0.0) {continue;}
-      if (!header) {out << "\n== yaml へ持ち越す補正値（EEPROM とは無関係。そのまま書く）\n"; header = true;}
-      out << "  " << oj.name << ": zero_offset_deg " << num(oj.zero_offset_deg) << "（そのまま持ち越す）\n";
+      if (!header) {
+        out << (all_joints ?
+          "\n== yaml の補正値を 0 に戻す（全関節 apply。center が変わるので、古い center との組の値は持ち越さない）\n" :
+          "\n== yaml の補正値（部分 apply は yaml を更新しないので、そのまま）\n");
+        header = true;
+      }
+      out << "  " << oj.name << ": zero_offset_deg " << num(oj.zero_offset_deg)
+          << (all_joints ? " -> 0\n" : "（そのまま）\n");
     }
     for (uint8_t id : sel) {
+      if (all_joints) {break;}  // 全関節は 0 に戻すので、古い center との組の警告は要らない
       const auto * m = a.measure.find(id);
       if (!m) {continue;}
       const auto it = std::find_if(

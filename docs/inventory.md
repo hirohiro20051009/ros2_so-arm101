@@ -4791,3 +4791,11 @@ HEAD 40a8fc9、作業ツリーはクリーン、`ahead 91`（origin より 91 �
 push、画像の置き場所（`reference/` か `records/`）、クイックマニュアルで省く段と (c) の扱い、(A)・(B) のどちらから、床の余裕への対処（0 が確定していないとき `TCP_Z_MIN` に余裕を足す／出発点の物差し／暫定の elbow −6.3）、手順書の `--calibration-yaml` の穴の塞ぎ方。
 
 削除は無い（戻すためのコミットは不要）。
+
+## `apply` は全関節を書くとき zero_offset_deg を 0 に戻す（2026-11-27。HEAD c43e2f0 の作業ツリー）
+
+- 決定: 全関節 apply だけ 0 に戻す。部分 apply（`--joints`）は yaml を更新しないので今のまま。
+- 変更: `apply.cpp` の `render_calibration_yaml` は `zero_offset_deg` を書かない（読み込みでは 0）。`update_calibration_yaml` の読み直し検査は「全関節で 0」に変えた（以前は「古い yaml と同じ」）。dry-run の表示は、全関節で `<関節>: zero_offset_deg <値> -> 0`、部分で `（そのまま）`。center が動いた関節の WARN は部分 apply だけ（全関節は 0 に戻すので組が消える）。
+- 手順書: `calibration_new_arm_remote.md` の 5 章（`sed` で 0 にする操作）を、操作の無い説明に変えた。6 章に dry-run の行を足した。`vr_follow_quickstart.md` の `apply` の記述を直した。`design/joint_offset_plan.md` の 2.2（持ち越し）は、書いた時点のままで覆している（design は凍結）。
+- 試験: `ApplyZeroOffset` は 11 件 → 10 件（持ち越しの 2 件を 1 件に統合、ほかの 7 件を 0 に戻す検査へ書き換え）。xunit の testcase の数: 1943 → 1942（0 失敗）。`colcon test-result` の表示は 2016（pytest の数え方が違う。基準は xunit の数）。照合 3 本 OK（`check_exit_codes.py` 27 / `check_integration.py` / `check_warnings.py`）。
+- 削除は無い。
