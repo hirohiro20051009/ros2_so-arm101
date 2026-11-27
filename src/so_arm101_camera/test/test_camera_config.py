@@ -351,3 +351,33 @@ def test_quaternion_is_normalised_before_it_is_passed_on(tmp_path):
     tilted = _with(quaternion_xyzw=[0.0, 0.0, 0.6 * (1 + 0.5e-3), 0.8 * (1 + 0.5e-3)])
     q = cc.load_extrinsics(_write(tmp_path, tilted, 'tilted.yaml'))[1]
     assert q == pytest.approx([0.0, 0.0, 0.6, 0.8], abs=1e-12)
+
+
+def test_calibration_yaml_the_argument_wins():
+    env = {cc.CALIBRATION_ENV: '/no/such/file'}
+    assert cc.resolve_calibration_yaml('a.yaml', 'installed.yaml', env) == 'a.yaml'
+
+
+def test_calibration_yaml_the_environment_is_used_without_an_argument(tmp_path):
+    path = tmp_path / 'cal.yaml'
+    path.write_text('x: 1\n')
+    env = {cc.CALIBRATION_ENV: str(path)}
+    assert cc.resolve_calibration_yaml(None, 'installed.yaml', env) == str(path)
+    assert cc.resolve_calibration_yaml('', 'installed.yaml', env) == str(path)
+
+
+@pytest.mark.parametrize('env', [{}, {cc.CALIBRATION_ENV: ''}])
+def test_calibration_yaml_falls_back_to_the_installed_one(env):
+    assert cc.resolve_calibration_yaml(None, 'installed.yaml', env) == 'installed.yaml'
+
+
+def test_calibration_yaml_an_environment_that_is_not_a_file_is_refused(tmp_path):
+    env = {cc.CALIBRATION_ENV: str(tmp_path / 'missing.yaml')}
+    with pytest.raises(ValueError, match='SO_ARM101_CALIBRATION_FILE=.*is not a file'):
+        cc.resolve_calibration_yaml(None, 'installed.yaml', env)
+
+
+def test_calibration_yaml_name_is_the_one_of_the_launch_file():
+    launch = (Path(__file__).resolve().parents[2] / 'so_arm101_bringup' / 'launch'
+              / 'bringup.launch.py').read_text()
+    assert f'CALIBRATION_ENV = "{cc.CALIBRATION_ENV}"' in launch

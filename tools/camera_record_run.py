@@ -27,6 +27,7 @@ from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from rclpy.time import Time
 from sensor_msgs.msg import CameraInfo, JointState
+from so_arm101_camera import camera_config as cc
 from so_arm101_camera import record as rec
 from so_arm101_camera import tag_mount as tm
 from so_arm101_camera import tags as tg
@@ -187,11 +188,17 @@ def parse_args(argv):
     ap.add_argument('--tags-yaml', default=os.path.join(config, 'tags.yaml'))
     ap.add_argument('--realsense-yaml', default=os.path.join(config, 'realsense.yaml'))
     ap.add_argument('--urdf', default=urdf)
-    ap.add_argument('--calibration-yaml', default=os.path.join(
-        get_package_share_directory('so_arm101_hardware'), 'config',
-        'follower_calibration.yaml'),
-        help='ドライバが読むキャリブ yaml（sha256 と zero_offset_deg を識別に記録する）')
+    ap.add_argument('--calibration-yaml', default=None,
+                    help='ドライバが読むキャリブ yaml（sha256 と zero_offset_deg を識別に記録する）。'
+                         '省略すると環境変数 SO_ARM101_CALIBRATION_FILE、無ければ install 側')
     args = ap.parse_args(argv)
+    try:
+        args.calibration_yaml = cc.resolve_calibration_yaml(
+            args.calibration_yaml, os.path.join(
+                get_package_share_directory('so_arm101_hardware'), 'config',
+                'follower_calibration.yaml'))
+    except ValueError as exc:
+        ap.error(str(exc))
     if not args.investigate and (not args.csv or not args.label):
         ap.error('--csv and --label are required unless --investigate is given')
     return args

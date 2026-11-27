@@ -46,7 +46,7 @@ from launch.actions import (
 )
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import LaunchConfiguration
+from launch.substitutions import EnvironmentVariable, LaunchConfiguration
 from launch_ros.actions import Node
 from moveit_configs_utils import MoveItConfigsBuilder
 from moveit_configs_utils.launch_utils import DeclareBooleanLaunchArg
@@ -84,6 +84,10 @@ def _check_launch_arguments(context, declared_names, *args, **kwargs):
             "git tag stage2c-done). Remove it and run again."
         )
     raise RuntimeError(message)
+
+
+# 校正 yaml の 1 か所の指定（so_arm101_calib とカメラの道具も同じ名前を読む）
+CALIBRATION_ENV = "SO_ARM101_CALIBRATION_FILE"
 
 
 def generate_launch_description():
@@ -132,12 +136,18 @@ def generate_launch_description():
     ld.add_action(
         DeclareLaunchArgument(
             "calibration_file",
-            default_value=os.path.join(
-                get_package_share_directory("so_arm101_hardware"),
-                "config",
-                "follower_calibration.yaml",
+            default_value=EnvironmentVariable(
+                CALIBRATION_ENV,
+                default_value=os.path.join(
+                    get_package_share_directory("so_arm101_hardware"),
+                    "config",
+                    "follower_calibration.yaml",
+                ),
             ),
-            description="キャリブレーション yaml",
+            description=(
+                "キャリブレーション yaml。省略すると環境変数 " + CALIBRATION_ENV
+                + "、無ければ install 側（開発用の腕のもの）"
+            ),
         )
     )
     ld.add_action(

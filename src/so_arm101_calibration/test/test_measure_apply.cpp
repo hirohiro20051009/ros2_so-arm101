@@ -12,6 +12,7 @@
 #include <sstream>
 
 #include "so_arm101_calibration/apply.hpp"
+#include "so_arm101_calibration/calibration_path.hpp"
 #include "so_arm101_calibration/measure.hpp"
 #include "so_arm101_calibration/version.hpp"
 #include "test_rig.hpp"
@@ -1302,4 +1303,37 @@ TEST(ApplyZeroOffset, TheCenterWarningHasTheValuesAndOnlyChecksTheSelectedJoints
   a.selected = {1};  // elbow を選ばない apply では出ない
   ASSERT_EQ(t.run(a, &text), kExitOk) << text;
   EXPECT_EQ(text.find("WARN  elbow_flex"), std::string::npos) << text;
+}
+
+// ---------------------------------------------------------------- 校正 yaml の決め方（引数 → 環境変数 → install 側）
+TEST(CalibrationPath, TheArgumentWinsAndIsNotChecked)
+{
+  std::string path, err;
+  ASSERT_TRUE(resolve_calibration_path(true, "A.yaml", "/no/such/file", "INSTALLED.yaml", &path, &err)) << err;
+  EXPECT_EQ(path, "A.yaml");
+}
+
+TEST(CalibrationPath, TheEnvironmentIsUsedWhenThereIsNoArgument)
+{
+  ApplyRig t;  // t.yaml は存在するファイル
+  std::string path, err;
+  ASSERT_TRUE(resolve_calibration_path(false, "", t.yaml.c_str(), "INSTALLED.yaml", &path, &err)) << err;
+  EXPECT_EQ(path, t.yaml);
+}
+
+TEST(CalibrationPath, ANullOrEmptyEnvironmentFallsBackToTheInstalledYaml)
+{
+  std::string path, err;
+  ASSERT_TRUE(resolve_calibration_path(false, "", nullptr, "INSTALLED.yaml", &path, &err)) << err;
+  EXPECT_EQ(path, "INSTALLED.yaml");
+  ASSERT_TRUE(resolve_calibration_path(false, "", "", "INSTALLED.yaml", &path, &err)) << err;
+  EXPECT_EQ(path, "INSTALLED.yaml");
+}
+
+TEST(CalibrationPath, AnEnvironmentThatIsNotAFileIsRefusedNotReplacedByTheInstalledYaml)
+{
+  std::string path = "unchanged", err;
+  EXPECT_FALSE(resolve_calibration_path(false, "", "/no/such/file.yaml", "INSTALLED.yaml", &path, &err));
+  EXPECT_NE(err.find("SO_ARM101_CALIBRATION_FILE=/no/such/file.yaml is not a file"), std::string::npos) << err;
+  EXPECT_EQ(path, "unchanged");
 }

@@ -45,6 +45,7 @@ export YAML=$D/follower_calibration_new_arm.yaml
 ls -l $YAML
 ```
 - 以後、**すべてのコマンドの `--calibration` と、launch の `calibration_file:=` に `$YAML`（コピー）を渡す。**
+- **別の方法（引数を付け忘れない）**: `export SO_ARM101_CALIBRATION_FILE=$YAML` を先にしておくと、`so_arm101_calib` の `--calibration`・launch の `calibration_file:=`・カメラの道具の `--calibration-yaml` を省略したとき、同じ値が読まれる（引数を付ければ引数が優先）。`scripts/so_arm101_env.sh` は、コピーが `$HOME/so_arm101_check/follower_calibration_new_arm.yaml` にあれば、これを自動でする。設定した値のファイルが無いときは、install 側に戻らず拒否する。
 - `--calibration` を付けないと、`so_arm101_calib` は install 側の yaml（リポジトリの yaml のコピーまたはリンク。`main.cpp:148-150`）を読み、`apply` はそれを書き換える。**付け忘れない。**
 
 **毎回の変数（新しい端末を開いたとき。`cp` は実行しない）:**

@@ -4799,3 +4799,16 @@ push、画像の置き場所（`reference/` か `records/`）、クイックマ�
 - 手順書: `calibration_new_arm_remote.md` の 5 章（`sed` で 0 にする操作）を、操作の無い説明に変えた。6 章に dry-run の行を足した。`vr_follow_quickstart.md` の `apply` の記述を直した。`design/joint_offset_plan.md` の 2.2（持ち越し）は、書いた時点のままで覆している（design は凍結）。
 - 試験: `ApplyZeroOffset` は 11 件 → 10 件（持ち越しの 2 件を 1 件に統合、ほかの 7 件を 0 に戻す検査へ書き換え）。xunit の testcase の数: 1943 → 1942（0 失敗）。`colcon test-result` の表示は 2016（pytest の数え方が違う。基準は xunit の数）。照合 3 本 OK（`check_exit_codes.py` 27 / `check_integration.py` / `check_warnings.py`）。
 - 削除は無い。
+
+## 校正 yaml の指定を 1 か所に: 環境変数 `SO_ARM101_CALIBRATION_FILE` と `scripts/so_arm101_env.sh`（2026-11-27。HEAD a1da48a の作業ツリー）
+
+- 決め方（3 か所とも同じ順）: 引数 → 環境変数（空でなければ。ファイルが無いときは拒否し、install 側へ黙って戻さない）→ install 側。
+  - `bringup.launch.py`: `calibration_file` の `default_value` を `EnvironmentVariable`（既定は install 側）に。存在の検査は、ドライバの起動時の読み込み（`cannot read calibration`）に任せる。
+  - `so_arm101_calib`: `include/so_arm101_calibration/calibration_path.hpp`（`resolve_calibration_path`。ヘッダーだけ）を `main.cpp` が使う。
+  - カメラの道具 3 本（`camera_auto_run.py`・`camera_record_run.py`・`camera_verify_run.py`）: `--calibration-yaml` の既定を `None` にして、`parse_args` の後に `camera_config.resolve_calibration_yaml` で決める（拒否は `ap.error` の終了コード 2）。`zero_offset_record_run.py`・`zero_offset_fit_run.py` は対象外（変えていない）。
+- `scripts/so_arm101_env.sh`（git に入れた。source する）: ROS の source、install の source、`RMW_IMPLEMENTATION=rmw_cyclonedds_cpp`、`SO_ARM101_CALIBRATION_FILE`（設定済みならそのまま。無ければ `$HOME/so_arm101_check/follower_calibration_new_arm.yaml` があればそれ。どちらも無ければ未設定＝install 側）。`ROS_DOMAIN_ID` は設定しない。`set -e`・`set -u`・`exit` は使わない。
+  - **注意**: この開発用の腕の PC に、別の腕のコピー（上の名前）が残っていると、source でそれが選ばれる。出力の最後の行で使う yaml が分かる。
+- 手順書: S5（`camera_c4_s5_real_check.md`）の「端末の準備」をこのスクリプトの source に、段 2-c の `sha256sum` を `"${SO_ARM101_CALIBRATION_FILE:-<install 側>}"` に。`calibration_new_arm_remote.md` の 0 章に別の方法の 1 項を足した（引数は今までどおり使える）。
+- 試験: +16（`CalibrationPath` 4 件〔C++〕、`resolve_calibration_yaml` と launch の名前の一致 6 件、launch の既定 2 件とスクリプト 4 件〔bringup〕）。xunit の testcase: 1942 → 1958（0 失敗）。照合 3 本 OK。flake8 の新しい誤りは無し（`camera_auto_run.py` の E501 2 件は前からある）。pep257 は 14 → 13（前からのもの）。
+- 未実施: 突き合わせ（launch のログと道具の yaml の sha）、画角の検査、TF の引数、依存の洗い出し（報告の後で別に依頼される）。実機・launch は動かしていない。
+- 削除は無い（戻すためのコミットは不要）。

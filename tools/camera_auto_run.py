@@ -40,6 +40,7 @@ from rclpy.qos import qos_profile_sensor_data
 from rclpy.time import Time
 from sensor_msgs.msg import CameraInfo, JointState
 from so_arm101_camera import auto_session as au
+from so_arm101_camera import camera_config as cc
 from so_arm101_camera import camera_exposure as cx
 from so_arm101_camera import extrinsics as ex
 from so_arm101_camera import id1_placement as ip
@@ -1125,8 +1126,9 @@ def parse_args(argv):
     common.add_argument('--tags-yaml', default=os.path.join(config, 'tags.yaml'))
     common.add_argument('--realsense-yaml', default=os.path.join(config, 'realsense.yaml'))
     common.add_argument('--urdf', default=urdf)
-    common.add_argument('--calibration-yaml', default=os.path.join(
-        get_package_share_directory('so_arm101_hardware'), 'config', 'follower_calibration.yaml'))
+    common.add_argument('--calibration-yaml', default=None,
+                        help='ドライバが読むキャリブ yaml。省略すると環境変数 '
+                             'SO_ARM101_CALIBRATION_FILE、無ければ install 側')
     ap = argparse.ArgumentParser(description='C4 の自動撮影（腕を動かす）')
     sub = ap.add_subparsers(dest='command', required=True)
     sub.add_parser('coarse', parents=[common], help='粗い点（T から回り、T へ戻る）')
@@ -1154,6 +1156,13 @@ def parse_args(argv):
                          'だけ）。via・mid・home の拒否と、ほかの拒否は今までどおり止まる。'
                          '既定は止まる')
     args = ap.parse_args(argv)
+    try:
+        args.calibration_yaml = cc.resolve_calibration_yaml(
+            args.calibration_yaml, os.path.join(
+                get_package_share_directory('so_arm101_hardware'), 'config',
+                'follower_calibration.yaml'))
+    except ValueError as exc:
+        ap.error(str(exc))
     if args.command == 'id1' and args.r_check_only and args.spot != 1:
         ap.error('--r-check-only is only for --spot 1')
     if args.command == 'plan' and args.spots < 1:

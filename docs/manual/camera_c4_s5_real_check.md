@@ -65,11 +65,11 @@ S5 を実施した版（0690d72〜8f52353 の間。途中で 3 回書き換わ�
 ### 端末の準備（端末 A・B は launch のコマンドの前に、C・D はそのまま。毎回）
 
 ```bash
+source ~/ros2_so-arm101/scripts/so_arm101_env.sh
 cd ~/ros2_so-arm101
-source /opt/ros/humble/setup.bash
-source ~/ros2_so-arm101/install/setup.bash
-export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
 ```
+
+`so_arm101_env.sh` は、ROS 2 の source・install の source・`RMW_IMPLEMENTATION=rmw_cyclonedds_cpp`・校正 yaml の指定（環境変数 `SO_ARM101_CALIBRATION_FILE`）をまとめる。**全部の端末（A〜D）で、これを source する。** 最後の行（`SO_ARM101_CALIBRATION_FILE …`）が、**使う yaml**: 別の腕なら、別の腕の校正で作ったコピー（`$HOME/so_arm101_check/follower_calibration_new_arm.yaml`）が見つかったと出る。「未設定（install 側）」と出たら、この開発用の腕の yaml が使われる。**別の腕で「未設定」と出たら、始めない**。launch の `calibration_file:=`・道具の `--calibration-yaml` は付けない（付けた引数は環境変数より優先され、端末ごとに食い違う元になる）。
 
 ### 端末の割り当て
 
@@ -162,7 +162,7 @@ python3 -u tools/camera_auto_run.py coarse --session $D 2>&1 | tee -i $D/s2_coar
 端末 D（読むだけ。何も書かない）:
 
 ```bash
-sha256sum ~/ros2_so-arm101/install/so_arm101_hardware/share/so_arm101_hardware/config/follower_calibration.yaml
+sha256sum "${SO_ARM101_CALIBRATION_FILE:-$HOME/ros2_so-arm101/install/so_arm101_hardware/share/so_arm101_hardware/config/follower_calibration.yaml}"
 grep follower_calibration_sha256 $D/id0.csv.meta.yaml
 ```
 

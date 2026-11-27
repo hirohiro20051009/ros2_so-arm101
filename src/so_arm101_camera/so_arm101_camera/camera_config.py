@@ -26,6 +26,7 @@ camera.launch.py only calls these functions, so the code that is tested is the c
 
 import difflib
 import math
+import os
 from pathlib import Path
 
 import yaml
@@ -48,6 +49,9 @@ APRILTAG_REMAPPINGS = (
 # 0.06 degrees after normalisation, far below the 1 cm accuracy aimed at; a file written by C3 in
 # double precision is off by about 1e-12.
 QUATERNION_NORM_TOLERANCE = 1e-3
+
+# The one place of the calibration yaml (read by bringup.launch.py, so_arm101_calib, camera tools).
+CALIBRATION_ENV = 'SO_ARM101_CALIBRATION_FILE'
 
 TF_PARENT_FRAME = 'base_link'
 TF_CHILD_FRAME = 'camera_link'
@@ -210,3 +214,24 @@ def no_extrinsics_message(path):
     """Return the one log line printed when the extrinsics file does not exist."""
     return (f'{path} が無いので {TF_PARENT_FRAME} から {TF_CHILD_FRAME} の TF は出さない '
             f'(no extrinsics file: the TF {TF_PARENT_FRAME} to {TF_CHILD_FRAME} is not published)')
+
+
+def resolve_calibration_yaml(argument, installed, environ=None):
+    """
+    Return the calibration yaml a tool reads: the argument, else the environment, else installed.
+
+    argument is the value of --calibration-yaml (None or '' if it was not given). The environment
+    variable CALIBRATION_ENV is used if it is set and not empty; a file that does not exist raises
+    ValueError (a typo must not fall back to the yaml of another arm). installed is the yaml of the
+    install space, the last choice.
+    """
+    if argument:
+        return argument
+    environ = os.environ if environ is None else environ
+    value = environ.get(CALIBRATION_ENV, '')
+    if not value:
+        return installed
+    path = os.path.expanduser(value)
+    if not os.path.isfile(path):
+        raise ValueError(f'{CALIBRATION_ENV}={value} is not a file')
+    return path

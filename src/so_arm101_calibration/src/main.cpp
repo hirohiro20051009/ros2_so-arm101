@@ -23,6 +23,7 @@
 #include <sstream>
 
 #include "so_arm101_calibration/apply.hpp"
+#include "so_arm101_calibration/calibration_path.hpp"
 #include "so_arm101_calibration/eeprom_backup.hpp"
 #include "so_arm101_calibration/measure.hpp"
 #include "so_arm101_calibration/restore.hpp"
@@ -90,6 +91,7 @@ void usage()
     "so_arm101_calib apply --measure FILE --backup FILE [--joints name,name] [--write] [--eeprom-wait-ms 50]\n"
     "    測定ファイルの値を EEPROM へ書く。既定は dry-run。--write と WRITE-EEPROM の入力が必要。\n"
     "    全関節を 1 回で書いたときだけ、--calibration の yaml を 1 回更新する。失敗したら全部バックアップへ戻す。\n"
+    "--calibration を省略すると、環境変数 SO_ARM101_CALIBRATION_FILE、無ければ install 側の yaml を読む。\n"
     "ros2_control（launch）を止めてから実行する。実行するのはユーザーだけ。\n";
 }
 
@@ -145,9 +147,16 @@ int main(int argc, char ** argv)
     usage();
     return (a.has("--help") && err.empty()) ? 0 : kExitInput;
   }
-  const std::string cal_path = a.get(
-    "--calibration",
-    ament_index_cpp::get_package_share_directory("so_arm101_hardware") + "/config/follower_calibration.yaml");
+  std::string cal_path;
+  std::string cal_err;
+  if (!resolve_calibration_path(
+      a.has("--calibration"), a.get("--calibration", ""), std::getenv(kCalibrationEnv),
+      ament_index_cpp::get_package_share_directory("so_arm101_hardware") + "/config/follower_calibration.yaml",
+      &cal_path, &cal_err))
+  {
+    std::cerr << "ERROR: " << cal_err << "\n";
+    return kExitInput;
+  }
   so_arm101_hardware::Calibration cal;
   try {
     cal = so_arm101_hardware::load_calibration(cal_path);
