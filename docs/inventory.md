@@ -4910,3 +4910,35 @@ push、画像の置き場所（`reference/` か `records/`）、クイックマ�
 - **文書**: S5 手順書の段 2 に 1 行（RViz は代替として残し、T の角度を併記）。クイックマニュアルは別に書く。
 - **全体の colcon test**（1 回、`--symlink-install` でビルドした後）: xunit の `<testcase` の数で 2103（前回 2052 の記録と同じ数え方。`build/*/test_results/` の全 xml。bringup 104・calibration 240・camera 958・hardware 149・ik 652）、失敗 0。`colcon test-result` は 2179 件・失敗 0。**初版の報告の「+49」の内訳**: `test_t_move` 45 + copyright 2（`t_move.py`・`test_t_move.py`）+ pep257 2（同じ 2 ファイル）。試験を 47 件にした今回は +51（2052 → 2103）。copyright・pep257 は 2 ファイル分で +2 ずつ。
 - **未確認**: 実機での動き、自己衝突、JTC の位置範囲の検査（道具が先に断る）。
+
+## `tools/arm_to_t_run.py` の実機の初回（2026-11-27 14:59〜15:03。HEAD 43316fb。家の開発用の腕、折りたたみ姿勢から。docs だけの記録）
+- **ログ**（リポジトリには入れない）: `~/arm_to_t_test_20261127_1459/`。sha256（全桁、`sha256sum` で取り直した。ユーザーの先頭 8 桁と一致）:
+  - `a_arm_launch.log` `06357d1ccf95ec4a473b7d0f8053651edf5ea451c7c16c4aebd5e65f40757e19`
+  - `b_after_echo.log` `a6e7adf86c4bb37e08a293794cc2c23a10d46e11665ed0aa4c35e5a4b84765ac`
+  - `b_again.log` `56dca68e78f6268d723e15a8daf0445c59e1de37469bffa02d7385ad71e88ff6`
+  - `b_dry_run.log` `884c447b783b0cdef4fe1013a516de4ebd709d384e6185ca5c91fc5132f4c4ea`
+  - `b_run.log` `050d5cea2ff5d5fed39841790edb4be9382378e385a829b7ddab8acf5462d99b`
+- **終了コード**（各ログの最後の行）: dry-run `exit=0`、本番 `exit=0`、again `exit=0`、launch `exit=0`。
+- **dry-run と本番**: start (deg) は同じ `[-10.0, -81.2, +90.1, +41.5, +0.5]`、計画も同じ（2 段、計 31.2 s、最高 0.10 rad/s。段 1 elbow だけ 15.7 s・最低の先端 z 0.0180 m（出発点の z と同じ。それより下がらない）、段 2 残り 15.5 s・最低 z 0.0588 m）。2 つのログの違いは、本番に y/N の行と結果の行があることだけ。校正 yaml は両方 install 側（`install/so_arm101_hardware/share/…/follower_calibration.yaml`）。
+- **本番の結果**: `sending 313 points, 31.2 s`、`the goal: SUCCEEDED`、`the arm after the move (deg): [-0.4, -22.0, +31.5, +82.5, +0.4]`、`largest joint difference from T: 0.0270 rad`、tip z 0.0554 m、`arrived at T.`
+- **`b_after_echo.log` の position と T の差**（rad。gripper は触らない）:
+
+| 関節 | 読み | T | 差 | 度 |
+|---|---|---|---|---|
+| shoulder_pan | −0.0061 | 0 | −0.0061 | −0.35 |
+| shoulder_lift | −0.3844 | −0.3840 | −0.0004 | −0.02 |
+| elbow_flex | +0.5506 | +0.5236 | +0.0270 | +1.55 |
+| wrist_flex | +1.4377 | +1.4486 | −0.0109 | −0.63 |
+| wrist_roll | +0.0069 | 0 | +0.0069 | +0.40 |
+| gripper | 0.0562 | （対象外） | | |
+
+  最大は elbow の 0.0270 rad で、道具の表示と一致。許容 0.06 rad の内側。
+- **`b_again.log`**: `already at T (every joint within 0.06 rad). Nothing was sent.`、`exit=0`（y/N は出ていない）。差の最大は 0.0270 rad、tip z 0.0554 m（本番の後と同じ）。
+- **`a_arm_launch.log`**（359 行）: `initialized: port=/dev/ttyACM0 calibration=/home/hirok/ros2_so-arm101/install/so_arm101_hardware/share/so_arm101_hardware/config/follower_calibration.yaml […]`。`write mode active: torque ON, Lock=1, Acceleration=50, Goal_Position = current position. Per-cycle step limit: 39 ticks …`（**前回未確認だった行。出た**）。`Configured and activated` が 3 つ（arm・joint_state_broadcaster・gripper）。停止で `[deactivate] torque OFF and Lock=1 confirmed (read back) on all joints` と `deactivated. reads=6487 retried=0 failed_cycles=0 …` が出た。
+  - WARN・ERROR（既知の種類のみ）: kdl_parser の root link の inertia（4 回）、controller_manager の robot description の Deprecated、`WRITE mode: …` の注意（Sts3215System）、octomap の Resolution と `No 3D sensor plugin(s)`（ERROR）、`allow_nonzero_velocity_at_trajectory_end` の Deprecated、rviz2 の class_loader 衝突と `/recognize_objects not available`（ERROR）、停止時の `user interrupted with ctrl-c`・interactive marker・class_loader の unload・`move_group` の Segmentation fault、`rviz2`・`move_group` の `exit code -11`（停止時の既知）。
+  - 異常: `ARM_MOVED`・`cancel`・`step limit` の警告・`read failed`・`clamp: '`・`FAULT`・`COMMUNICATION` は、5 つのログのどこにも無い（`grep`。`step limit` は `write mode active` の行の中の設定値だけ。gripper の `tolerating servo ERR bits 0x28` は起動時の既知の設定の表示）。
+- **ユーザーの観察**: T まで周囲にかなり余裕があった（自己衝突・接触なし）。止めた後: `ps` は ROS のプロセスなし（式の `spawner` に一致したのは Flatpak のシステムモニタの `missioncenter-spawner` だけで、無関係）、`ros2 node list --no-daemon` は空、`clamp: '` は 0 件。
+- **未確認のまま**: 実機での Ctrl-C の cancel（今回は Ctrl-C を使っていない）、途中の姿勢からの出発、`ARM_MOVED`・不承認・`START_REFUSED` の実機での表示、MoveIt の自己衝突（道具は検査しない）。今回の出発点は elbow が +90.1°（上限 +92.2°）だった。
+- **後でクイックマニュアルで直す項目**:
+  - (a) `docs/manual/stop_procedures.md` と S5 手順書の「道具の Ctrl-C は腕を止めない」は、`arm_to_t_run.py` には当てはまらない（goal を cancel して止め、`exit=130`。ただし実機の cancel は未確認）。
+  - (b) 止めた後の `ps` の式の `spawner` が、`missioncenter-spawner` など無関係のプロセスに一致する。式を絞る（例: `spawner_` や `ros2_control` の引数で）か、マニュアルに注記する。
