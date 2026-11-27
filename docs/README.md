@@ -40,6 +40,7 @@ docs を「今も正しいように保守する文書」と「書いた時点の
 | [warnings.md](reference/warnings.md) | S5 の手順書で見える警告の意味（道具・意味・読み手がすること。照合は `check_warnings.py`） |
 | [versions.md](reference/versions.md) | 版の表（この版で動かした実績。Ubuntu・ROS 2・MoveIt・librealsense など。読んだコマンドつき） |
 | [third_party.md](reference/third_party.md) | 第三者ソフトウェアの利用と出典 |
+| [test_counts.md](reference/test_counts.md) | 試験の件数の数え方（xunit の基準と、`colcon test-result` が多い理由） |
 | [tag_mount/](reference/tag_mount/README.md) | グリッパーのタグの取り付けの画像と、`tag_mount.yaml` の値・軸の対応 |
 
 ## design（計画書と決定）
