@@ -190,7 +190,8 @@ def judge_udev(exists):
 def _by_id_text(by_id):
     if not by_id:
         return ''
-    return ' [by-id: ' + ', '.join(f'{name}->{os.path.basename(target)}' for name, target in by_id) + ']'
+    items = ', '.join(f'{name}->{os.path.basename(target)}' for name, target in by_id)
+    return ' [by-id: ' + items + ']'
 
 
 def judge_serial(ports, in_dialout, by_id=()):
@@ -353,7 +354,11 @@ def check_udev():
 
 
 def gather_serial(globber=glob.glob, realpath=os.path.realpath):
-    """Return (ports, by_id): the ttyACM*/ttyUSB* ports and [(name, real path)] of by-id (read-only)."""
+    """
+    Return (ports, by_id).
+
+    ports: the ttyACM*/ttyUSB* ports. by_id: [(name, real path)] of by-id (read-only).
+    """
     ports = sorted(globber('/dev/ttyACM*') + globber('/dev/ttyUSB*'))
     by_id = [(os.path.basename(path), realpath(path))
              for path in sorted(globber('/dev/serial/by-id/*'))]
