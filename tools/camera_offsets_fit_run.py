@@ -152,6 +152,49 @@ def read_id1(rows):
     return spots, reshots, rejected
 
 
+INPUT_KEYS = ('follower_calibration_sha256', 'urdf_sha256', 'tags_yaml_sha256')
+
+
+def _recorded_text(meta, key):
+    """Return identity[key] of a meta file as text (zero_offset_deg: one value per joint)."""
+    identity = meta.get('identity') if isinstance(meta, dict) else None
+    value = identity.get(key) if isinstance(identity, dict) else None
+    if key == 'zero_offset_deg' and isinstance(value, dict):
+        return ', '.join(f'{n} {value[n]:.2f}' for n in value if _is_number(value[n])) or 'none'
+    return str(value) if value not in (None, '') else 'none'
+
+
+def _is_number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _file_sha(path):
+    try:
+        return tm.sha256_file(path)
+    except OSError:
+        return 'unreadable'
+
+
+def input_lines(meta, meta1, files):
+    """
+    Return the lines that say which inputs this fit used (display only, nothing is checked here).
+
+    The values are the ones recorded in the identity of the meta files (none: not recorded). One
+    line if the ID 0 and the ID 1 meta files have the same value, else one line for each. files:
+    [(name, path)], shown with the file name and the sha256 of the file.
+    """
+    lines = ['--- inputs of this fit (display only; the values recorded in the meta files)']
+    for key in INPUT_KEYS[:1] + ('zero_offset_deg',) + INPUT_KEYS[1:]:
+        first, second = _recorded_text(meta, key), _recorded_text(meta1, key)
+        if first == second:
+            lines.append(f'{key}: {first}')
+        else:
+            lines += [f'{key} ID 0: {first}', f'{key} ID 1: {second}']
+    for name, path in files:
+        lines.append(f'{name}: {Path(path).name} sha256 {_file_sha(path)}')
+    return lines
+
+
 def paste_lines(recorded, increments, new_values, undetermined, text):
     """Return the lines to paste after an approval (nothing is written here)."""
     lines = ['--- to paste after the approval (this tool writes nothing)',
@@ -327,6 +370,10 @@ def main(argv=None):
         result.rotation, result.translation, ex.quaternion_to_matrix(optical.quaternion),
         np.asarray(optical.translation))
     text = ex.extrinsics_text(t_link, ex.matrix_to_quaternion(r_link))
+    files = (('ID 0 csv', args.csv), ('ID 0 meta', meta_path),
+             ('ID 1 csv', args.id1_csv), ('ID 1 meta', id1_meta_path))
+    for line in input_lines(meta, meta1, files):
+        print(line)
     for line in paste_lines(recorded, result.delta_deg, new_values, undetermined, text):
         print(line)
     print('result: accepted' + (f' (with {len(warnings)} warning)' if warnings else ''))

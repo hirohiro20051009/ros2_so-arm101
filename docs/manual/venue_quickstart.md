@@ -318,7 +318,7 @@ ls $D/s7_fit.log
 python3 -u tools/camera_offsets_fit_run.py --csv $D/id0.csv --id1-csv $D/id1.csv 2>&1 | tee -i $D/s7_fit.log; rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia $D/s7_fit.log
 ```
 
-`result: accepted` と `exit=0` が期待。`result: FAILED`（`exit=2`）は、失敗の記録として、そのまま残す（**やり直さない。ファイルには何も書かれない**）。**値は、校正 yaml に反映しない。** 参考の行（`reference (not used for the result): …`）も、そのまま残す。
+`result: accepted` と `exit=0` が期待。`result: FAILED`（`exit=2`）は、失敗の記録として、そのまま残す（**やり直さない。ファイルには何も書かれない**）。**値は、校正 yaml に反映しない。** 参考の行（`reference (not used for the result): …`）も、そのまま残す。 `result: accepted` のときは、貼る行の直前に出る識別子のブロック（`--- inputs of this fit`。校正 yaml・URDF・tags.yaml の sha256、記録のときの `zero_offset_deg`、4 つの入力ファイルの名前と sha256。表示だけ）も、同じログに残る。
 
 出所: `camera_c4_s5_real_check.md` の段 7。
 

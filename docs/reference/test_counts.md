@@ -4,7 +4,7 @@
 
 ## 基準（xunit）
 
-- 件数は **xunit**、つまり `build/*/test_results/` の下の xml の `<testcase` の数で数える。**今は 2116。** 内訳: bringup 117・calibration 240・camera 958・hardware 149・ik 652。
+- 件数は **xunit**、つまり `build/*/test_results/` の下の xml の `<testcase` の数で数える。**今は 2119。** 内訳: bringup 117・calibration 240・camera 961・hardware 149・ik 652。
 - 基準は全体の `colcon test` のあとに取る（`--packages-select` の結果は基準にしない）。
 
 ## scripts/ のリンター
@@ -14,7 +14,7 @@
 
 ## `colcon test-result` の表示は多い
 
-- `colcon test-result`（`--all` の有無、`--verbose` の有無によらず）の合計は、**今は 2194**。xunit より **78 多い**。
+- `colcon test-result`（`--all` の有無、`--verbose` の有無によらず）の合計は、**今は 2197**。xunit より **78 多い**。
 - 差 78 の内訳:
   - **76 = ctest のまとめの二重計上。** `build/<パッケージ>/Testing/<最新の日時>/Test.xml` は、同じ試験を ctest の側からもう一度数える。xunit のあるパッケージ（bringup・calibration・camera・hardware・ik）の分。
   - **2 = description の ctest だけの試験。** 二重計上ではない（下）。
@@ -23,7 +23,7 @@
 ## description の 2 件
 
 - `so_arm101_description` の `urdf_original_checksums` と `urdf_generated_matches_original`（`CMakeLists.txt` の `add_test`）。
-- **xunit には出ない本物の試験。** 2116 には入らない。
+- **xunit には出ない本物の試験。** 2119 には入らない。
 - 合否は、`colcon test-result` の失敗の数、または description の `Testing/<最新の日時>/Test.xml`（`Status="passed"`）で確かめる。
 
 ## 確かめ方

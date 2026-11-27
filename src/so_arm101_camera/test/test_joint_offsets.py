@@ -21,6 +21,7 @@
 """Tests of joint_offsets.py (the simultaneous fit) and of tools/camera_offsets_fit_run.py."""
 
 import functools
+import hashlib
 import importlib.util
 import inspect
 import itertools
@@ -724,6 +725,59 @@ def test_only_one_meta_file_with_the_record_is_checked_against_60_mm(tmp_path, c
     jo.check_same_tags_yaml(meta, tool_meta(1))
     with pytest.raises(ex.InputError):
         jo.check_same_tags_yaml(with_tag(tool_meta(0), 'b' * 64, 0.060002), tool_meta(1))
+
+
+def file_sha(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def test_the_inputs_of_the_fit_are_shown_in_one_block_before_the_lines_to_paste(
+        tmp_path, capsys, clean):
+    meta0, meta1 = tool_meta(0), tool_meta(1)
+    code = run_with_metas(tmp_path, clean, meta0, meta1)
+    out = capsys.readouterr().out
+    assert code == 0, out
+    assert out.index('--- inputs of this fit') < out.index('--- to paste after the approval')
+    lines = out.splitlines()
+    assert 'follower_calibration_sha256: ' + 'f' * 64 in lines
+    assert ('zero_offset_deg: shoulder_pan 0.00, shoulder_lift 0.00, elbow_flex -6.30, '
+            'wrist_flex 0.00, wrist_roll 0.00') in lines
+    assert 'urdf_sha256: ' + tm.sha256_file(URDF) in lines
+    assert 'tags_yaml_sha256: none' in lines
+    for name, file in (('ID 0 csv', 'id0.csv'), ('ID 0 meta', 'id0.csv.meta.yaml'),
+                       ('ID 1 csv', 'id1.csv'), ('ID 1 meta', 'id1.csv.meta.yaml')):
+        assert f'{name}: {file} sha256 {file_sha(tmp_path / file)}' in lines
+
+
+def test_the_block_says_none_for_a_value_the_meta_files_do_not_have(tmp_path, capsys, clean):
+    meta0, meta1 = tool_meta(0), tool_meta(1)
+    for meta in (meta0, meta1):
+        del meta['identity']['follower_calibration_sha256']
+    code = run_with_metas(tmp_path, clean, meta0, meta1)
+    out = capsys.readouterr().out
+    assert code == 0, out
+    assert 'follower_calibration_sha256: none' in out.splitlines()
+    with_tags = with_tag(tool_meta(0), 'a' * 64, 0.06)
+    code = run_with_metas(tmp_path, clean, with_tags,
+                          with_tag(tool_meta(1), 'a' * 64, 0.06, 'ground'))
+    assert code == 0
+    assert 'tags_yaml_sha256: ' + 'a' * 64 in capsys.readouterr().out.splitlines()
+
+
+def test_the_block_shows_the_two_meta_files_apart_if_a_value_differs_and_changes_nothing(
+        tmp_path, capsys, clean):
+    meta1 = tool_meta(1)
+    # the urdf_sha256 of the ID 1 meta file is not compared by the tool: it is only shown
+    meta1['identity']['urdf_sha256'] = '0' * 64
+    code = run_with_metas(tmp_path, clean, tool_meta(0), meta1)
+    out = capsys.readouterr().out
+    assert code == 0, out
+    lines = out.splitlines()
+    assert 'urdf_sha256 ID 0: ' + tm.sha256_file(URDF) in lines
+    assert 'urdf_sha256 ID 1: ' + '0' * 64 in lines
+    assert 'urdf_sha256: ' + tm.sha256_file(URDF) not in lines
+    assert not [x for x in lines if x.startswith(('WARNING', 'FAILED', 'refused'))
+                and 'urdf' in x]
 
 
 def test_the_scale_condition_of_decision_p_is_one_line_and_changes_nothing(
