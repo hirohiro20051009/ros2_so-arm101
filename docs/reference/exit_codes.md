@@ -39,6 +39,11 @@
 | 〃 | `EXIT_ERROR` | 1 | 引数・読み込みの誤り |
 | 〃 | `EXIT_FAIL` | 2 | 不合格・無効なセッション・拒否（貼る行は出さない） |
 | `tools/zero_offset_record_run.py` | `EXIT_INTERRUPTED` | 130 | Ctrl-C（自分で定義。`EXIT_REFUSED` は `zero_offset.EXIT_REJECTED` の別名で 2） |
+| `tools/arm_to_t_run.py` | `EXIT_OK` | 0 | T に着いた（すでに T、`--dry-run` の成功も） |
+| 〃 | `EXIT_STOP` | 2 | 拒否・不承認・T に着かなかった・使えない校正 yaml・アクションサーバが 5 秒で見つからない（待ち続けない）・ほかの目標が実行中・`ARM_MOVED` |
+| 〃 | `EXIT_START_REFUSED` | 3 | 計画の検査が通らない（範囲・床。`step_runner.EXIT_START_REFUSED` と同じ値） |
+| 〃 | `EXIT_NO_INPUT` | 5 | 新しい `/joint_states` が無い |
+| 〃 | `EXIT_INTERRUPTED` | 130 | Ctrl-C（送信後は目標を cancel して、そのときの関節角を表示） |
 
 ## 3. 道具ごとの終了コード
 
@@ -55,6 +60,7 @@
 | `diff_mode_run.py` | 0・2・130（`step_runner` の結果の値をそのまま返すので、3 もありうる。**推測**） | `step_runner` | (a) |
 | `zero_offset_record_run.py` | 0・2・130 | `zero_offset`、自分の 130 | (a) |
 | `zero_offset_fit_run.py` | 0・1・2 | `zero_offset` | (b) |
+| `arm_to_t_run.py` | 0・2・3・5・130 | 自分の定数（値は `step_runner` と同じ） | (a)。送信後は `cancel_goal_async` で目標を取り消す（`ik_move_run` は取り消さない） |
 | `send_joint_delta.py` | 0、文字列の `sys.exit` は 1 | 定数なし。`main` が文字列で終わる | (b)・未確認（rclpy あり） |
 | `pose_margin.py` | 0、`xacro` の失敗・`--pose` の誤りは文字列の `sys.exit` で 1 | 定数なし。`urdf_limits`・`main` | (b) |
 | `ik_model_check.py` | 0、`RuntimeError` は 1、いずれかの行が許容を超えたら 2 | 定数なし。`main` の `code`（意味は 7 章の推測） | (b)・未確認（rclpy あり） |
@@ -71,6 +77,7 @@
 | `camera_auto_run.py`（Ctrl-C は (a)） | 段 1（`coarse`、`n` を流し込む回）・段 2・段 3（`id1 --r-check-only`）・段 4（`rstill`）・段 5（`plan`、`id1 --spot 1・2`）・段 6（`auto`）・段 6b（`rlast`） | `exit=2`（段 1 の `n`）、`exit=3`（段 3 の R の候補）、`exit=4`（段 6 の `auto` の、0.06 rad を超える `SHORT` で止まったとき）、`exit=0` |
 | `ik_move_run.py`（Ctrl-C は (a)） | 段 3（`--dry-run` と本番の移動） | `exit=0`（`REACHED`・`DRY_RUN`）、`exit=4`（`ARRIVAL SHORT`。手順書は、5 つの誤差が基準以内なら続けてよいとする） |
 | `camera_offsets_fit_run.py`（Ctrl-C は (b)） | 段 7（推定と表示） | `exit=2`（`result: FAILED (nothing to paste)`） |
+| `arm_to_t_run.py`（Ctrl-C は (a)） | 段 2（腕を T へ） | `exit=0`（T に着いた・すでに T・`--dry-run`）、`exit=3`（計画の検査が通らない。RViz へ）、`exit=2`（不承認・T に着かなかった）、`exit=130` |
 
 3 章の残りの 10（`tools/` の 9 本とノードの `vr_follow`）は、S5 の手順書に出ない（`camera_record_run`・`camera_verify_run`・`camera_extrinsics_run`・`diff_mode_run`・`zero_offset_record_run`・`zero_offset_fit_run`・`send_joint_delta`・`pose_margin`・`ik_model_check`、ノードの `vr_follow`。`grep` で 0 件を確かめた）。
 

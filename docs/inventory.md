@@ -4896,3 +4896,17 @@ push、画像の置き場所（`reference/` か `records/`）、クイックマ�
 - 版は、この PC の `dpkg -l` で読み直した。`ros-humble-librealsense2` は 2.59.2（11/16 に上がった）で、実機の実績（C1）は 2.58.4 まで。
 - **確かめた事実（2026-11-27、この PC）**: `librealsenseai.asc` の URL（`https://librealsense.realsenseai.com/Debian/librealsenseai.asc`）で鍵を取り、`gpg --dearmor` して `/etc/apt/keyrings/librealsenseai.gpg` に置くと、`apt-get update` が通った（jammy/main amd64 Packages を取得、エラー無し）。docs.ros.org に置かれている librealsense の案内の鍵（`librealsense.intel.com` の `librealsense.pgp`）では、`NO_PUBKEY FB0B24895113F120`（署名を確かめられない）。
 - 修正: 手順書の ROS の段は、記憶で書いた apt のコマンドをやめ、公式ページの「Set locale」「Setup Sources」「Install ROS 2 packages」（Desktop Install まで）を指す形にした。「Intel 版」の呼び方は「RealSense のリポジトリ版」に揃えた。
+
+## `tools/arm_to_t_run.py`: 腕を T へ置く道具（2026-11-27。HEAD 6571195 の作業ツリー。コミット前）
+- **目的**: S5 の段 2 の「RViz で T へ」を、コマンド 1 つにする。折りたたみ姿勢から使える。`ik_move_run`・`camera_auto_run` の `move_legs` は、折りたたみ姿勢からは使えない（`START_FLOOR_MEASURED`、`MOVE_JOINT_TOO_FAR`、計画の途中の床）ので、MoveIt を通さず `/arm_controller/follow_joint_trajectory` に直接送る。**MoveIt の自己衝突の検査は無い**。
+- **構成**: 純粋な計算は `so_arm101_camera/t_move.py`、道具は `tools/arm_to_t_run.py`、試験は `test_t_move.py`（47 件、`CMakeLists.txt` に登録）。T は `pose_selection.T_POSE_DEG`。引数は `--dry-run` だけ。
+- **二段**: 1 段目は elbow だけを T の +30° へ（IK は使わない）、2 段目で残り。lift を先に動かさない（先端が z −0.05 m まで沈む）。**T への直線の候補は無い**（初版にあった、1 段目が床で落ちて出発点が床以上のときの直線は、依頼が二段だけなので外した。二段が検査を通らない出発点は、`PATH_FLOOR` で拒否して終了コード 3、RViz へ）。
+- **範囲**: URDF（`analytic_ik.Q_MIN`/`Q_MAX`）と校正 yaml（center・min・max・direction・zero_offset_deg）の狭いほう。yaml は環境変数 `SO_ARM101_CALIBRATION_FILE`、無ければ install 側（`camera_auto_run` と同じ順。引数なし）。開発用の腕の elbow の上限は +92.2°。目標は 0.02 rad の余裕を取る。
+- **出発点の許容**: `START_RANGE_TOL_RAD` = 0.0175 rad（1.0 度、約 11 tick。ドライバの clamp の許容は 50 tick = 0.077 rad の内側。W1 の折りたたみの elbow は 0.0001 rad 超えていた）。道の途中は、出発点より外へ行かない。床より低い出発点は、それより 1 mm 下には行かない。
+- **速さ**: 1 関節の最高速度 0.1 rad/s 固定（smoothstep、平均の 1.5 倍が最高）。0.1 s ごとの点。開発用の折りたたみで 33.5 s。
+- **Ctrl-C**: 送信の前は何も送らない。送信後は `cancel_goal_async`。**モック（ROS_DOMAIN_ID=87）で確かめた**: 2 段目の途中（lift −47.9°）で kill -INT → `cancel answered`、終了コード 130、表示した関節角と、12 秒後に別に読んだ `/joint_states`（lift −0.8357 rad）が同じ（その場で保持）。**実機のサーボでの動きは未確認**（JTC は同じ。サーボの反応は見ていない）。`rclpy.init` は `SignalHandlerOptions.NO`（`KeyboardInterrupt` を Python に出させる）。
+- **アクションサーバが無いとき**（`/arm_controller/follow_joint_trajectory`。launch が無い・別のコントローラ名）: 送る前に `wait_for_server(timeout_sec=5.0)` で 5 秒だけ待ち、`refused: no action server …. Nothing was sent.` で終了コード 2。待ち続けない。確かめた（偽の `/joint_states` だけを流した domain 87 で 5.5 秒、exit=2。launch も `/joint_states` も無いときは 5.3 秒で `no fresh joint angles`、exit=5）。`--dry-run` はサーバを見ない。校正 yaml: 環境変数が指すファイルが無ければ ROS を起動する前に `refused`（exit=2。確かめた）。引数が無いので、順は 環境変数 > install 側（`cc.resolve_calibration_yaml(None, installed)`。ほかの道具と同じ関数）。
+- **終了コード**: 0・2・3・5・130（`exit_codes.md` に追加。`check_exit_codes.py` の定数は 32 件）。`check_integration.py` は `tools/*.py` の全部が `integration.md` の表にあることを数えるので、行を 1 つ足した（121 件）。
+- **文書**: S5 手順書の段 2 に 1 行（RViz は代替として残し、T の角度を併記）。クイックマニュアルは別に書く。
+- **全体の colcon test**（1 回、`--symlink-install` でビルドした後）: xunit の `<testcase` の数で 2103（前回 2052 の記録と同じ数え方。`build/*/test_results/` の全 xml。bringup 104・calibration 240・camera 958・hardware 149・ik 652）、失敗 0。`colcon test-result` は 2179 件・失敗 0。**初版の報告の「+49」の内訳**: `test_t_move` 45 + copyright 2（`t_move.py`・`test_t_move.py`）+ pep257 2（同じ 2 ファイル）。試験を 47 件にした今回は +51（2052 → 2103）。copyright・pep257 は 2 ファイル分で +2 ずつ。
+- **未確認**: 実機での動き、自己衝突、JTC の位置範囲の検査（道具が先に断る）。
