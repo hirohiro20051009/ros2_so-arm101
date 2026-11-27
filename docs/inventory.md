@@ -4950,3 +4950,23 @@ push、画像の置き場所（`reference/` か `records/`）、クイックマ�
 - **ps の式の確認**（モックの launch を 2 回、`ROS_DOMAIN_ID=87`・`use_rviz:=false`・前景で起動し、`kill -INT` で止めた。止めた後の `ps` と `ros2 node list --no-daemon` は空）: 起動中に 0.1 秒ごとに `ps` を取り、ROS の spawner の行は `/usr/bin/python3 /opt/ros/humble/lib/controller_manager/spawner arm_controller --ros-args`（`gripper_controller`・`joint_state_broadcaster` も）。式の `controller_manager/spawner` は、この 3 行に一致し、`missioncenter-spawner` には一致しない。spawner は数秒で終わるので、止めた後の `ps` に残るのは異常。実機の launch では未確認（モックと同じ起動のはず）。
 - **別のサイズのタグの一覧に `EXCLUDE_RADIUS_M` を入れた**: `pose_selection.py` の `EXCLUDE_RADIUS_M = 0.09` は、コメントが「ID 1 の台紙は最大 70 mm の正方形（半対角線 0.0495 m）」で、台紙の大きさから決めた値。台紙が 70 mm より大きいと変わる。タグの一辺には連動しない。
 - **未確認のまま**: 実機での `arm_to_t_run.py` 自身の Ctrl-C の cancel（モックだけ）、途中の姿勢（R など）からの `arm_to_t_run.py`、2・3 回目のセッションの実機での通し（venue_quickstart の流れ全体は、実機で通していない）。
+
+## 家の実機の確認: `arm_to_t_run.py` の Ctrl-C の cancel、`publish_extrinsics_tf:=false`、launch 停止後の `ps`（2026-11-27 15:52〜15:59。HEAD d4fc35f。開発用の腕、校正は src の yaml のまま）
+- **ログ**（リポジトリには入れない）: `~/so_arm101_check/arm_ctrlc_20261127_1600/`。`sha256sum` で、ユーザーの値と一致を確かめた。
+  - `a_arm_launch.log` `f9ff588aa3842715747063e2ab770eb4852b278164ad4e72af04bff38e5fcab2`
+  - `b_camera_launch.log` `a5fe14e662a3569932cdb129edb5420ed8d2fc1462dd37907a478b1fd956180c`
+  - `c_to_t_run.log` `228ce5709ee89235471abdfd049a0d0820d0709b008e5e8eb42f8d26e7af0c48`
+  - `d_ps_after.txt`・`d_nodes_after.txt`: どちらも 0 バイト（`e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`）
+- **a. `publish_extrinsics_tf:=false`**（`b_camera_launch.log` の 5 行目）: `[INFO] [launch.user]: publish_extrinsics_tf:=false: the TF base_link to camera_link is not published (extrinsics_file is not read)`。ユーザーの確認: `ros2 node list` に `/base_to_camera_link_tf` が無い。直前の 4 行目に `apriltag sides from config/tags.yaml: arm: id 0 … = 0.059598 m | ground: id 1 … = 0.059598 m`（末尾に `the mean of measured` の付記は無い）。B の最後の行は `exit=0`。
+- **b. `arm_to_t_run.py` の Ctrl-C の cancel を実機で確認**（折りたたみ姿勢から本番。`--dry-run` は省いた）。`c_to_t_run.log`:
+  - `start (deg): [-6.9, -86.0, +91.4, +38.7, +0.4]`、`tip z at the start: 0.0284 m`、`plan: two-stage, 2 stage(s), 32.8 s in all`（段 1 elbow だけ 16.1 s、最低 z 0.0284 m。段 2 16.8 s、最低 z 0.0588 m）、`sending 329 points, 32.8 s`
+  - `INTERRUPTED: cancelling the goal; the arm is held where it is`、`cancel answered`
+  - `the arm after the cancel (deg): [-6.7, -86.9, +33.6, +38.7, +0.4]`
+  - `largest joint difference from T: 1.1327 rad (at T if 0.06 or less); tip z 0.2946 m`
+  - `exit=130`
+  - **goal の受け付けから cancel まで 14.55 s**（`a_arm_launch.log` の `arm_controller`: `Accepted new action goal` 1795762708.69、`Got request to cancel goal` と `Canceling active action goal because cancel callback received.` 1795762723.24）。段 1（16.1 s）の終わり近くで押したので、elbow は +91.4 → +33.6（T の +30 の手前）。**途中ではなく終わり近く**（段 1 の 90 %）。ほかの関節は、pan −6.9 → −6.7、lift −86.0 → −86.9（0.9°）、wrist_flex・roll は同じ。lift の 0.9° は、腕の重さの負荷のずれと見えるが、原因は調べていない。T との差の最大 1.1327 rad は lift（−86.9° と −22° の差）。
+  - ユーザーの観察: **予想どおりの動作（その場で止まった）**。止まった後に `/joint_states` を 2 回読んで動き続けていないことを確かめる段（計画の #7）は、記録なし。
+- **c. launch の Ctrl-C の後**（A のログ）: `[deactivate] torque OFF and Lock=1 confirmed (read back) on all joints`、`deactivated. reads=18174 retried=0 failed_cycles=0 goal_writes=18174 …`、最後の行 `exit=0`。`ps`（`stop_procedures.md` の式）と `ros2 node list --no-daemon` は空（`d_ps_after.txt`・`d_nodes_after.txt` が 0 バイト）。`grep -c "clamp: '"` は 0。`move_group` と `rviz2` の `exit code -11` は既知。`read failed`・`step limit`・`FAULT`・`COMMUNICATION`・`ARM_MOVED` は無し。A の起動は `initialized: port=/dev/ttyACM0 calibration=…install…/follower_calibration.yaml`、`write mode active: torque ON, Lock=1, …`、`Configured and activated`（`arm_controller`）。
+- **`static_transform_publisher` と `ps` の式**: A の launch は `world` → `base_link` の `static_transform_publisher`（PID 205217）を起動する。**A が動いている間は、この名前の `ps` は空にならない。** `docs/manual/` と `docs/reference/` の `ps` の式は、どれも**止めた後**に打つもので、「launch が動いている間に空」とは書いていない（grep した）。直す記述は無かった。カメラの extrinsics の TF が出ていないことの確かめは、`ros2 node list --no-daemon` に `/base_to_camera_link_tf` が無いこと、で見る（`ps` では見ない）。
+- **未確認のまま**: 実機の spawner の `ps` の行（確かめる段を省いた。モックでは確認済み）、R からの `arm_to_t_run.py`、途中の姿勢からの出発、止まった後の腕が動き続けないことの 2 回読み。
+- **文書の直し**: `stop_procedures.md`（0 章の行と 1 章）と `venue_quickstart.md`（5.1）の「モックで確認、実機は未確認」を「実機で確認済み」に直した。

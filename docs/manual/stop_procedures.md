@@ -14,7 +14,7 @@
 |---|---|---|
 | 確認の画面（`Start from this state?`、`Send this trajectory?`） | 何も送っていない。腕は動いていない | `n` と Enter、または Ctrl-C。30 秒何も入れなくても止まる |
 | 計画の最中（確認の後、送る前） | 何も動いていない | 道具で Ctrl-C |
-| **腕が動いている最中**（道具が送った後） | `arm_to_t_run.py` の Ctrl-C は **goal を cancel して、その場で止める**（終了コード 130。モックで確認、実機は未確認）。**ほかの道具（`ik_move_run.py` など）の Ctrl-C は腕を止めない。** 送った軌道は最後まで進む（終了コード 130） | **腕を支えて、launch の端末で Ctrl-C を 1 回**（腕が落ちる）。launch が応じない、または止めても腕が固いままなら、AC アダプタを抜く |
+| **腕が動いている最中**（道具が送った後） | `arm_to_t_run.py` の Ctrl-C は **goal を cancel して、その場で止める**（終了コード 130。実機で確認済み: 2026-11-27、開発用の腕、段 1 の終わり近くで Ctrl-C して、その場で止まった。詳細は `docs/inventory.md`）。**ほかの道具（`ik_move_run.py` など）の Ctrl-C は腕を止めない。** 送った軌道は最後まで進む（終了コード 130） | **腕を支えて、launch の端末で Ctrl-C を 1 回**（腕が落ちる）。launch が応じない、または止めても腕が固いままなら、AC アダプタを抜く |
 | 腕が止まらない、床・体・物に向かう | 異常 | **腕を支えて、launch の端末で Ctrl-C を 1 回。** 応じない、または止めても腕が固いままなら、AC アダプタを抜く |
 | 異音・焦げた匂い・煙・触れない熱さ | 異常 | **腕を支えて、launch の端末で Ctrl-C を 1 回。** 応じない、または止めても腕が固いままなら、AC アダプタを抜く |
 | ログに `COMMUNICATION LOST` | 通信が切れた。**ソフトからトルクを OFF にできない**（launch を止めても、腕が固いままのことがある） | **腕を支えて、launch の端末で Ctrl-C を 1 回。** 応じない、または止めても腕が固いままなら、AC アダプタを抜く。USB をつなぎ直して、起動し直す |
@@ -34,7 +34,7 @@
 
 - 確認の画面では、`n` と Enter（または Ctrl-C）で、何も送らずに終わる。腕は動いていない。
 - 計画の最中の Ctrl-C も、何も送らずに終わる（終了コード 130）。
-- **送った後の Ctrl-C は、道具によって違う。** `tools/arm_to_t_run.py` だけが、実行中の goal を cancel して、その場で止める（終了コード 130。モックで確認、実機は未確認。止まった後の関節角が表示される）。**ほかの道具（`ik_move_run.py`・`camera_auto_run.py` など）は何も取り消さない**。道具は終わるが、進行中のゴールは軌道の最後まで進む。腕を止めたいときは、2 章に進む。
+- **送った後の Ctrl-C は、道具によって違う。** `tools/arm_to_t_run.py` だけが、実行中の goal を cancel して、その場で止める（終了コード 130。実機で確認済み（2026-11-27）。止まった後の関節角が表示される）。**ほかの道具（`ik_move_run.py`・`camera_auto_run.py` など）は何も取り消さない**。道具は終わるが、進行中のゴールは軌道の最後まで進む。腕を止めたいときは、2 章に進む。
 - 記録の道具（`camera_record_run`・`zero_offset_record_run`）は、何も送らない。Ctrl-C は `interrupted: nothing was sent by this tool`、終了コード 130。
 
 **出典**: `docs/manual/large_move_real_check.md` の「止め方」（モックで確かめた事実。16.6 の d）、`docs/records/camera_c2_real_check.md` の「止め方」、`docs/records/zero_offset_calib_real_check.md` の「止め方と中止の基準」。`tools/ik_move_run.py`・`tools/diff_mode_run.py` の冒頭のコメントも同じ内容（向け直しは別コミット）。

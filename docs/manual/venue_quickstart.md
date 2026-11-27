@@ -183,7 +183,7 @@ python3 -u tools/arm_to_t_run.py 2>&1 | tee -i $D/c_to_t_run.log; rc=${PIPESTATU
 - **腕を支え、AC アダプタの近くに手を置いてから**、`Send this move to the arm? … [y/N]` に `y` と Enter。
 - 動いている間（約 30 秒）、道具は何も表示しない。1 段目は elbow だけ（先端が上がる）、2 段目で残りの関節。
 - 終わりの印: `the goal: SUCCEEDED`、`arrived at T.`、`exit=0`。
-- **Ctrl-C は、goal を cancel して、その場で止める**（`exit=130`。**モックで確認した。実機では未確認**）。**この道具だけ**が、Ctrl-C で腕を止める。ほかの道具の Ctrl-C は、送った後の腕を止めない。
+- **Ctrl-C は、goal を cancel して、その場で止める**（`exit=130`。**実機で確認済み**: 2026-11-27、開発用の腕、折りたたみ姿勢から。止まった後の関節角と T との差が表示される）。**この道具だけ**が、Ctrl-C で腕を止める。ほかの道具の Ctrl-C は、送った後の腕を止めない。
 - すでに T なら、何も送らず `exit=0`。
 
 **2・3 回目（R から）** — `ik_move_run.py`（`arm_to_t_run.py` を R から使えるかは、実機で未確認）:
