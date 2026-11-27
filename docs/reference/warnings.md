@@ -33,7 +33,7 @@
 
 - `SCALE_WARN`（0.01）と `SCALE_FAIL`（0.05）は、`extrinsics.py` の定数（`SCALE_FAIL` は「ユーザーの決定 2026-11-17」と書いてある）。
 - `MEASURED_DISAGREE`（0.005）は、`tags.py` の定数で、**ノギスの平均と `nominal × scale` の比**の判定。
-- 決定 P（`docs/design/camera_c4_relative_plan.md`）の「どのセッションも `scale` が 1 ± 0.005 以内」は、**段 7 の `scale`** の条件。数字は同じ 0.005 だが、**測るものが別**（ノギスの比と、推定した `scale`）。**この条件を実装した定数は、`src/`・`tools/` に見つからない**（`0.005` を持つ定数は `MEASURED_DISAGREE` のほか `LOO_MAX_M`・`RMS_MAX_M`・`OUTLIER_FLOOR_M`・`NOMINAL_MIN_M` で、どれも別の意味）。
+- 決定 P（`docs/design/camera_c4_relative_plan.md`）の「どのセッションも `scale` が 1 ± 0.005 以内」は、**段 7 の `scale`** の条件。数字は同じ 0.005 だが、**測るものが別**（ノギスの比と、推定した `scale`）。**1 セッションごとの判定は実装されている**: 定数 `SCALE_APPLY_MAX`（0.005）と関数 `scale_condition_line` は `extrinsics.py`、呼び出し元は `camera_offsets_fit_run.py` の `report_lines`（出力の行は 2 節の表）。**実装は 1 セッションの `scale` だけの判定で、止めず、終了コードも変えない。「3 セッション以上、どのセッションも」の判定はコードに無く、人が各セッションの `s7_fit.log` を並べて行う。** `0.005` を持つほかの定数（`LOO_MAX_M`・`RMS_MAX_M`・`OUTLIER_FLOOR_M`・`NOMINAL_MIN_M`）は、どれも別の意味。
 
 ## 4. launch と停止の文言
 
