@@ -115,7 +115,7 @@ cd ~/ros2_so-arm101
 echo "ROS_DOMAIN_ID=[${ROS_DOMAIN_ID-unset}]"
 ```
 
-最後の行が `ROS_DOMAIN_ID=[unset]` であること（そうでなければ、新しい端末を開く。87 はモック用）。校正 yaml は、`src/so_arm101_hardware/config/follower_calibration.yaml`（2 章で書き換えたもの）。**`SO_ARM101_CALIBRATION_FILE` は設定しない**（設定してあると、`so_arm101_env.sh` の最後の行にパスが出る。出たら `unset SO_ARM101_CALIBRATION_FILE`）。
+最後の行の出方で決める: **`ROS_DOMAIN_ID=[unset]` か `[0]` なら、続ける。それ以外（`[87]` など）なら、その端末を閉じて、新しい端末を開き、この「どの端末でも、最初に」からやり直す**（87 はモック用。ほかの値が残っていると、A・B の launch と道具が別のネットワークになり、互いに見えない）。校正 yaml は、`src/so_arm101_hardware/config/follower_calibration.yaml`（2 章で書き換えたもの）。**`SO_ARM101_CALIBRATION_FILE` は設定しない**（設定してあると、`so_arm101_env.sh` の最後の行にパスが出る。出たら `unset SO_ARM101_CALIBRATION_FILE`）。
 
 **1 つ目のセッションのディレクトリを作る**（端末 A・C・D で同じ値にする。`<日付>` は実行する日。例 `20261127`）:
 
@@ -158,7 +158,7 @@ ros2 launch so_arm101_camera camera.launch.py use_apriltag:=true publish_extrins
 **2・3 回目の始まり**は、次のようにする:
 1. 端末 C・D で、`D=$HOME/so_arm101_check/venue_<日付>_s2`（3 回目は `_s3`）にして、`ls -d $D`、`mkdir -p $D`。
 2. **腕は、前のセッションの `auto` の後、R にいる。** coarse は T から始まるので、**5.1 の「R から T へ」を先にやる。**
-3. A と B の launch は、そのまま動かしておく。2・3 回目は、端末 C の道具が **`WARNING calibration: …`**（`$D` に A の launch のログが無い、の意味）を出して続けることがある。止まりではない。
+3. A と B の launch は、そのまま動かしておく。2・3 回目は、端末 C の道具が **`WARNING calibration: …`**（`$D` に A の launch のログが無い、の意味）を出して続けることがある。**これは正常で、止める理由ではない**（道具は続ける。校正の突き合わせは、5.3 の 2-c が代わりにする）。
 
 道具のコマンドはすべて、`2>&1 | tee -i … ; rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia …` の形（`exit=` の値が、道具の終了コード。意味は 6 章）。**書く前に、同名が無いこと（`ls`）。**
 
