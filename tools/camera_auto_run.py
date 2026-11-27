@@ -216,6 +216,36 @@ def fetch_extra(ctx):
     return extra, f'camera exposure: not readable ({why}); the session goes on'
 
 
+def check_fov(ctx):
+    """
+    Return (code, line) of the field-of-view check against the camera_info.
+
+    code is EXIT_STOP if a limit is over the half angle of the camera_info, else None; line is for
+    events.log ('' unless it is a warning).
+
+    The limits are the half angles of the tag centre in pose_selection (FOV_H_DEG, FOV_V_DEG).
+    The half angles come from K and the size (principal point used; the distortion is not).
+    """
+    info = ctx.extra['camera_info']
+    status, edges, margin_h, margin_v = ps.fov_check(info['k'], info['width'], info['height'])
+    if edges is None:
+        print('refused: the camera_info has no usable K or image size, so the field of view '
+              'cannot be checked. Nothing was moved or written.')
+        return EXIT_STOP, ''
+    seen = (f'half angles from K (deg): left {edges["left"]:.2f} right {edges["right"]:.2f} '
+            f'up {edges["up"]:.2f} down {edges["down"]:.2f}; limits (pose_selection) '
+            f'horizontal {ps.FOV_H_DEG} vertical {ps.FOV_V_DEG}')
+    if status == 'stop':
+        print(f'refused: a field-of-view limit is over the half angle of this camera. {seen}. '
+              'The candidate poses would not be in view. Nothing was moved or written.')
+        return EXIT_STOP, ''
+    if status == 'warn':
+        return None, (f'WARNING fov: a half angle is more than {ps.FOV_WARN_MARGIN_DEG} deg over '
+                      f'the limit (horizontal {margin_h:.2f}, vertical {margin_v:.2f} deg); '
+                      f'a different camera model? {seen}')
+    return None, ''
+
+
 def check_tag_node(ctx):
     """
     Return (code, line): code is EXIT_STOP if the apriltag node does not have the ids, frames and
@@ -441,12 +471,17 @@ def cmd_coarse(ctx, mnode):
     if ctx.extra is None:
         print('no camera_info or no camera_link TF: nothing was done')
         return EXIT_NO_INPUT
+    code, fov_line = check_fov(ctx)
+    if code is not None:
+        return code
     code, tags_line = check_tag_node(ctx)
     if code is not None:
         return code
     paths['dir'].mkdir(parents=True, exist_ok=True)
     ctx.event(exposure_line)
     ctx.event(tags_line)
+    if fov_line:
+        ctx.event(fov_line)
     for label, why in left_out:
         ctx.event(f'{label}: not used, counted as not seen ({why})')
     if not approve(ctx, mnode, legs, ['The spare points (marked) are used only if fewer than '
@@ -617,10 +652,15 @@ def cmd_id1(ctx, mnode):
     if ctx.extra is None:
         print('no camera_info or no camera_link TF: nothing was done')
         return EXIT_NO_INPUT
+    code, fov_line = check_fov(ctx)
+    if code is not None:
+        return code
     code, tags_line = check_tag_node(ctx)
     if code is not None:
         return code
     ctx.event(tags_line)
+    if fov_line:
+        ctx.event(fov_line)
     placed, _ = place_plan(ctx, state)
     if not placed.points:
         ctx.event(placed.reason or 'no place for ID 1')
@@ -875,11 +915,16 @@ def cmd_auto(ctx, mnode):
     if ctx.extra is None:
         print('no camera_info or no camera_link TF: nothing was done')
         return EXIT_NO_INPUT
+    code, fov_line = check_fov(ctx)
+    if code is not None:
+        return code
     code, tags_line = check_tag_node(ctx)
     if code is not None:
         return code
     ctx.event(exposure_line)
     ctx.event(tags_line)
+    if fov_line:
+        ctx.event(fov_line)
     for label, why in left_out:
         ctx.event(f'{label}: left out of the list ({why})')
     note = (f'The marked poses are used only if fewer than {au.PICK_MAIN_N} are seen. '
@@ -951,11 +996,16 @@ def cmd_rlast(ctx, mnode):
     if ctx.extra is None:
         print('no camera_info or no camera_link TF: nothing was done')
         return EXIT_NO_INPUT
+    code, fov_line = check_fov(ctx)
+    if code is not None:
+        return code
     code, tags_line = check_tag_node(ctx)
     if code is not None:
         return code
     ctx.event(exposure_line)
     ctx.event(tags_line)
+    if fov_line:
+        ctx.event(fov_line)
     print('Measuring R3 (about 10 seconds): do not touch the arm or the desk.', flush=True)
     r3 = ctx.measure(ctx.mount.tag_id, au.FRAMES_R)
     state['rlast_runs'] = state.get('rlast_runs', 0) + 1
@@ -1072,11 +1122,16 @@ def cmd_rstill(ctx, mnode):
     if ctx.extra is None:
         print('no camera_info or no camera_link TF: nothing was done')
         return EXIT_NO_INPUT
+    code, fov_line = check_fov(ctx)
+    if code is not None:
+        return code
     code, tags_line = check_tag_node(ctx)
     if code is not None:
         return code
     ctx.event(exposure_line)
     ctx.event(tags_line)
+    if fov_line:
+        ctx.event(fov_line)
     positions, joint_diffs, joint_takes, noise = [], [], [], []
     for n in range(1, count + 1):
         q = ctx.joints()

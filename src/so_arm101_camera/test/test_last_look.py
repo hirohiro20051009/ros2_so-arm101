@@ -34,6 +34,8 @@ from test_joint_offsets import CHAIN, OFFSET
 R_DEG = [-22.9, -25.7, 19.4, 56.3, 0.0]
 S5_ROTATION = [[-0.662633, 0.647282, -0.376755], [0.748821, 0.563444, -0.348996],
                [-0.013618, -0.513378, -0.858055]]
+D415_INFO = {'k': [612.6334838867188, 0.0, 308.64361572265625, 0.0, 612.3994140625,
+                   243.0388946533203, 0.0, 0.0, 1.0], 'd': [0.0] * 5, 'width': 640, 'height': 480}
 CAMERA = [-0.0449, 0.0042, 0.5490]  # the ID 0 at R in the optical frame
 
 
@@ -80,7 +82,7 @@ class Ctx:
         self.mount = types.SimpleNamespace(offset=OFFSET, tag_id=0)
         self.tags, self.id1 = None, 1
         self.cam = types.SimpleNamespace(
-            fetch_camera_extra=lambda timeout: {'camera_info': {}},
+            fetch_camera_extra=lambda timeout: {'camera_info': D415_INFO},
             fetch_exposure=lambda timeout: (None, 'no service'),
             fetch_tag_node=lambda tags, timeout: ('', {'tag.sizes': [0.059598]}, TAG_LINE))
         self.q_now = q + joints_shift

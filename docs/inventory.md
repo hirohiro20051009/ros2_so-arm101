@@ -4845,3 +4845,18 @@ push、画像の置き場所（`reference/` か `records/`）、クイックマ�
 - tags.yaml と tag_mount.yaml は git に入っているので、直すと作業ツリーが変更ありになり、`git pull` とぶつかりうる。その対処は利用者に任せる、と書く。
 
 削除は無い（戻すためのコミットは不要）。
+
+## 画角の検査: camera_info の K から半画角を出して限界と比べる（2026-11-27。HEAD dcb7669 の作業ツリー）
+- **何を足したか**: `pose_selection.fov_check(k, width, height)`（純関数。主点を使った左右上下の 4 つの半画角。水平・垂直は小さい方）と、`camera_auto_run.check_fov`。`FOV_H_DEG`（25.1）・`FOV_V_DEG`（18.9）は**変えていない**。止める条件は「限界 > 半画角」。半画角 − 限界 が `FOV_WARN_MARGIN_DEG`（4°）を超えると WARNING だけ。K や大きさが使えないとき（0 以下・非有限・長さ不足）は止める。
+- **呼ぶ位置**: `fetch_extra` の次の、`extra is None`（終了コード 5）の確認の直後、`check_tag_node` の前。`coarse`・`id1`・`rstill`・`auto`・`rlast` の 5 か所（`plan` は `fetch_extra` を呼ばないので対象外。`id1 --spot 1 --r-check-only` は `fetch_extra` の前に終わるので対象外）。止めるときは終了コード 2、`refused:` の 1 行。WARNING は `ctx.event` で `tags_line` の後に `events.log` へ。
+- **止める位置と、それまでに書いたもの（コマンドごと）**:
+  - `coarse`: `events.log` に何も書く前。`state.json` の確認と `require_at`（失敗のときだけ書く）の後で、`paths['dir'].mkdir` と最初の `ctx.event` の前。
+  - `rstill`: 何も書く前。`load_state`・`rstill.csv` の有無・`require_at` の後。
+  - `rlast`: 何も書く前。`load_state`・`require_at` の後。
+  - `auto`: 再開のときだけ、`auto goes on after a stop …` の 1 行が先に `events.log` に入っている。新規のときは何も書く前。どちらも `approve`・移動の前。
+  - `id1 --spot 1`: `R: the ID 0 is seen` の 1 行が先に `events.log` に入っている（R での ID 0 の測定の後）。`--spot 2` は何も書く前。
+  - どのコマンドも、`main` が `moves.csv`（ヘッダだけ）と session のディレクトリを、コマンドの前に作る。サーボには、`approve` の後の `move_legs` までは何も送らない（腕を動かすのは `coarse` と `auto` だけ）。
+- **歪み係数は使わない**: `fov_check` は K の fx・fy・cx・cy と画像の大きさだけを使い、`d` を使わない。D415 は d = 0。別の型番では**未確認**。
+- **余裕**: S5 の K（fx 612.63、fy 612.40、cx 308.64、cy 243.04、640×480）の半画角は、左 26.74°・右 28.41°・上 21.65°・下 21.15°。主点を使った小さい方との差は、水平 1.64°、垂直 2.25°。限界の定数は、タグ全体が入るように半幅 約 2.45°（0.03 m ÷ 0.7 m）を引いて決めた値なので、**主点を使った左の余裕 1.64° は、タグの半幅 2.45° に足りない**（左の端では、タグ中心が限界の内でも、タグの左端が画像の外に出うる）。S4・S5 の記録点の最大は、水平 12.77°（左。S5 の id1）、垂直 12.57°（上。S5 の id0）で、限界・端のどちらからも 9° 以上離れているので、**実害は無い見込み**。記録: `~/so_arm101_check/c4_s5_20261125/analysis/fov_angles.py`・`fov_angles_out.txt`（`analysis/SHA256SUMS` に追記）。見えた点だけの値で、見えなかった点は含まない。
+- **試験**: `test_pose_selection.py`（`fov_check` 16 件）、`test_tag_node.py`（`check_fov` の停止・WARNING・通過と、5 つのコマンドでの位置の静的な試験 4 件）。`test_last_look.py` の偽の `camera_info` を、D415 の K に直した（空の dict では、検査が `KeyError` になる。実機の `camera_extra` は必ず K を書く）。
+- 削除は無い（戻すためのコミットは不要）。

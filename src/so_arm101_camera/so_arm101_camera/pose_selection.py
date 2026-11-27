@@ -51,6 +51,10 @@ DEG = 180.0 / math.pi
 # (0.06 m, about 2.45 deg at 0.7 m) must be inside, so the limits for the tag CENTRE are:
 FOV_H_DEG = 25.1
 FOV_V_DEG = 18.9
+# The tool compares the limits with the camera_info it is given (fov_check). The limits are not
+# changed by it. Only the four half angles from the principal point (K) are used; the distortion
+# d is not used (it is 0 for the D415; not checked for another model).
+FOV_WARN_MARGIN_DEG = 4.0  # a half angle this much over the limit is only a warning
 INC_MAX_DEG = 50.0  # the detector fails at 60 deg; 50 is kept for margin
 PERT_T_M = 0.05  # uncertainty of the rough camera position (per axis)
 PERT_R_DEG = 5.0  # uncertainty of the rough camera orientation (per axis)
@@ -220,6 +224,35 @@ def in_view(tag, normal, t, r, inc_max=INC_MAX_DEG, fov_h=FOV_H_DEG, fov_v=FOV_V
     av = np.degrees(np.arctan2(np.abs(pc[:, 1]), pc[:, 2]))
     inc = incidence_deg(tag, normal, t)
     return (pc[:, 2] > 0.3) & (inc <= inc_max) & (ah <= fov_h) & (av <= fov_v)
+
+
+def fov_check(k, width, height):
+    """
+    Return (status, edges, margin_h, margin_v): the half angles of the image against the limits.
+
+    edges are the four half angles [deg] from the principal point of K (left, right, up, down).
+    margin_h and margin_v are the smaller side minus FOV_H_DEG and FOV_V_DEG. status is 'stop' if
+    a limit is over the smaller half angle (or K and the size cannot be used: edges is then None),
+    'warn' if a half angle is more than FOV_WARN_MARGIN_DEG over its limit, else 'ok'.
+    """
+    try:
+        fx, cx, fy, cy = float(k[0]), float(k[2]), float(k[4]), float(k[5])
+        w, h = float(width), float(height)
+    except (TypeError, ValueError, IndexError):
+        return 'stop', None, None, None
+    if not all(math.isfinite(v) for v in (fx, cx, fy, cy, w, h)) or min(fx, fy, w, h) <= 0.0:
+        return 'stop', None, None, None
+    edges = {'left': math.degrees(math.atan(cx / fx)),
+             'right': math.degrees(math.atan((w - cx) / fx)),
+             'up': math.degrees(math.atan(cy / fy)),
+             'down': math.degrees(math.atan((h - cy) / fy))}
+    margin_h = min(edges['left'], edges['right']) - FOV_H_DEG
+    margin_v = min(edges['up'], edges['down']) - FOV_V_DEG
+    if margin_h < 0.0 or margin_v < 0.0:
+        return 'stop', edges, margin_h, margin_v
+    if margin_h > FOV_WARN_MARGIN_DEG or margin_v > FOV_WARN_MARGIN_DEG:
+        return 'warn', edges, margin_h, margin_v
+    return 'ok', edges, margin_h, margin_v
 
 
 def view_margins(tag, normal, t, r, perts=None):

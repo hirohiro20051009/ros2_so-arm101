@@ -425,3 +425,74 @@ def test_the_too_close_warning_says_that_r_is_not_found_and_to_move_the_camera_a
     assert 'very likely not found' in text
     assert 'farther away' in text and 'putting it again' in text
     assert 'CAMERA_TOO_CLOSE' not in dict(ps.camera_warnings(np.array([0.8, 0.0, 0.6])))
+
+
+# ------------------------------------------------------------------------------ fov_check
+
+D415_K = [612.6334838867188, 0.0, 308.64361572265625, 0.0, 612.3994140625, 243.0388946533203,
+          0.0, 0.0, 1.0]  # the camera_info of S5 (640 x 480)
+
+
+def k_of(fx, fy=None, cx=320.0, cy=240.0):
+    return [fx, 0.0, cx, 0.0, fx if fy is None else fy, cy, 0.0, 0.0, 1.0]
+
+
+def test_fov_check_of_the_d415_of_s5_is_ok_with_the_principal_point_used():
+    status, edges, margin_h, margin_v = ps.fov_check(D415_K, 640, 480)
+    assert status == 'ok'
+    assert edges['left'] == pytest.approx(26.74, abs=0.01)
+    assert edges['right'] == pytest.approx(28.41, abs=0.01)
+    assert edges['up'] == pytest.approx(21.65, abs=0.01)
+    assert edges['down'] == pytest.approx(21.15, abs=0.01)
+    assert margin_h == pytest.approx(1.64, abs=0.01)  # the smaller side, not the w / 2 form
+    assert margin_v == pytest.approx(2.25, abs=0.01)
+
+
+def test_fov_check_warns_over_four_degrees_on_one_axis_only():
+    # a wide lens: 640 px at fx 420 is atan(320 / 420) = 37.3 deg, over the limit by more than 4
+    status, _, margin_h, _ = ps.fov_check(k_of(420.0, 612.4), 640, 480)
+    assert status == 'warn' and margin_h > ps.FOV_WARN_MARGIN_DEG
+    status, _, _, margin_v = ps.fov_check(k_of(612.6, 420.0), 640, 480)
+    assert status == 'warn' and margin_v > ps.FOV_WARN_MARGIN_DEG
+
+
+def test_fov_check_boundary_of_the_warning_and_of_the_stop():
+    def k_for(half_deg, size):
+        return k_of((size / 2.0) / math.tan(math.radians(half_deg)))
+    # the horizontal half angle exactly at the limit is not a stop; a little under is
+    assert ps.fov_check(k_for(ps.FOV_H_DEG + 0.05, 640), 640, 480)[0] != 'stop'
+    status, _, margin_h, _ = ps.fov_check(k_for(ps.FOV_H_DEG - 0.05, 640), 640, 480)
+    assert status == 'stop' and margin_h < 0.0
+    # 4.0 deg over is still ok, 4.1 deg over is a warning (the vertical one is kept ok)
+    ok_v = k_for(ps.FOV_V_DEG + 2.0, 480)[4]
+    status, _, margin_h, _ = ps.fov_check(k_of(
+        (320.0) / math.tan(math.radians(ps.FOV_H_DEG + 3.9)), ok_v), 640, 480)
+    assert status == 'ok' and margin_h == pytest.approx(3.9, abs=0.01)
+    status, _, margin_h, _ = ps.fov_check(k_of(
+        (320.0) / math.tan(math.radians(ps.FOV_H_DEG + 4.1)), ok_v), 640, 480)
+    assert status == 'warn' and margin_h == pytest.approx(4.1, abs=0.01)
+
+
+def test_fov_check_stops_for_a_narrow_lens_on_either_axis():
+    assert ps.fov_check(k_of(900.0, 612.4), 640, 480)[0] == 'stop'  # horizontal under 25.1
+    assert ps.fov_check(k_of(612.6, 900.0), 640, 480)[0] == 'stop'  # vertical under 18.9
+
+
+def test_fov_check_uses_the_smaller_side_when_the_principal_point_is_off_centre():
+    # centred: ok. With cx moved 120 px to the left, the left side is atan(200 / 612.6) = 18.1 deg
+    assert ps.fov_check(k_of(612.6, 612.4), 640, 480)[0] == 'ok'
+    status, edges, _, _ = ps.fov_check(k_of(612.6, 612.4, cx=200.0), 640, 480)
+    assert status == 'stop' and edges['left'] == pytest.approx(18.1, abs=0.1)
+
+
+@pytest.mark.parametrize('k, width, height', [
+    ([], 640, 480), (None, 640, 480), ('abc', 640, 480), (k_of(0.0), 640, 480),
+    (k_of(-612.0), 640, 480), (k_of(612.0), 0, 480), (k_of(612.0), 640, 0),
+    (k_of(float('nan')), 640, 480), (k_of(612.0), float('inf'), 480), (k_of(612.0), None, 480)])
+def test_fov_check_stops_if_k_or_the_size_cannot_be_used(k, width, height):
+    status, edges, margin_h, margin_v = ps.fov_check(k, width, height)
+    assert (status, edges, margin_h, margin_v) == ('stop', None, None, None)
+
+
+def test_the_limits_are_not_changed_by_the_check():
+    assert (ps.FOV_H_DEG, ps.FOV_V_DEG, ps.FOV_WARN_MARGIN_DEG) == (25.1, 18.9, 4.0)

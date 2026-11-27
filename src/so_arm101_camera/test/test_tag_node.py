@@ -181,3 +181,53 @@ def test_the_tool_has_no_number_for_the_ids_and_no_tag_frame_from_apriltag_yaml(
                  'camera_offsets_fit_run.py'):
         text = (ROOT / 'tools' / name).read_text(encoding='utf-8')
         assert 'ID1_TAG' not in text and 'TAG_ID' not in text and 'tag_frame_name' not in text
+
+
+def _fov_ctx(k, width=640, height=480):
+    return types.SimpleNamespace(extra={'camera_info': {'k': k, 'd': [], 'width': width,
+                                                        'height': height}})
+
+
+def test_check_fov_passes_the_d415_of_s5_without_a_line(capsys):
+    tool = _tool()
+    k = [612.6334838867188, 0.0, 308.64361572265625, 0.0, 612.3994140625, 243.0388946533203,
+         0.0, 0.0, 1.0]
+    assert tool.check_fov(_fov_ctx(k)) == (None, '') and capsys.readouterr().out == ''
+
+
+def test_check_fov_stops_with_exit_2_and_prints_one_refusal(capsys):
+    tool = _tool()
+    k = [900.0, 0.0, 320.0, 0.0, 900.0, 240.0, 0.0, 0.0, 1.0]  # a narrow lens
+    assert tool.check_fov(_fov_ctx(k)) == (tool.EXIT_STOP, '') and tool.EXIT_STOP == 2
+    out = capsys.readouterr().out
+    assert out.startswith('refused: a field-of-view limit is over the half angle') and (
+        'Nothing was moved or written.' in out) and out.count('\n') == 1
+    assert tool.check_fov(_fov_ctx([], 640, 480)) == (tool.EXIT_STOP, '')
+    assert 'no usable K' in capsys.readouterr().out
+
+
+def test_check_fov_warns_with_a_line_and_goes_on(capsys):
+    tool = _tool()
+    k = [420.0, 0.0, 320.0, 0.0, 612.4, 240.0, 0.0, 0.0, 1.0]  # a wide lens
+    code, line = tool.check_fov(_fov_ctx(k))
+    assert code is None and line.startswith('WARNING fov: a half angle is more than 4.0 deg')
+    assert capsys.readouterr().out == ''  # only the caller writes the line to events.log
+
+
+def test_every_command_checks_the_fov_between_the_extra_and_the_tag_node():
+    text = (ROOT / 'tools' / 'camera_auto_run.py').read_text(encoding='utf-8')
+    assert text.count('    code, fov_line = check_fov(ctx)\n    if code is not None:\n'
+                      '        return code\n    code, tags_line = check_tag_node(ctx)\n') == 5
+    assert text.count('    ctx.event(tags_line)\n    if fov_line:\n'
+                      '        ctx.event(fov_line)\n') == 5
+    for command in ('cmd_coarse', 'cmd_rstill', 'cmd_auto', 'cmd_rlast', 'cmd_id1'):
+        body = text[text.index(f'def {command}('):]
+        body = body[:body.index('\ndef ', 10)]
+        # after the extra and before the tag node, the first event, the approval and any move
+        order = [body.index(w) for w in ('fetch_extra(ctx)', 'check_fov(ctx)',
+                                         'check_tag_node(ctx)', 'ctx.event(fov_line)')]
+        assert order == sorted(order)
+        for later in ('approve(', 'move_legs(', 'ctx.measure(ctx.mount.tag_id, au.FRAMES_R)',
+                      'mkdir('):
+            if later in body:
+                assert body.index('check_fov(ctx)') < body.index(later), (command, later)
