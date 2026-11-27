@@ -25,9 +25,11 @@ camera.launch.py only calls these functions, so the code that is tested is the c
 """
 
 import difflib
+import hashlib
 import math
 import os
 from pathlib import Path
+import re
 
 import yaml
 
@@ -235,3 +237,67 @@ def resolve_calibration_yaml(argument, installed, environ=None):
     if not os.path.isfile(path):
         raise ValueError(f'{CALIBRATION_ENV}={value} is not a file')
     return path
+
+
+# The launch of the arm writes the calibration yaml it read to its log (Sts3215System:
+# "initialized: port=… calibration=<path> […]"). The operator keeps it with tee in the session dir.
+LAUNCH_LOG_GLOB = 'a_arm_launch*.log'
+_LAUNCH_LINE = re.compile(r'initialized:.*? calibration=(\S+) \[')
+
+
+def newest_launch_log(session):
+    """Return the Path of the newest a_arm_launch*.log of the session (the last name on a tie)."""
+    found = [p for p in Path(session).glob(LAUNCH_LOG_GLOB) if p.is_file()]
+    if not found:
+        return None
+    return max(found, key=lambda p: (p.stat().st_mtime_ns, p.name))
+
+
+def launch_calibration_paths(text):
+    """Return the calibration paths of the 'initialized:' lines of a launch log, in order."""
+    return [m.group(1) for m in map(_LAUNCH_LINE.search, text.splitlines()) if m]
+
+
+def _sha256(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def check_launch_calibration(session, calibration_yaml):
+    """
+    Return (status, text) of the comparison of the calibration yaml of the launch and the tool.
+
+    The launch log is the newest a_arm_launch*.log in the session directory; the file named by the
+    last 'calibration=' line is compared by its sha256 with calibration_yaml. status is 'ok',
+    'warn' (no log, no line, a file that cannot be read, or different paths in the log: the
+    session goes on) or 'stop' (the sha256 differ). text is one line (for 'ok' too). Nothing is
+    written.
+    """
+    log = newest_launch_log(session)
+    if log is None:
+        return 'warn', (f'no {LAUNCH_LOG_GLOB} in {session}: the calibration yaml of the launch '
+                        'was not compared (keep the launch output there with tee)')
+    try:
+        paths = launch_calibration_paths(log.read_text(encoding='utf-8', errors='replace'))
+    except OSError as exc:
+        return 'warn', (f'cannot read {log}: {exc}; the calibration yaml of the launch was not '
+                        'compared')
+    if not paths:
+        return 'warn', (f'no "calibration=" line in {log}: the calibration yaml of the launch '
+                        'was not compared')
+    launch_path = paths[-1]
+    try:
+        launch_sha, tool_sha = _sha256(launch_path), _sha256(calibration_yaml)
+    except OSError as exc:
+        return 'warn', (f'cannot read a calibration yaml ({exc}); the launch (log {log.name}) '
+                        'was not compared')
+    if launch_sha != tool_sha:
+        return 'stop', ('the calibration yaml of the launch differs from the one this tool reads. '
+                        f'launch (log {log.name}): {launch_path} sha256 {launch_sha}; '
+                        f'tool: {calibration_yaml} sha256 {tool_sha}. '
+                        'Nothing was moved or written.')
+    if len(set(paths)) > 1:
+        return 'warn', (f'the log {log.name} has {len(set(paths))} different calibration paths '
+                        f'(the last is used: {launch_path}); its sha256 is the same as the '
+                        "tool's")
+    return 'ok', (f'calibration yaml of the launch (log {log.name}) is the same as the tool '
+                  f'reads: sha256 {tool_sha}')

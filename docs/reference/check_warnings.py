@@ -48,6 +48,8 @@ wordings = [
     ('tools/camera_auto_run.py', "f'WARNING {name}: {detail}'"),
     ('tools/camera_auto_run.py', "f'WARNING fov: a half angle is more than {ps.FOV_WARN_MARGIN_DEG} deg over '"),
     (cam+'pose_selection.py', 'FOV_WARN_MARGIN_DEG = 4.0'),
+    ('tools/camera_auto_run.py', "f'WARNING calibration: {text}'"),
+    (cam+'camera_config.py', "LAUNCH_LOG_GLOB = 'a_arm_launch*.log'"),
     ('tools/camera_auto_run.py', 'Nothing was written. Put the sheet again and run the same command.'),
     ('src/so_arm101_camera/launch/camera.launch.py', 'tg.warnings(tags)'),
     ('src/so_arm101_hardware/src/sts3215_system.cpp', 'WRITE mode: this driver will turn torque ON and move the arm.'),

@@ -381,3 +381,108 @@ def test_calibration_yaml_name_is_the_one_of_the_launch_file():
     launch = (Path(__file__).resolve().parents[2] / 'so_arm101_bringup' / 'launch'
               / 'bringup.launch.py').read_text()
     assert f'CALIBRATION_ENV = "{cc.CALIBRATION_ENV}"' in launch
+
+
+# ------------------------------------------------------------------------------ launch log
+
+def _line(path, port='/dev/ttyACM0'):
+    return ('[ros2_control_node-3] [INFO] [1795600561.214079541] [Sts3215System]: initialized: '
+            f'port={port} calibration={path} [ros_calibrated, measure_file=x.json] timeout=50ms\n')
+
+
+def _yaml(directory, name, text):
+    path = directory / name
+    path.write_text(text, encoding='utf-8')
+    return path
+
+
+def _log(directory, name, text, mtime=None):
+    import os
+    path = directory / name
+    path.write_text(text, encoding='utf-8')
+    if mtime is not None:
+        os.utime(path, ns=(mtime, mtime))
+    return path
+
+
+def test_launch_calibration_same_file_is_ok_and_names_the_log(tmp_path):
+    mine = _yaml(tmp_path, 'mine.yaml', 'a: 1\n')
+    _log(tmp_path, 'a_arm_launch.log', 'noise\n' + _line(mine) + 'more\n')
+    status, text = cc.check_launch_calibration(tmp_path, mine)
+    assert status == 'ok' and 'a_arm_launch.log' in text and len(text.splitlines()) == 1
+
+
+def test_launch_calibration_same_content_in_another_path_is_ok(tmp_path):
+    launch = _yaml(tmp_path, 'launch.yaml', 'a: 1\n')
+    mine = _yaml(tmp_path, 'mine.yaml', 'a: 1\n')
+    _log(tmp_path, 'a_arm_launch.log', _line(launch))
+    assert cc.check_launch_calibration(tmp_path, mine)[0] == 'ok'
+
+
+def test_launch_calibration_different_content_stops_with_both_paths_and_sha256(tmp_path):
+    launch = _yaml(tmp_path, 'launch.yaml', 'a: 1\n')
+    mine = _yaml(tmp_path, 'mine.yaml', 'a: 2\n')
+    _log(tmp_path, 'a_arm_launch.log', _line(launch))
+    status, text = cc.check_launch_calibration(tmp_path, mine)
+    assert status == 'stop' and str(launch) in text and str(mine) in text
+    assert cc._sha256(launch) in text and cc._sha256(mine) in text
+    assert 'Nothing was moved or written.' in text
+
+
+def test_launch_calibration_warns_without_a_log_a_line_or_a_readable_file(tmp_path):
+    mine = _yaml(tmp_path, 'mine.yaml', 'a: 1\n')
+    status, text = cc.check_launch_calibration(tmp_path, mine)
+    assert status == 'warn' and 'no a_arm_launch*.log' in text
+    _log(tmp_path, 'a_arm_launch.log', 'nothing here\ncalibration=/x [ but not initialized\n')
+    status, text = cc.check_launch_calibration(tmp_path, mine)
+    assert status == 'warn' and 'no "calibration=" line' in text
+    _log(tmp_path, 'a_arm_launch.log', _line(tmp_path / 'gone.yaml'))
+    status, text = cc.check_launch_calibration(tmp_path, mine)
+    assert status == 'warn' and 'cannot read a calibration yaml' in text
+    status, text = cc.check_launch_calibration(tmp_path, tmp_path / 'no_such_mine.yaml')
+    assert status == 'warn'
+
+
+def test_launch_calibration_a_session_directory_that_does_not_exist_only_warns(tmp_path):
+    mine = _yaml(tmp_path, 'mine.yaml', 'a: 1\n')
+    assert cc.check_launch_calibration(tmp_path / 'new_session', mine)[0] == 'warn'
+
+
+def test_launch_calibration_uses_the_last_line_and_warns_if_the_paths_differ(tmp_path):
+    first = _yaml(tmp_path, 'first.yaml', 'a: 0\n')
+    last = _yaml(tmp_path, 'last.yaml', 'a: 1\n')
+    mine = _yaml(tmp_path, 'mine.yaml', 'a: 1\n')
+    _log(tmp_path, 'a_arm_launch.log', _line(first) + _line(last))
+    status, text = cc.check_launch_calibration(tmp_path, mine)
+    assert status == 'warn' and '2 different calibration paths' in text and str(last) in text
+    other = _yaml(tmp_path, 'other.yaml', 'a: 5\n')
+    assert cc.check_launch_calibration(tmp_path, other)[0] == 'stop'  # the stop wins
+    _log(tmp_path, 'a_arm_launch.log', _line(last) + _line(last))
+    assert cc.check_launch_calibration(tmp_path, mine)[0] == 'ok'  # the same path twice is one
+
+
+def test_launch_calibration_reads_the_newest_log_and_the_last_name_on_a_tie(tmp_path):
+    old = _yaml(tmp_path, 'old.yaml', 'a: 0\n')
+    new = _yaml(tmp_path, 'new.yaml', 'a: 1\n')
+    mine = _yaml(tmp_path, 'mine.yaml', 'a: 1\n')
+    _log(tmp_path, 'a_arm_launch.log', _line(old), mtime=1_000_000_000_000_000_000)
+    _log(tmp_path, 'a_arm_launch_2.log', _line(new), mtime=1_500_000_000_000_000_000)
+    assert cc.newest_launch_log(tmp_path).name == 'a_arm_launch_2.log'
+    status, text = cc.check_launch_calibration(tmp_path, mine)
+    assert status == 'ok' and 'a_arm_launch_2.log' in text
+    # the same time: the last name (a_arm_launch_3.log > a_arm_launch_2.log > a_arm_launch.log)
+    _log(tmp_path, 'a_arm_launch_3.log', _line(old), mtime=1_500_000_000_000_000_000)
+    assert cc.newest_launch_log(tmp_path).name == 'a_arm_launch_3.log'
+    assert cc.check_launch_calibration(tmp_path, mine)[0] == 'stop'
+    # a newer time wins over the name
+    _log(tmp_path, 'a_arm_launch.log', _line(new), mtime=1_600_000_000_000_000_000)
+    assert cc.newest_launch_log(tmp_path).name == 'a_arm_launch.log'
+
+
+def test_launch_calibration_ignores_other_files_and_reads_a_plain_path(tmp_path):
+    mine = _yaml(tmp_path, 'mine.yaml', 'a: 1\n')
+    _log(tmp_path, 'b_camera_launch.log', _line(tmp_path / 'other.yaml'))
+    assert cc.newest_launch_log(tmp_path) is None
+    assert cc.launch_calibration_paths(_line('/home/x/follower_calibration.yaml')) == [
+        '/home/x/follower_calibration.yaml']
+    assert cc.check_launch_calibration(tmp_path, mine)[0] == 'warn'

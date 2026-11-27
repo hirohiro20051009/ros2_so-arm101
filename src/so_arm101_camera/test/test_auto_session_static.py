@@ -253,3 +253,62 @@ def test_the_number_of_stop_calls_with_a_code_that_is_not_a_literal_is_fixed():
     # recheck_before_send's first code, raised as _Stop(bad[0], bad[1]); its codes are those of
     # goal_checks / start_checks, which the test above covers. A new one must be looked at.
     assert _stop_first_arguments(IK_MOVE)[1] == 1
+
+
+def _main_source():
+    text = TOOL.read_text(encoding='utf-8')
+    body = text[text.index('\ndef main('):]
+    return text, body[:body.index('\nif __name__')]
+
+
+def test_main_checks_the_launch_calibration_before_rclpy_the_directory_and_moves_csv():
+    text, main = _main_source()
+    order = [main.index(w) for w in ('parse_args(argv)', 'check_launch_calibration(',
+                                     "print(f'refused: {text}')", 'rclpy.init()', 'CamNode()',
+                                     'Context(args, cam)', "mkdir(parents=True", 'open_moves_csv(',
+                                     'au.log_event(ctx.paths, calibration_line')]
+    assert order == sorted(order)
+    assert 'return EXIT_STOP' in main[main.index("print(f'refused: {text}')"):main.index(
+        'rclpy.init()')]
+
+
+def test_the_calibration_commands_are_the_five_that_write_the_identity():
+    text, _ = _main_source()
+    tree = ast.parse(text)
+    value = next(n.value for n in ast.walk(tree) if isinstance(n, ast.Assign) and any(
+        isinstance(t, ast.Name) and t.id == 'CALIBRATION_COMMANDS' for t in n.targets))
+    assert set(ast.literal_eval(value)) == {'coarse', 'id1', 'rstill', 'auto', 'rlast'}
+    assert 'args.command in CALIBRATION_COMMANDS' in text
+
+
+def test_main_stops_with_2_and_leaves_nothing_if_the_calibration_yaml_differs(tmp_path, capsys):
+    import importlib
+    import sys
+
+    import pytest
+    pytest.importorskip('rclpy')
+    sys.path.insert(0, str(ROOT / 'tools'))
+    try:
+        tool = importlib.import_module('camera_auto_run')
+    finally:
+        sys.path.remove(str(ROOT / 'tools'))
+    session = tmp_path / 'session'
+    session.mkdir()
+    launch, mine = tmp_path / 'launch.yaml', tmp_path / 'mine.yaml'
+    launch.write_text('a: 1\n', encoding='utf-8')
+    mine.write_text('a: 2\n', encoding='utf-8')
+    (session / 'a_arm_launch.log').write_text(
+        f'[x] initialized: port=/dev/ttyACM0 calibration={launch} [ros_calibrated] t=1\n',
+        encoding='utf-8')
+    for command in ('coarse', 'rlast'):
+        arguments = [command, '--session', str(session), '--calibration-yaml', str(mine)]
+        assert tool.main(arguments) == 2
+        assert capsys.readouterr().out.startswith('refused: the calibration yaml of the launch')
+        assert [p.name for p in session.iterdir()] == ['a_arm_launch.log']
+    fresh = tmp_path / 'fresh_session'
+    fresh.mkdir()
+    (fresh / 'a_arm_launch.log').write_text(
+        f'initialized: port=p calibration={launch} [x]\n', encoding='utf-8')
+    assert tool.main(['id1', '--spot', '1', '--r-check-only', '--session', str(fresh),
+                      '--calibration-yaml', str(mine)]) == 2
+    assert [p.name for p in fresh.iterdir()] == ['a_arm_launch.log']

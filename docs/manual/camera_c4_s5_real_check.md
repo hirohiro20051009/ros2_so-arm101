@@ -96,6 +96,8 @@ ros2 launch so_arm101_camera camera.launch.py use_apriltag:=true 2>&1 \
 
 （`$D` は端末ごとに `D=~/so_arm101_check/c4_s5_<日付>` と設定する。`mkdir -p $D` は、最初に 1 回。）
 
+**A の launch のログは、必ず `tee` で `--session` と同じ `$D` に残す**（`camera_auto_run.py` の `coarse`・`id1`・`rstill`・`auto`・`rlast` は、起動の最初（ROS を起動する前）に、`$D` の `a_arm_launch*.log` のうち**更新時刻が最も新しいもの**（同じ時刻なら名前の順で最後）を読み、`initialized: port=… calibration=<パス> […]` の行のファイルと、道具が読む校正 yaml（引数、環境変数 `SO_ARM101_CALIBRATION_FILE`、install の順）の sha256 を比べる）。**launch を立て直すときも、必ず `tee` で `$D` に残す**（名前は `a_arm_launch_2.log` などでよい。`tee` を付け忘れると、古いログと比べる）。ログが無い・行が無い・ファイルが読めないときは、`WARNING calibration: …` を出して続ける（`events.log` にも 1 行残る）。**sha256 が違うと、`refused: the calibration yaml of the launch differs from the one this tool reads. …`（両方のパスと sha256）を出して終了コード 2 で止まる**（腕は動かさず、何も書かない。`$D` が無ければ作らない）。次にすること: A の launch と道具が、同じ腕の校正 yaml を読んでいるか確かめ（`sha256sum` で両方のファイルを比べる）、A を立て直すか `SO_ARM101_CALIBRATION_FILE` を直して、同じコマンドをもう一度。一致したときは、`events.log` に `calibration yaml of the launch (log …) is the same as the tool reads: sha256 …` の 1 行が残る。
+
 **止める条件（A のログ）**: `COMMUNICATION LOST`、`FAULT:`、`read failed`、`clamp: '`。出たら、腕を支えて 12 V を切る（`stop_procedures.md` の「12 V を切る」）。
 
 ## 2. 段ごとの手順

@@ -4860,3 +4860,12 @@ push、画像の置き場所（`reference/` か `records/`）、クイックマ�
 - **余裕**: S5 の K（fx 612.63、fy 612.40、cx 308.64、cy 243.04、640×480）の半画角は、左 26.74°・右 28.41°・上 21.65°・下 21.15°。主点を使った小さい方との差は、水平 1.64°、垂直 2.25°。限界の定数は、タグ全体が入るように半幅 約 2.45°（0.03 m ÷ 0.7 m）を引いて決めた値なので、**主点を使った左の余裕 1.64° は、タグの半幅 2.45° に足りない**（左の端では、タグ中心が限界の内でも、タグの左端が画像の外に出うる）。S4・S5 の記録点の最大は、水平 12.77°（左。S5 の id1）、垂直 12.57°（上。S5 の id0）で、限界・端のどちらからも 9° 以上離れているので、**実害は無い見込み**。記録: `~/so_arm101_check/c4_s5_20261125/analysis/fov_angles.py`・`fov_angles_out.txt`（`analysis/SHA256SUMS` に追記）。見えた点だけの値で、見えなかった点は含まない。
 - **試験**: `test_pose_selection.py`（`fov_check` 16 件）、`test_tag_node.py`（`check_fov` の停止・WARNING・通過と、5 つのコマンドでの位置の静的な試験 4 件）。`test_last_look.py` の偽の `camera_info` を、D415 の K に直した（空の dict では、検査が `KeyError` になる。実機の `camera_extra` は必ず K を書く）。
 - 削除は無い（戻すためのコミットは不要）。
+
+## launch と道具の校正 yaml の突き合わせ（2026-11-27。HEAD 1b51e2a の作業ツリー）
+- **何を足したか**: `camera_config.check_launch_calibration(session, calibration_yaml)`（`newest_launch_log`・`launch_calibration_paths`）と、`camera_auto_run.main` の中の呼び出し。対象は `CALIBRATION_COMMANDS` = `coarse`・`id1`・`rstill`・`auto`・`rlast`（`id1 --spot 1 --r-check-only` も含む。`plan`・`rechoose` は外す）。
+- **対象の根拠**: `Context.__init__`（`camera_auto_run.py`）が全コマンドで `rec.identity_from_files` を呼び、校正 yaml の sha256 と `zero_offset_deg` を記録の識別に入れる（`record.py` の `identity_from_files`）。fit は meta の `zero_offset_deg` に増分を足す（`camera_offsets_fit_run.py` の `jo.new_zero_offsets`）ので、取り違えると別の腕の値から出る。腕を動かすのは `coarse` と `auto`（`move_legs` を呼ぶのはこの 2 つだけ）。
+- **位置**: `main` で `parse_args` の直後、`rclpy.init()`・`Context`・セッションのディレクトリの `mkdir`・`moves.csv` の前。止まる（終了コード 2、`refused:`）ときに残るものは無い。WARNING とそうでない結果の 1 行は、`moves.csv` を開いた直後に `events.log` へ書く。項目 2 の `check_fov` は ROS が要るので、コマンドの中の `fetch_extra` の後で、こちらが先に走る。
+- **ログの選び方**: `$D` の `a_arm_launch*.log` のうち更新時刻が最も新しいもの（同じ時刻なら名前の順で最後）。S4 のセッションには `a_arm_launch.log`・`_2`・`_3` があり、それぞれ `calibration=` の行が 1 行（S5 は `a_arm_launch.log:38`）。S5 のログは 95f9cda（環境変数）より前なので、パスは install 側。今の launch が環境変数のパスを出すかは、実機で未確認。**`tee` を付け忘れて launch を立て直すと、古いログと比べる**（手順書に「立て直すときも必ず `tee` で `$D` に残す」と書いた）。
+- ログが無い・行が無い・ファイルが読めない・違うパスが混ざる: `WARNING calibration: …` で続ける。sha256 が違う: `refused:` で終了コード 2。行は `initialized:` を含む行の `calibration=(\S+) \[`（パスに空白があると取れない）。
+- 試験: `test_camera_config.py`（純関数 8 件）、`test_auto_session_static.py`（`main` の位置 2 件、実際に `main` を呼んで終了コード 2・何も作らない 1 件）。docs: S5 手順書、`exit_codes.md`、`warnings.md`、`check_warnings.py`。
+- 削除は無い（戻すためのコミットは不要）。

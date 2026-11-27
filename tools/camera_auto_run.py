@@ -1231,8 +1231,22 @@ COMMANDS = {'coarse': cmd_coarse, 'id1': cmd_id1, 'rstill': cmd_rstill, 'plan': 
             'rechoose': cmd_rechoose, 'rlast': cmd_rlast, 'auto': cmd_auto}
 
 
+# The commands that write the identity of the follower calibration yaml (sha256, zero_offset_deg)
+# into a record or read the arm. plan and rechoose write no record and do not touch the arm.
+CALIBRATION_COMMANDS = ('coarse', 'id1', 'rstill', 'auto', 'rlast')
+
+
 def main(argv):
     args = parse_args(argv)
+    calibration_line = ''
+    if args.command in CALIBRATION_COMMANDS:
+        # before rclpy, the session directory and moves.csv: a stop leaves nothing behind
+        status, text = cc.check_launch_calibration(args.session, args.calibration_yaml)
+        if status == 'stop':
+            print(f'refused: {text}')
+            return EXIT_STOP
+        calibration_line = f'WARNING calibration: {text}' if status == 'warn' else text
+        print(calibration_line, flush=True)
     rclpy.init()
     cam = CamNode()
     csv_file = None
@@ -1241,6 +1255,8 @@ def main(argv):
         ctx = Context(args, cam)
         ctx.paths['dir'].mkdir(parents=True, exist_ok=True)
         csv_file, writer = open_moves_csv(ctx.paths)
+        if calibration_line:
+            au.log_event(ctx.paths, calibration_line, ctx.stamp())
         # rstill, plan, rechoose and rlast never move the arm: no node that talks to MoveIt
         mnode = (None if args.command in ('rstill', 'plan', 'rechoose', 'rlast')
                  else ik_move_run.RunNode(writer, csv_file))
