@@ -62,11 +62,11 @@ ros2 pkg executables so_arm101_calibration
 ```
 - `ps` と `ros2 node list --no-daemon` が**どちらも空**であること。`ros2 node list` だけに残り `ps` が空なら、数秒待ってもう一度確認する。それでも残るなら報告して待つ。
 - `ttyACM*` が無い、`dialout` が出ない、`conda: none` 以外、`ros2 pkg executables` が空、のどれかなら、先へ進まず報告する。
-- 出どころ: `docs/records/so_arm101_calibration_check.md:10-17`（共通の約束 1〜3）。
+- 出どころ: `docs/records/so_arm101_calibration_check.md` の「共通の約束」の 1〜3。
 
 ## 2. backup（読み取り専用。腕はトルク OFF）
-バックアップのファイルは `$D/eeprom_backup_lerobot_orig.json`（既定の保存先は `$HOME/so_arm101_check/eeprom_backup_<日時>.json`。`main.cpp:273-277`）。
-`backup` は、同じ名前のファイルがあると**確認なしで上書きする**（`eeprom_backup.cpp:185`）。次の 2 段で進める。
+バックアップのファイルは `$D/eeprom_backup_lerobot_orig.json`（既定の保存先は `$HOME/so_arm101_check/eeprom_backup_<日時>.json`。`main.cpp` の backup で `--out` を省略したときの `out_path`（`eeprom_backup_` + 日時））。
+`backup` は、同じ名前のファイルがあると**確認なしで上書きする**（`eeprom_backup.cpp` の `save_backup_file`。一時ファイルを `std::rename` で置く）。次の 2 段で進める。
 
 **(a) 単独で確認する:**
 ```bash
@@ -88,7 +88,7 @@ ros2 run so_arm101_calibration so_arm101_calib backup --port $PORT --calibration
 ros2 run so_arm101_calibration so_arm101_calib restore --backup $D/eeprom_backup_lerobot_orig.json \
   --port $PORT --calibration $YAML 2>&1 | tee -i $D/calib_new_restore_dry.log; echo "exit=${PIPESTATUS[0]}"
 ```
-- 合格: `exit=0`、全レジスタ「同じ（書かない）」、`dry-run: 何も書いていない`（`restore.cpp:97,112`）。
+- 合格: `exit=0`、全レジスタ「同じ（書かない）」、`dry-run: 何も書いていない`（`restore.cpp` の `run_restore_impl` の、「同じ（書かない）」と「dry-run: 何も書いていない」の出力）。
 
 ## 3. measure（2 回。EEPROM には書かない）
 ```bash
@@ -99,7 +99,7 @@ ros2 run so_arm101_calibration so_arm101_calib measure --port $PORT --calibratio
 2 回目は、`measure_new_1.json` を `measure_new_2.json` に、`calib_new_measure_1.log` を `calib_new_measure_2.log` に替えて、同じコマンドを実行する。
 **端末の幅は 80 桁以上にして、端末から直接実行する**（記録中の表が `/dev/tty` に出る）。
 
-### 腕の動かし方（表示は `measure.cpp:377-447` のとおり）
+### 腕の動かし方（表示は `measure.cpp` の `run_measure` の「2. 脱力」から「4. MIN/MAX の記録」の案内文まで のとおり）
 1. トルクが入っていたときだけ、最初に「腕を手で支えて Enter」と出る。**腕を支えてから** Enter を押す（Enter は合計 3 回）。トルク OFF なら出ない（Enter は 2 回）。
 2. 「腕を『中央』の姿勢にして、動かさずに Enter」と出る。各関節を可動範囲のほぼ中央にして、手を離してから Enter を押す。
 3. 「中央を測定中（約 0.3 秒。動かさない）」の間は動かさない。4 tick（約 0.35°）以上動くと `ERROR … 中央の測定中に動いた`（exit=4）で止まる。何も書かれていない。やり直す。
@@ -108,18 +108,18 @@ ros2 run so_arm101_calibration so_arm101_calib measure --port $PORT --calibratio
    - wrist_roll は中央から ±約 180° を超えて回さない（超えると検査 NG）。
    - 動かしていない関節は自重で垂れる。
 5. 全部の端に届いたら **Enter（2 回目）**で記録を終える。Ctrl-C は何も保存せず中止。
-- 記録中の表の「あと N」は、開発用の腕の範囲が基準（`main.cpp:319-322`）。**目安にしない。** 毎回、同じ強さで端まで押し切る。
+- 記録中の表の「あと N」は、開発用の腕の範囲が基準（`main.cpp` の `io.yaml_ref`（yaml の範囲を基準にする）と、`measure.cpp` の `yaml_range_around`）。**目安にしない。** 毎回、同じ強さで端まで押し切る。
 - 合格: 2 回とも `exit=0`。測定結果の表の「検査」が全関節 `OK`。「測定ファイルを保存して読み直し、一致を確認した」が出る。
 - 記録の行で、読み取りの失敗が 0 でない、または間隔が 20 ms から大きく外れるときは報告する。`bus:` の行は `drained_bytes=0 id_mismatch=0 answered_first=0` が健全。
-- `exit=4`（検査 NG）の測定ファイルは `apply` が受け付けない（`measure.cpp:563`）。`--out` を変えてやり直す。
+- `exit=4`（検査 NG）の測定ファイルは `apply` が受け付けない（`measure.cpp` の `run_measure` の「検査に通らない関節がある」の出力（`kExitInput` を返す））。`--out` を変えてやり直す。
 
 ## 4. compare（ポートは開かない）
 ```bash
 ros2 run so_arm101_calibration so_arm101_calib compare --calibration $YAML \
   --a $D/measure_new_1.json --b $D/measure_new_2.json 2>&1 | tee -i $D/calib_new_compare.log; echo "exit=${PIPESTATUS[0]}"
 ```
-- 見る行は「最大の差（d_amin / d_amax / d_zero）」（`measure.cpp:618`）。
-- **合否の目安: 16 tick（約 1.4°）以内。** 出どころは `docs/records/so_arm101_calibration_check.md:232-233` の、開発用の腕での前回のばらつき。別の腕に使える保証はないので、目安としてだけ扱う。
+- 見る行は「最大の差（d_amin / d_amax / d_zero）」（`measure.cpp` の `compare_measures` の「最大の差（d_amin / d_amax / d_zero」の出力）。
+- **合否の目安: 16 tick（約 1.4°）以内。** 出どころは `docs/records/so_arm101_calibration_check.md` の「合格の目安」の項（ユーザーの判断（2026-11-11）） の、開発用の腕での前回のばらつき。別の腕に使える保証はないので、目安としてだけ扱う。
 - gripper は `d_amin`・`d_amax`・`d_span` だけを見る。`d_zero` と `d_cent` は見ない。
 - 16 tick を超えたら、`measure_new_3.json`（ログは `calib_new_measure_3.log`）で測り直し、報告する。**超えたまま `apply` に進まず、依頼者の判断を待つ。**
 - 「今の yaml との差」「zero_shift」の表は無視する（比べる相手が開発用の腕の値のため）。
@@ -138,7 +138,7 @@ ros2 run so_arm101_calibration so_arm101_calib apply --port $PORT --calibration 
   2>&1 | tee -i $D/calib_new_apply_dry.log; echo "exit=${PIPESTATUS[0]}"
 ```
 - `--measure` に渡す測定ファイルは、`measure_new_1.json` と `measure_new_2.json` のどちらか 1 つ。
-- 合格: `OK 全関節がバックアップと一致`。`書き込む値` が 6 関節ぶん（`今` は LeRobot の値）。`全関節を 1 回で書く。成功したら yaml を 1 回だけ更新する: ` の後ろのパスが **`$YAML`（`src/` の yaml）**であること。`dry-run: 何も書いていない`。`exit=0`（`apply.cpp:245-299`）。
+- 合格: `OK 全関節がバックアップと一致`。`書き込む値` が 6 関節ぶん（`今` は LeRobot の値）。`全関節を 1 回で書く。成功したら yaml を 1 回だけ更新する: ` の後ろのパスが **`$YAML`（`src/` の yaml）**であること。`dry-run: 何も書いていない`。`exit=0`（`apply.cpp` の `run_apply_impl`。「OK  全関節がバックアップと一致」から「書き込む対象」の出力まで）。
 - **パスが `src/` や `install/` の yaml になっていたら、書かずに止めて報告する。**
 - `--joints` は付けない（付けると yaml が更新されない）。
 - yaml に `zero_offset_deg` があれば、`== yaml の補正値を 0 に戻す` の節に `<関節>: zero_offset_deg <値> -> 0` の行が出る（5 章）。
@@ -149,7 +149,7 @@ ros2 run so_arm101_calibration so_arm101_calib apply --port $PORT --calibration 
   --measure $D/measure_new_1.json --backup $D/eeprom_backup_lerobot_orig.json \
   --write --eeprom-wait-ms 50 2>&1 | tee -i $D/calib_new_apply.log; echo "exit=${PIPESTATUS[0]}"
 ```
-- 確認の行は「EEPROM に書き込む。続けるなら WRITE-EEPROM と入力して Enter:」（`main.cpp:289`）。Enter だけでは何も書かれない。
+- 確認の行は「EEPROM に書き込む。続けるなら WRITE-EEPROM と入力して Enter:」（`main.cpp` の apply の確認（`kConfirmText` を入力させる行））。Enter だけでは何も書かれない。
 - 合格: 全関節が `[新]`。各 `Lock: 1`。`OK: 測定ファイルの値を書き、読み戻しと Lock=1 を確認した`。`yaml を更新した: …`。`exit=0`。
 - exit が 0 以外なら、その場で止めて**ログ全文を報告**し、launch は起動しない:
   - 1: 全関節が元の値に戻った。
@@ -171,7 +171,7 @@ git -C $WS status --short
 
 ## 8. 読み取り専用で起動 → [diag] の確認 → 停止
 **この腕で起動するときは、毎回 `calibration_file:=<yaml のパス>`（ここでは `calibration_file:=$YAML`）が要る。引数のパスに `~` を使わない（`$HOME` か絶対パスを使う。`:=` の後ろの `~` は展開されない）。** 付けなくても、install 側のリンクを通って同じ `src/` の yaml が使われる（引数を付けるほうが確実）。
-`read_only` の既定は true（`bringup.launch.py:145`）。トルクは入らず、腕は動かない。
+`read_only` の既定は true（`bringup.launch.py` の `read_only` の `DeclareLaunchArgument`（`default_value="true"`））。トルクは入らず、腕は動かない。
 
 ```bash
 ros2 launch so_arm101_bringup bringup.launch.py mock:=false use_rviz:=false read_only:=true \
@@ -181,7 +181,7 @@ ros2 launch so_arm101_bringup bringup.launch.py mock:=false use_rviz:=false read
 ```bash
 grep -E "initialized:|\[diag\]|MISMATCH" $D/calib_new_readonly.log
 ```
-- 合格: `[diag] EEPROM vs yaml: 6/6 joints match`（`sts3215_system.cpp:229`）。`MISMATCH` の行なし。全関節 `torque_enable=0`。
+- 合格: `[diag] EEPROM vs yaml: 6/6 joints match`（`sts3215_system.cpp` の `[diag] EEPROM vs yaml` を出す `RCLCPP_INFO`）。`MISMATCH` の行なし。全関節 `torque_enable=0`。
 - `initialized:` の行に `ros_calibrated` と、6 章の `measure_file=` が出る。
 - `servo settings vs reference` の行は、LeRobot 由来の腕でどうなるか未確認。**出た表示をそのまま報告する。**
 - **停止は、launch の端末で Ctrl-C を 1 回だけ。** 終わるまで待つ。
@@ -193,8 +193,8 @@ ros2 node list --no-daemon
 どちらも空であること。`ros2 node list` だけに残るなら、数秒待ってもう一度確認し、それでも残るなら報告して待つ。
 
 ### この後、この腕で他の launch を使うとき（参考）
-- **`bringup.launch.py` は `calibration_file:=` を受け取れる**（`bringup.launch.py:92,107,134`）。**毎回付ける。**
-- `docs/manual/vr_follow_quickstart.md:54` の実機の起動コマンドには、`calibration_file:=` が書かれていない。この腕では、次のように付け足して実行する:
+- **`bringup.launch.py` は `calibration_file:=` を受け取れる**（`bringup.launch.py` の `calibration_file`。`LaunchConfiguration`・`robot_description` の mappings・`DeclareLaunchArgument` の 3 か所）。**毎回付ける。**
+- `docs/manual/vr_follow_quickstart.md` の「3. 起動の手順」の実機の起動コマンドは、`calibration_file:=<その腕の yaml の絶対パス>` を取る。この腕では、次のように `$YAML` を渡して実行する:
   ```bash
   ros2 launch so_arm101_bringup bringup.launch.py mock:=false read_only:=false torque_limit:=500 calibration_file:=$YAML
   ```
