@@ -12,14 +12,14 @@
 
 | 約束 | 参照 |
 |---|---|
-| 実行するのはユーザーだけ。端末は launch 用（ログを流す。操作しない）と操作用の 2 つ以上。止めるのは Ctrl-C だけ（`kill -9`・`pkill`・`killall` はしない） | `diff_mode_real_check.md:10-24` の約束 1・2、`servo_real_check.md:18-19` |
+| 実行するのはユーザーだけ。端末は launch 用（ログを流す。操作しない）と操作用の 2 つ以上。止めるのは Ctrl-C だけ（`kill -9`・`pkill`・`killall` はしない） | `docs/records/diff_mode_real_check.md` の「共通の約束」の 1・2、`docs/records/servo_real_check.md` の「共通の約束（全段階）」の 1・2 |
 | 新しい端末（**conda を activate していない**端末）。準備の 3 行（`source /opt/ros/humble/setup.bash`、`source ~/ros2_so-arm101/install/setup.bash`、`export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp`）。**`ROS_DOMAIN_ID` は設定しない（87 はモック専用）** | `servo_real_check.md:18`、`:88-95`（「0. 準備（共通）」） |
 | 書き込みモードの前に、腕を折りたたみ姿勢にして手で支える。止める前にも支える（Ctrl-C でトルクが OFF になり、腕は落ちる） | `diff_mode_real_check.md` の約束 2 |
 | 床: 先端 z ≥ 0.045 m。腕の周りに物を置かない | 約束 3 |
 | 非常停止は 12 V を切る。常に片手を電源の近くに置く | 約束 4、`servo_real_check.md:22` |
 | `ros2` のコマンドは `--no-daemon` が使えるものには付ける（`ros2 control list_controllers` は使えない。付けない） | 約束 6、`diff_mode_real_check.md:72` |
 | ログは `tee -i` と `echo "exit=${PIPESTATUS[0]}"`。気になるログ（`FAULT:`・`COMMUNICATION LOST`・`read failed`・`step limit` の WARN）が出たら中止して、支えながら Ctrl-C。原因を報告してから再開する | `servo_real_check.md:23`（約束 6）、`:113`、`:123`、`:371-377`（ログの表） |
-| **停止のたびに**、ログに `[deactivate] torque OFF and Lock=1 confirmed (read back) on all joints` と `deactivated. reads=…` の 2 行があること。無ければ、腕を支えて 12 V を切る（S6） | `servo_real_check.md:73-80` |
+| **停止のたびに**、ログに `[deactivate] torque OFF and Lock=1 confirmed (read back) on all joints` と `deactivated. reads=…` の 2 行があること。無ければ、腕を支えて 12 V を切る（S6） | `docs/records/servo_real_check.md` の「停止したあとの確認（W 段階。**毎回**）」の 1 |
 | `move_group`・`rviz2` が exit code −11 は、終了時の既知の挙動（`deactivated.` の後なら無視してよい） | `servo_real_check.md:376` |
 | 止まっていることの確認（コマンド A） | `servo_real_check.md:47` |
 | 後始末の確認: `ps aux \| grep -E "ros2_control_node\|move_group\|robot_state_pub\|rviz2\|controller_manager/spawner\|static_transform_publisher" \| grep -v -E "grep\|gvfsd"` が空、`ros2 node list --no-daemon` が空 | `servo_real_check.md:25`（約束 8）、`diff_mode_real_check.md:146` |
@@ -63,7 +63,7 @@
 | **確認の画面**（`Start from this state?`、`Send this trajectory?`） | **何も送らずに終わる**（腕は動いていない） | `n` と Enter、または Ctrl-C（終了コード 2 または 130）。30 秒の無入力でも `NOT_CONFIRMED` |
 | 計画の最中（確認の後、実行の前） | 何も動いていない。計画は捨てられる | Ctrl-C（130） |
 | **送った後**（`ExecuteTrajectory` の実行中） | **道具の Ctrl-C は腕を止めない。** 道具は終わるが、進行中のゴールは軌道の最後まで進む（モックで確認。16.6 の d: kill の後も reference が約 3 秒動き続け、`SUCCEEDED` で終わった） | 道具の Ctrl-C は、何も送らず、何も取り消さず、終了コード 130 で終わるだけ |
-| **腕を止めたいとき** | S5（launch の端末で Ctrl-C を 1 回。**トルク OFF で腕が落ちる**。腕を支える）、S6（12 V を切る。最後の手段。条件は `servo_real_check.md:39-43`） | これだけ |
+| **腕を止めたいとき** | S5（launch の端末で Ctrl-C を 1 回。**トルク OFF で腕が落ちる**。腕を支える）、S6（12 V を切る。最後の手段。条件は `docs/records/servo_real_check.md` の「止め方の表」の下の「12 V を切る条件」） | これだけ |
 
 **M3' は 5 秒ほど動く**（モックの計画で 4.96〜5.11 秒）。M2 は 3 秒ほど。**動いている間は、片手を 12 V の電源の近くに置き、もう片手で腕の近くを支える（落ちるときに受ける）。**
 
