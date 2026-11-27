@@ -27,6 +27,8 @@ SKIP_KEYS = 'warehouse_ros_mongo'
 UDEV_RULES = '/lib/udev/rules.d/60-librealsense2-udev-rules.rules'
 RMW_NAME = 'rmw_cyclonedds_cpp'
 USB3_SPEED = 5000
+# bringup.launch.py の serial_port の default_value と同じ（test_preflight.py が突き合わせる）
+LAUNCH_DEFAULT_PORT = '/dev/ttyACM0'
 
 
 # ---------------------------------------------------------------- 判定（入力は引数。副作用なし）
@@ -185,14 +187,30 @@ def judge_udev(exists):
     return NG, f'{UDEV_RULES} が無い', 'ルールを入れて再接続'
 
 
-def judge_serial(ports, in_dialout):
+def _by_id_text(by_id):
+    if not by_id:
+        return ''
+    return ' [by-id: ' + ', '.join(f'{name}->{os.path.basename(target)}' for name, target in by_id) + ']'
+
+
+def judge_serial(ports, in_dialout, by_id=()):
+    """ports: /dev/ttyACM* and /dev/ttyUSB*. by_id: [(name, real path)] of /dev/serial/by-id/."""
     if not ports:
-        return WARN, '/dev/ttyACM* が無い', 'サーボのボードを USB でつなぐ（つないだ後にもう一度）'
+        return WARN, '/dev/ttyACM*・/dev/ttyUSB* が無い', \
+            'サーボのボードを USB でつなぐ（つないだ後にもう一度）'
     names = ', '.join(ports)
+    ident = _by_id_text(by_id)
     if not in_dialout:
-        return NG, f'{names} はあるが dialout に入っていない', \
+        return NG, f'{names} はあるが dialout に入っていない{ident}', \
             'sudo usermod -aG dialout $USER してログインし直す'
-    return OK, f'{names} (dialout に入っている)', ''
+    if LAUNCH_DEFAULT_PORT not in ports:
+        return WARN, f'launch の既定 {LAUNCH_DEFAULT_PORT} が無い。見つかった: {names}{ident}', \
+            '腕のボードのポートを確かめ（ls -l /dev/serial/by-id/）、launch に serial_port:=<そのポート> を付ける'
+    if len(ports) >= 2:
+        return WARN, f'{names} (dialout に入っている)。ポートが 2 つ以上ある{ident}', \
+            f'どれが腕のボードかを by-id で確かめる。{LAUNCH_DEFAULT_PORT} が腕でなければ、' \
+            'launch に serial_port:=<そのポート> を付ける'
+    return OK, f'{names} (dialout に入っている){ident}', ''
 
 
 def judge_dialout(in_id, in_getent):
@@ -334,8 +352,17 @@ def check_udev():
     return judge_udev(os.path.exists(UDEV_RULES))
 
 
+def gather_serial(globber=glob.glob, realpath=os.path.realpath):
+    """Return (ports, by_id): the ttyACM*/ttyUSB* ports and [(name, real path)] of by-id (read-only)."""
+    ports = sorted(globber('/dev/ttyACM*') + globber('/dev/ttyUSB*'))
+    by_id = [(os.path.basename(path), realpath(path))
+             for path in sorted(globber('/dev/serial/by-id/*'))]
+    return ports, [(n, t) for n, t in by_id if t in ports]
+
+
 def check_serial():
-    return judge_serial(sorted(glob.glob('/dev/ttyACM*')), 'dialout' in groups_of_user())
+    ports, by_id = gather_serial()
+    return judge_serial(ports, 'dialout' in groups_of_user(), by_id)
 
 
 def check_dialout():

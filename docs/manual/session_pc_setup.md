@@ -124,4 +124,5 @@ python3 scripts/so_arm101_preflight.py 2>&1 | tee ~/preflight_$(date +%Y%m%d-%H%
 
 - 最後の行が `preflight: OK n / WARN n / NG n`。**NG が 0 になるまで、先へ進まない。** NG が出たら、その行の `->` の対処に従う。
 - WARN の `RMW: RMW_IMPLEMENTATION=(未設定)` は、手順 9 の `source` をしていない端末で出る。
+- WARN の `サーボのシリアル` は、launch の既定 `/dev/ttyACM0` が無い、またはポートが 2 つ以上あるときに出る（`[by-id: …]` に、ボードの名前と実体が出る）。`ls -l /dev/serial/by-id/` でどれが腕のボードかを確かめる。`/dev/ttyACM0` が腕でなければ、使うポートを指定する: 校正の道具 `so_arm101_calib` は `--port <ポート>`、launch は `serial_port:=<ポート>`（環境変数はない。省略すると、どちらも `/dev/ttyACM0`）。
 - **出力のファイル（`~/preflight_日時.txt`）は消さない。** 後で、他のデータと一緒にまとめる。

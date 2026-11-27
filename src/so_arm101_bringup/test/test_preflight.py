@@ -182,14 +182,70 @@ def test_udev():
     assert status(pf.judge_udev(False)) == 'NG'
 
 
+ACM0 = '/dev/ttyACM0'
+ACM1 = '/dev/ttyACM1'
+USB0 = '/dev/ttyUSB0'
+BY_ID = [('usb-1a86_USB_Single_Serial_5AA9017038-if00', ACM0)]
+
+
 @pytest.mark.parametrize('ports, in_dialout, want', [
-    (['/dev/ttyACM0'], True, 'OK'),
-    (['/dev/ttyACM0'], False, 'NG'),
+    ([ACM0], True, 'OK'),
+    ([ACM0], False, 'NG'),
     ([], True, 'WARN'),
     ([], False, 'WARN'),
+    ([ACM0, ACM1], True, 'WARN'),
+    ([ACM1], True, 'WARN'),
+    ([ACM1], False, 'NG'),
+    ([USB0], True, 'WARN'),
+    ([USB0], False, 'NG'),
 ])
 def test_serial(ports, in_dialout, want):
     assert status(pf.judge_serial(ports, in_dialout)) == want
+
+
+def test_serial_ok_shows_by_id():
+    st, msg, fix = pf.judge_serial([ACM0], True, BY_ID)
+    assert st == 'OK' and fix == ''
+    assert 'usb-1a86_USB_Single_Serial_5AA9017038-if00->ttyACM0' in msg
+
+
+def test_serial_default_missing_warn_names_default_ports_and_fix():
+    st, msg, fix = pf.judge_serial([ACM1], True, [('usb-x-if00', ACM1)])
+    assert st == 'WARN'
+    assert pf.LAUNCH_DEFAULT_PORT in msg and ACM1 in msg and 'usb-x-if00->ttyACM1' in msg
+    assert 'serial_port:=' in fix
+
+
+def test_serial_two_ports_warn_has_by_id_and_fix():
+    st, msg, fix = pf.judge_serial([ACM0, ACM1], True,
+                                   [('usb-a-if00', ACM0), ('usb-b-if00', ACM1)])
+    assert st == 'WARN'
+    assert 'ポートが 2 つ以上' in msg and 'usb-a-if00->ttyACM0' in msg and 'usb-b-if00->ttyACM1' in msg
+    assert 'by-id' in fix and 'serial_port:=' in fix
+
+
+def test_gather_serial_lists_acm_usb_and_by_id_of_those_ports():
+    table = {'/dev/ttyACM*': [ACM0], '/dev/ttyUSB*': [USB0],
+             '/dev/serial/by-id/*': ['/dev/serial/by-id/a', '/dev/serial/by-id/other']}
+    real = {'/dev/serial/by-id/a': ACM0, '/dev/serial/by-id/other': '/dev/ttyS9'}
+    ports, by_id = pf.gather_serial(lambda pat: list(table[pat]), lambda p: real[p])
+    assert ports == [ACM0, USB0]
+    assert by_id == [('a', ACM0)]
+
+
+def test_gather_serial_nothing():
+    assert pf.gather_serial(lambda pat: [], lambda p: p) == ([], [])
+
+
+def test_launch_default_port_matches_bringup_launch():
+    launch = SCRIPT.parents[1] / 'src' / 'so_arm101_bringup' / 'launch' / 'bringup.launch.py'
+    found = []
+    for node in ast.walk(ast.parse(launch.read_text())):
+        if (isinstance(node, ast.Call) and getattr(node.func, 'id', '') == 'DeclareLaunchArgument'
+                and node.args and isinstance(node.args[0], ast.Constant)
+                and node.args[0].value == 'serial_port'):
+            found += [kw.value.value for kw in node.keywords if kw.arg == 'default_value']
+    assert found == [pf.LAUNCH_DEFAULT_PORT]
 
 
 @pytest.mark.parametrize('in_id, in_getent, want', [

@@ -36,6 +36,8 @@ python3 scripts/so_arm101_preflight.py 2>&1 | tee ~/preflight_$(date +%Y%m%d-%H%
 
 最後の行が `preflight: OK n / WARN n / NG n`。**NG が 0 になるまで、先へ進まない**（NG の行の `->` に従う。直らなければ、そこまでの出力をまとめて終える）。
 
+`サーボのシリアル` が WARN（launch の既定 `/dev/ttyACM0` が無い、またはポートが 2 つ以上）のときは、`ls -l /dev/serial/by-id/` で腕のボードのポートを確かめてから、先へ進む。`/dev/ttyACM0` が腕でないときは、2.2 の校正の道具 `so_arm101_calib` には `--port <ポート>`、4 章の A の launch には `serial_port:=<ポート>` を付ける（環境変数はない。2.2 は `calibration_new_arm_remote.md` の `export PORT=` が、そのまま使える。`tools/` の道具とカメラの launch はポートを使わない）。4 章の A の launch の行そのものは、ポートが既定のときは、このまま変えない。
+
 出所: `session_pc_setup.md` の 9〜11 章（9 章は `source` の行、11 章は preflight の行と表）。
 
 ## 2. センターキャリブレーション
@@ -135,7 +137,7 @@ ros2 launch so_arm101_bringup bringup.launch.py mock:=false read_only:=false tor
   | tee -i $D/a_arm_launch.log; rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia $D/a_arm_launch.log
 ```
 
-起動できた印: `initialized: port=/dev/ttyACM0 calibration=…/follower_calibration.yaml`、`write mode active: torque ON, Lock=1, …`、`Configured and activated` が 3 つ（`arm_controller`・`joint_state_broadcaster`・`gripper_controller`）。`read failed`・`step limit`・`clamp: '`・`FAULT`・`COMMUNICATION LOST` が出ていないこと（RViz の窓も開く。`ERROR` のうち、octomap の `No 3D sensor plugin(s)` と、rviz の `/recognize_objects not available` は、いつも出る）。
+起動できた印: `initialized: port=/dev/ttyACM0 calibration=…/follower_calibration.yaml`（`serial_port:=` を付けたときは、付けたポート）、`write mode active: torque ON, Lock=1, …`、`Configured and activated` が 3 つ（`arm_controller`・`joint_state_broadcaster`・`gripper_controller`）。`read failed`・`step limit`・`clamp: '`・`FAULT`・`COMMUNICATION LOST` が出ていないこと（RViz の窓も開く。`ERROR` のうち、octomap の `No 3D sensor plugin(s)` と、rviz の `/recognize_objects not available` は、いつも出る）。
 
 **端末 B（カメラの launch）:**
 
