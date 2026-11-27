@@ -267,15 +267,18 @@ def scale_condition_line(scale):
 
     Decision P (scale condition only; the number of sessions is counted by a person). Met if
     abs(scale - 1) <= SCALE_APPLY_MAX + SCALE_APPLY_TOL: the boundary is included. The tolerance
-    is only for the float error of 1 - 0.995 (0.0050000000000000044); it is far under the 4
-    decimals that are shown. The scale itself is judged, not the rounded text. Returns None if the
-    scale is not finite. It stops nothing and changes no exit code.
+    is only for the float error of 1 - 0.995 (0.0050000000000000044); it is far under the 5
+    decimals that are shown. The sign is "<=" if met and ">" if not, so it agrees with the result.
+    The scale itself is judged, not the rounded text. Returns None if the scale is not finite.
+    It stops nothing and changes no exit code.
     """
     if not math.isfinite(scale):
         return None
-    met = abs(scale - 1.0) <= SCALE_APPLY_MAX + SCALE_APPLY_TOL
-    return (f'scale {scale:.4f}: |scale - 1| <= {SCALE_APPLY_MAX} (decision P, scale condition of '
-            f'this session only: {"met" if met else "NOT met"})')
+    deviation = abs(scale - 1.0)
+    met = deviation <= SCALE_APPLY_MAX + SCALE_APPLY_TOL
+    return (f'scale {scale:.4f}: |scale - 1| = {deviation:.5f} {"<=" if met else ">"} '
+            f'{SCALE_APPLY_MAX} (decision P, scale condition of this session only: '
+            f'{"met" if met else "NOT met"})')
 
 
 # ----------------------------------------------------------------------------- the input

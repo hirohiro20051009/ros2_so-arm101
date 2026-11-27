@@ -728,12 +728,15 @@ def test_only_one_meta_file_with_the_record_is_checked_against_60_mm(tmp_path, c
 
 def test_the_scale_condition_of_decision_p_is_one_line_and_changes_nothing(
         tmp_path, capsys, clean):
-    for scale, text in ((0.9967, 'met'), (0.9863, 'NOT met'), (0.995, 'met'), (1.005, 'met'),
-                        (0.9949, 'NOT met'), (1.0051, 'NOT met'),
-                        (0.99496, 'NOT met'), (1.00504, 'NOT met')):
+    for scale, deviation, sign, text in (
+            (0.9967, '0.00330', '<=', 'met'), (0.9863, '0.01370', '>', 'NOT met'),
+            (0.995, '0.00500', '<=', 'met'), (1.005, '0.00500', '<=', 'met'),
+            (0.9949, '0.00510', '>', 'NOT met'), (1.0051, '0.00510', '>', 'NOT met'),
+            (0.99496, '0.00504', '>', 'NOT met'), (1.00504, '0.00504', '>', 'NOT met'),
+            (0.99504, '0.00496', '<=', 'met'), (1.00496, '0.00496', '<=', 'met')):
         line = ex.scale_condition_line(scale)
-        assert line == (f'scale {scale:.4f}: |scale - 1| <= 0.005 (decision P, scale condition of '
-                        f'this session only: {text})'), line
+        assert line == (f'scale {scale:.4f}: |scale - 1| = {deviation} {sign} 0.005 (decision P, '
+                        f'scale condition of this session only: {text})'), line
     assert ex.scale_condition_line(math.nan) is None
     csv0, csv1 = write_session(tmp_path, clean)
     code = run_tool(csv0, csv1)
