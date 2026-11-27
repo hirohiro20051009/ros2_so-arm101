@@ -27,6 +27,18 @@ if(BUILD_TESTING)
   # set(ament_cmake_cpplint_FOUND TRUE)
   ament_lint_auto_find_test_dependencies()
 
+  # flake8 and pep257 for the Python in <repo>/scripts (outside this package, so ament_lint_auto
+  # does not see it). copyright is not added. ament_flake8() / ament_pep257() are defined through
+  # ament_lint_common (test_depend), which find_package()s ament_cmake_flake8 / ament_cmake_pep257.
+  get_filename_component(SO_ARM101_SCRIPTS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../scripts" ABSOLUTE)
+  if(EXISTS "${SO_ARM101_SCRIPTS_DIR}")
+    ament_flake8(TESTNAME flake8_scripts "${SO_ARM101_SCRIPTS_DIR}")
+    ament_pep257(TESTNAME pep257_scripts "${SO_ARM101_SCRIPTS_DIR}")
+  else()
+    message(WARNING "so_arm101_bringup: ${SO_ARM101_SCRIPTS_DIR} not found; "
+                    "flake8_scripts and pep257_scripts are not added")
+  endif()
+
   # check of undeclared launch arguments (no node is started).
   # A pytest plugin installed in the user site (e.g. anyio in ~/.local) can be incompatible with the
   # system pytest and make "python3 -m pytest" fail; ament_add_pytest_test() then silently skips the
