@@ -4884,3 +4884,15 @@ push、画像の置き場所（`reference/` か `records/`）、クイックマ�
 - 追加: `scripts/so_arm101_preflight.py`（標準ライブラリだけ。読み取りだけ。15 項目を OK / WARN / NG / INFO で 1 行ずつ出し、最後に `preflight: OK n / WARN n / NG n`。NG があれば終了コード 1）。試験 `src/so_arm101_bringup/test/test_preflight.py`（`CMakeLists.txt` に登録）。`tools/` ではなく `scripts/`（check_integration.py が tools/ を数えるため）。終了コードは exit_codes.md・check_exit_codes.py には載せない。manual の「準備」・reference の版の表・docs/README.md の索引は B2 で書く。削除は無い（戻すためのコミットは不要）。
 - rosdep check は ROS を source していない端末（ROS_DISTRO 無し）では、キーを引けずに Cannot locate rosdep definition を出すのに、終了コード 0 になる。preflight は子プロセスにだけ ROS_DISTRO=humble・ROS_VERSION=2・ROS_PYTHON_VERSION=3 を入れて呼び、それでも Cannot locate が出れば WARN にする。依存の不足（rc=1、have not been satisfied）は NG、未初期化（not been initialized）は WARN。どちらも実際の実行で確かめた。
 - 64952f5 のコミットメッセージの「all 15 share config files」は誤りで、追跡している config は 64952f5・f594454・6cb4648 のどれでも 19 ファイル（15 の一覧は残っていない）。
+
+## B2 準備の手順書と版の表（2026-11-27。HEAD e459fa8 の作業ツリー。docs だけ。コードは変えていない）
+
+- 追加: `docs/manual/session_pc_setup.md`（準備 11 段）、`docs/reference/versions.md`（版の表）。`docs/README.md` に 2 行、`vr_follow_quickstart.md` に案内 1 行。
+- **udev ルールの入手元**: この PC の `/etc/apt/sources.list.d/` には Intel の設定が残っておらず、旧鍵 `/etc/apt/keyrings/librealsense.gpg`（触っていない）だけだった。`librealsense2-udev-rules` 2.56.5 は、history.log では `librealsense2-dkms` と一緒に入っていた。
+- **鍵の食い違い**: docs.ros.org の案内（`librealsense.intel.com`・`librealsense.pgp`）の鍵は 2018 年の Intel の鍵（`F6E65AC0…FCDE`）で、`librealsense.realsenseai.com` の jammy の InRelease の署名（`FB0B24895113F120`。RealSense Debian Archive Automatic Signing Key）を確かめられない（NO_PUBKEY）。GitHub の `doc/distribution_linux.md` の方式（`librealsenseai.asc` を `gpg --dearmor` して `/etc/apt/keyrings/librealsenseai.gpg`）で `apt-get update` が通った（ユーザーの確認）。手順書はこの方式。
+- **sudo なしの確認**（リポジトリを足した PC で）: `apt-cache policy` は候補 2.59.2-0~realsense.20560（入手元は realsenseai.com の jammy/main）。`apt-get install -s` は `librealsense2-udev-rules` が 2.56.5 → 2.59.2 に上がるだけで、本体・dkms は引き込まない（依存は at・rsync・v4l-utils）。`apt-get download` した .deb を `dpkg -c` で見ると、`./lib/udev/rules.d/60-librealsense2-udev-rules.rules`（ほかに `60-librealsense2-mipi-udev-rules.rules`）。インストールはしていない。
+- **戻すとき**: ユーザーがリポジトリを外す（`sudo rm /etc/apt/sources.list.d/librealsense.list /etc/apt/keyrings/librealsenseai.gpg` と `sudo apt-get update`）。外した後の `librealsense2-udev-rules` は 2.56.5 のまま（apt の入手元が dpkg status だけに戻る）。
+- ROS の apt は、この PC は旧方式（`ros2.list`）。手順書は公式の新方式（`ros2-apt-source`）。
+- 版は、この PC の `dpkg -l` で読み直した。`ros-humble-librealsense2` は 2.59.2（11/16 に上がった）で、実機の実績（C1）は 2.58.4 まで。
+- **確かめた事実（2026-11-27、この PC）**: `librealsenseai.asc` の URL（`https://librealsense.realsenseai.com/Debian/librealsenseai.asc`）で鍵を取り、`gpg --dearmor` して `/etc/apt/keyrings/librealsenseai.gpg` に置くと、`apt-get update` が通った（jammy/main amd64 Packages を取得、エラー無し）。docs.ros.org に置かれている librealsense の案内の鍵（`librealsense.intel.com` の `librealsense.pgp`）では、`NO_PUBKEY FB0B24895113F120`（署名を確かめられない）。
+- 修正: 手順書の ROS の段は、記憶で書いた apt のコマンドをやめ、公式ページの「Set locale」「Setup Sources」「Install ROS 2 packages」（Desktop Install まで）を指す形にした。「Intel 版」の呼び方は「RealSense のリポジトリ版」に揃えた。

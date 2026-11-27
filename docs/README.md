@@ -22,6 +22,7 @@ docs を「今も正しいように保守する文書」と「書いた時点の
 
 | ファイル | 題 | 備考 |
 |---|---|---|
+| [session_pc_setup.md](manual/session_pc_setup.md) | セッション用 PC の準備（Ubuntu 22.04 にホストへ直接入れる。ROS 2・rosdep・dialout・udev・build・preflight） | 第三者の PC 向け。電源投入からの手順は別の手順書。 |
 | [calibration_new_arm_remote.md](manual/calibration_new_arm_remote.md) | 別の PC・別の腕の校正（遠隔作業者用のコマンド一覧） | センターキャリブ（EEPROM への書き込みを含む）の手順。 |
 | [camera_c4_s5_real_check.md](manual/camera_c4_s5_real_check.md) | C4 の S5 の手順書（会場・家。S4 の手順書をもとにした二回目） | 校正（カメラ C4）の今の手順。「状態」欄と S5 のセッションだけの記述は、まだ直していない。 |
 | [feetech_write_check.md](manual/feetech_write_check.md) | 実機確認手順: 書き込みモード（トルク ON、Goal_Position）（段階2b-3c） | 書き込みモード（トルク ON）の起動。 |
@@ -36,6 +37,7 @@ docs を「今も正しいように保守する文書」と「書いた時点の
 | [integration.md](reference/integration.md) | 外から使うときの案内（launch・トピック・設定ファイル・道具・守ること・性能の出典・未確認。照合は `check_integration.py`） |
 | [exit_codes.md](reference/exit_codes.md) | 道具の終了コード（定数・意味・出典。S5 の手順書で `exit=` を記録する道具が先） |
 | [warnings.md](reference/warnings.md) | S5 の手順書で見える警告の意味（道具・意味・読み手がすること。照合は `check_warnings.py`） |
+| [versions.md](reference/versions.md) | 版の表（この版で動かした実績。Ubuntu・ROS 2・MoveIt・librealsense など。読んだコマンドつき） |
 | [third_party.md](reference/third_party.md) | 第三者ソフトウェアの利用と出典 |
 | [tag_mount/](reference/tag_mount/README.md) | グリッパーのタグの取り付けの画像と、`tag_mount.yaml` の値・軸の対応 |
 

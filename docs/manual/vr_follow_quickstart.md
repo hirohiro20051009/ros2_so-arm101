@@ -9,6 +9,7 @@
 ## 1. 前提
 
 - Ubuntu 22.04、ROS 2 Humble。MoveIt 2 は bringup が使う（vr_follow 自体は MoveIt を使わず、解析 IK の結果を `arm_controller`（JTC）へ直接送る）。
+- 新しい PC に入れるところからは、[session_pc_setup.md](session_pc_setup.md)（準備）。
 - 依存パッケージは、各 `package.xml` の `depend` と `exec_depend`（`rosdep install --from-paths src --ignore-src -r -y`）。Python は numpy。
 - ビルドと source:
 
