@@ -28,7 +28,7 @@ source install/setup.bash
 校正の結果は `src/so_arm101_hardware/config/follower_calibration.yaml` に入る（bringup の `calibration_file:=` で別のファイルも指定できる）。リポジトリにある yaml は、**この開発用の腕のもの**（起動時に、EEPROM と yaml が違うと、書き込みモードは起動を拒否する）。場合を分ける。
 
 - **同じこの腕を、別のマシンにつなぐ場合**: リポジトリの `follower_calibration.yaml` を**そのまま使う**。腕の EEPROM と一致しているので、**校正のやり直しは不要（EEPROM は書き直さない）**。変えるのは `zero_offset_deg` だけ: 0 にする（行ごと消してもよい。下の項）。
-- **別の腕の場合**: リポジトリの yaml は使えない。**その腕で校正をやり直す**（下の手順）。`zero_offset_deg` は 0。
+- **別の腕の場合**: リポジトリの yaml は使えない。**その腕で校正をやり直す**（下の手順）。全関節の `apply` が、`zero_offset_deg` に `elbow_flex` の既定値 −5.1 を書く（ほかは 0）。
   - `src` の yaml を書き換えず、コピーで校正する方法（遠隔の作業者向けのコマンド一覧）: `docs/manual/calibration_new_arm_remote.md`。
 
 別の腕の校正の手順は `docs/records/so_arm101_calibration_check.md`（C0〜C3）と `docs/design/stage2c_plan.md`。要点（ツールは `ros2 run so_arm101_calibration so_arm101_calib`）:
@@ -41,7 +41,7 @@ source install/setup.bash
 ### zero_offset_deg（0 のずれの補正）
 
 - yaml の関節ごとの項目 `zero_offset_deg`。意味: **関節ごとの、角度の 0 のずれの補正。真の角度 = 測定した角度 + δ**（δ が zero_offset_deg）。単位は**度**。書かない関節は 0。
-- **別のマシンでは、すべて 0 から始める**（同じ腕でも別の腕でも）。リポジトリの yaml に `zero_offset_deg` の行があれば、0 にするか、行ごと消す（この開発用の腕の暫定の値なので、そのまま使わない）。全関節を書く `apply` は、yaml の `zero_offset_deg` を 0 に戻す（キーを書かない。部分 apply は yaml を更新しない）。
+- **別のマシンでは、校正をやり直し、全関節の `apply` が書いた値のまま使う**（同じ腕でも別の腕でも）。全関節を書く `apply` は、yaml の `zero_offset_deg` を持ち越さず、`elbow_flex` に既定値 −5.1 を書き、ほかの関節は 0 にする（キーを書かない。部分 apply は yaml を更新しない）。`apply` の後は、手で変えない。リポジトリの yaml の `elbow_flex` = −6.3 は、この開発用の腕の暫定の値で、次の `apply` で書き換わる。
 - 値の測り方と決め方は**後で対応**（8 章）。0 のままでも動く（精度が下がる）。
 
 ## 3. 起動の手順

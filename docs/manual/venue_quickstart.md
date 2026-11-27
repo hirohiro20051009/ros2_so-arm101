@@ -11,7 +11,7 @@
 | 毎回まっさらから | 毎回、キャリブレーション（センターキャリブレーション）もやり直す。前の回の校正値は使わない。`git pull` の前に、変更を退避する（2.1） |
 | build | build は、いつも `colcon build --symlink-install`。**`config/` の下にファイルが増えたときだけ**、build し直す（`git pull` の後など）。値を書き換えただけなら、build は要らない |
 | 先に | `docs/manual/session_pc_setup.md`（準備）と preflight を済ませる。preflight の出力は `tee` で保存する（1 章） |
-| オフセット | **会場では、オフセットを反映しない**（`zero_offset_deg` は 0 のまま）。3 セッションの途中で、校正を取り直さない |
+| オフセット | **会場では、オフセットを自分では反映しない**（`zero_offset_deg` は、apply が書いた値のまま。`elbow_flex` は既定値 −5.1、ほかは 0）。3 セッションの途中で、校正を取り直さない |
 | タグの設定 | `tags.yaml` と `tag_mount.yaml` は、**1 回目のセッションの前に決め、3 セッションの途中で変えない**（`tags.yaml` のハッシュが記録の identity に入り、別の一辺のセッションは同じものとして数えられない） |
 | 使わない道具 | `camera_extrinsics_run.py` は使わない |
 | 腕 | 腕を動かす間は、**腕を支え、片手を AC アダプタ（12 V）の近くに置く** |
@@ -64,9 +64,9 @@ git status --short
 `docs/manual/calibration_new_arm_remote.md` の 0 章から 8 章までを、書いてある順に実行する（backup、measure を 1 回、apply、読み取り専用で起動して `[diag]` を確かめる、停止）。**その手順書の `CAL=~/so_arm101_check` は、校正のログの置き場所**（この文書のセッションの `D` とは別の変数）。腕は、校正の間は手で動かす（トルク OFF）。
 
 - 校正が終わると、`src/so_arm101_hardware/config/follower_calibration.yaml` がこの腕の値に書き換わる（`git diff` で差分が出る。`git stash` した変更は戻さない）。
-- apply は、全関節を書くとき、yaml の `zero_offset_deg` を 0 に戻す（キーを書かない）。
+- apply は、全関節を書くとき、yaml の `zero_offset_deg` を持ち越さず、`elbow_flex` に既定値 −5.1 を書き、ほかの関節は 0 にする（キーを書かない）。
 - apply は、gripper 以外の 5 関節の Min/Max_Position_Limit（EEPROM と yaml）を、測った値から 20 tick 内側で書く（手順書の 6 章）。
-- **この yaml の `zero_offset_deg` は 0 のまま**（反映しない）。書き換わっていたら、0 にする、または行ごと消す（`vr_follow_quickstart.md` の 2 章）。
+- **この yaml の `zero_offset_deg` は、apply が書いた値のまま**（`elbow_flex` = −5.1、ほかは 0）。apply の後は手で変えない（`vr_follow_quickstart.md` の 2 章）。
 - 校正が終わったら、launch を止め、`ps` と `ros2 node list --no-daemon` で残りが無いことを確かめる（8 章の最後。この文書の 8 章と同じ式）。
 
 出所: `calibration_new_arm_remote.md` の「前提と、この手順の約束」と 0〜8 章、`vr_follow_quickstart.md` の 2 章。
@@ -139,9 +139,9 @@ ros2 launch so_arm101_bringup bringup.launch.py mock:=false read_only:=false tor
   | tee -i $D/a_arm_launch.log; rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia $D/a_arm_launch.log
 ```
 
-**トルク ON の直後の引き戻し（正常）:** 折りたたみ姿勢は、縮めた範囲（校正の apply が書く、端から 20 tick 内側）の外にあることがある。そのとき、トルク ON の直後に、関節が端の内側へ 1〜2° 程度引き戻される。**正常**。引き戻しでは、ログは出ない。
+**トルク ON の直後の引き戻し（正常）:** 折りたたみ姿勢は、縮めた範囲（校正の apply が書く、端から 20 tick 内側）の外にあることがある。そのとき、トルク ON の直後に、関節が端の内側へ 1〜2° 程度引き戻される。**正常**。トルク ON の直後に、`elbow_flex` の `clamp: '` の WARN が出ることがある（`zero_offset_deg` −5.1 で、max 側の許容が 109 tick に広がるため。`clamp: 'elbow_flex' command maps to raw …, beyond the max end … by … ticks`）。**最初に腕を動かす（RViz で T へ）と止まる見込み**（コードからの推論で、実機では確かめていない）。**正常**。腕を動かした後も出続ける、またはほかの関節で出たら、今までどおり止める。
 
-起動できた印: `initialized: port=/dev/ttyACM0 calibration=…/follower_calibration.yaml`（`serial_port:=` を付けたときは、付けたポート）、`write mode active: torque ON, Lock=1, …`、`Configured and activated` が 3 つ（`arm_controller`・`joint_state_broadcaster`・`gripper_controller`）。`read failed`・`step limit`・`clamp: '`・`FAULT`・`COMMUNICATION LOST` が出ていないこと（RViz の窓も開く。`ERROR` のうち、octomap の `No 3D sensor plugin(s)` と、rviz の `/recognize_objects not available` は、いつも出る）。
+起動できた印: `initialized: port=/dev/ttyACM0 calibration=…/follower_calibration.yaml`（`serial_port:=` を付けたときは、付けたポート）、`write mode active: torque ON, Lock=1, …`、`Configured and activated` が 3 つ（`arm_controller`・`joint_state_broadcaster`・`gripper_controller`）。`read failed`・`step limit`・`clamp: '`・`FAULT`・`COMMUNICATION LOST` が出ていないこと（ただし、トルク ON の直後から最初に腕を動かす（RViz で T へ）までに出る `clamp: 'elbow_flex'` の WARN は除く。腕を動かした後も出続ける、またはほかの関節で出たら、今までどおり止める。起動時に `zero_offset_deg: elbow_flex -5.10 deg …` の INFO の行が出るのは正常）（RViz の窓も開く。`ERROR` のうち、octomap の `No 3D sensor plugin(s)` と、rviz の `/recognize_objects not available` は、いつも出る）。
 
 **端末 B（カメラの launch）:**
 
@@ -336,7 +336,7 @@ python3 -u tools/camera_offsets_fit_run.py --csv $D/id0.csv --id1-csv $D/id1.csv
 
 | 場面 | 出たもの | 対応 |
 |---|---|---|
-| どの段でも（A のログ） | `COMMUNICATION LOST`・`FAULT:`・`read failed`・`clamp: '`・`step limit` | 腕を支えて launch を Ctrl-C（0 章）。**そこまでのデータをまとめて終える** |
+| どの段でも（A のログ） | `COMMUNICATION LOST`・`FAULT:`・`read failed`・`clamp: '`・`step limit`（ただし、トルク ON の直後から最初に腕を動かす（RViz で T へ）までに出る `clamp: 'elbow_flex'` の WARN は除く。腕を動かした後も出続ける、またはほかの関節で出たら、今までどおり止める） | 腕を支えて launch を Ctrl-C（0 章）。**そこまでのデータをまとめて終える** |
 | どの段でも | `refused: the apriltag node has … but tags.yaml says …`（`exit=2`） | B の launch を止めて（Ctrl-C）、同じコマンドで起動し直し、道具をもう一度（再開）。それでも出たら、**まとめて終える** |
 | どの段でも | `refused: the calibration yaml of the launch differs …`（`exit=2`）、画角の検査の `refused:`（`exit=2`） | **そこまでのデータをまとめて終える** |
 | どの段でも | `WARNING calibration: …`（A のログが `$D` に無い） | 続ける（止まりではない。2・3 回目で出る） |

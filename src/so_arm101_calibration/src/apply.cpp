@@ -88,8 +88,10 @@ std::string render_calibration_yaml(
     o << "  " << j.name << ": {id: " << int(j.id) << ", kind: " << oj["kind"].as<std::string>()
       << ", direction: " << oj["direction"].as<int>();
     if (oj["kind"].as<std::string>() == "angle") {o << ", center: " << num(j.new_center);}
-    // zero_offset_deg は書かない（読み込みでは 0 になる）。全関節を apply するときは center が変わるので、
-    // 古い center との組だった補正値は持ち越さず 0 に戻す。部分 apply は yaml を更新しないので、この関数を通らない。
+    // zero_offset_deg: 全関節を apply するときは center が変わるので、古い center との組だった補正値は持ち越さない。
+    // kDefaultZeroOffsetJoint（elbow_flex）の行にだけ既定値を書き、ほかは書かない（読み込みでは 0）。
+    // 部分 apply は yaml を更新しないので、この関数を通らない。
+    if (j.name == kDefaultZeroOffsetJoint) {o << ", zero_offset_deg: " << num(kDefaultZeroOffsetDeg);}
     const auto lim = written_limits(j);  // gripper 以外は縮めた値。min・max・eeprom.* の 3 つをそろえる
     o << ", min: " << lim.first << ", max: " << lim.second << ", eeprom: {homing_offset: " << j.new_homing_offset
       << ", min_limit: " << lim.first << ", max_limit: " << lim.second << "}}\n";
@@ -128,17 +130,18 @@ bool update_calibration_yaml(const std::string & yaml_path, const std::string & 
     std::remove(tmp.c_str());
     return false;
   }
-  // 補正値（zero_offset_deg）が、全関節で 0 であること（全関節 apply は 0 に戻す）
+  // 補正値（zero_offset_deg）が、既定値の関節（elbow_flex）は既定値、ほかの関節は 0 であること
   try {
     const auto newc = so_arm101_hardware::load_calibration(tmp);
     for (const auto & nj : newc.joints) {
-      if (nj.zero_offset_deg != 0.0) {
+      const double want = default_zero_offset_deg(nj.name);
+      if (nj.zero_offset_deg != want) {
         throw std::runtime_error(
-                "zero_offset_deg of " + nj.name + " is " + std::to_string(nj.zero_offset_deg) + " (must be 0)");
+                "zero_offset_deg of " + nj.name + " is " + std::to_string(nj.zero_offset_deg) + " (must be " + num(want) + ")");
       }
     }
   } catch (const std::exception & e) {
-    if (err) {*err = std::string("zero_offset_deg is not reset to 0: ") + e.what();}
+    if (err) {*err = std::string("zero_offset_deg is not the default (elbow_flex) / 0 (others): ") + e.what();}
     std::remove(tmp.c_str());
     return false;
   }
@@ -265,21 +268,25 @@ static int run_apply_impl(
           << show_value(r, p.old_[i]) << " -> " << show_value(r, p.neu[i]) << "\n";
     }
   }
-  // 補正値（zero_offset_deg）の扱いの表示（全関節: 0 に戻す。部分: yaml を更新しないので今のまま）と、
+  // 補正値（zero_offset_deg）の扱いの表示（全関節: elbow_flex は既定値、ほかは 0 に戻す。部分: yaml を更新しないので今のまま）と、
   // 部分 apply で center が動いた関節の警告（古い yaml が読めなければ黙って省く）
   try {
     const auto oldc = so_arm101_hardware::load_calibration(a.yaml_path);
     bool header = false;
     for (const auto & oj : oldc.joints) {
-      if (oj.zero_offset_deg == 0.0) {continue;}
+      const double want = default_zero_offset_deg(oj.name);
+      // 全関節: 既定値の関節は今の値が 0 でも出す。ほかは今の値が 0 でないときだけ。部分: 0 でないときだけ
+      const bool is_default_joint = all_joints && oj.name == kDefaultZeroOffsetJoint;
+      if (oj.zero_offset_deg == 0.0 && !is_default_joint) {continue;}
       if (!header) {
         out << (all_joints ?
-          "\n== yaml の補正値を 0 に戻す（全関節 apply。center が変わるので、古い center との組の値は持ち越さない）\n" :
+          "\n== yaml の補正値（全関節 apply。center が変わるので、古い center との組の値は持ち越さない。"
+          "elbow_flex は既定値を書き、ほかは 0 に戻す）\n" :
           "\n== yaml の補正値（部分 apply は yaml を更新しないので、そのまま）\n");
         header = true;
       }
       out << "  " << oj.name << ": zero_offset_deg " << num(oj.zero_offset_deg)
-          << (all_joints ? " -> 0\n" : "（そのまま）\n");
+          << (all_joints ? " -> " + num(want) + "\n" : "（そのまま）\n");
     }
     for (uint8_t id : sel) {
       if (all_joints) {break;}  // 全関節は 0 に戻すので、古い center との組の警告は要らない

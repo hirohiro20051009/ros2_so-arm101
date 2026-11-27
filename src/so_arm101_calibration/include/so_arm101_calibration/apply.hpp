@@ -33,6 +33,18 @@ constexpr int kLimitInsetTicks = 20;
 /// 縮めない関節（関節名で判断する）。測った値のまま書く。
 constexpr const char * kNoInsetJoint = "gripper";
 
+/// 全関節の apply が yaml に書く zero_offset_deg の既定値（度）。elbow_flex だけで、ほかの関節は書かない（0）。
+/// 出所: 2026-11-27 の家の腕の fit（zero_offset_deg 0 で撮影、全点で accepted）の elbow_flex の増分 −5.11°。
+/// 構造から来るとみられる一定のずれ（暫定値 −6.3°、低い点だけの fit −5.83°。どれも同じ向き）。
+constexpr const char * kDefaultZeroOffsetJoint = "elbow_flex";
+constexpr double kDefaultZeroOffsetDeg = -5.1;
+
+/// 全関節の apply が、その関節に書く zero_offset_deg（既定値の関節はその値、ほかは 0）。
+inline double default_zero_offset_deg(const std::string & joint_name)
+{
+  return joint_name == kDefaultZeroOffsetJoint ? kDefaultZeroOffsetDeg : 0.0;
+}
+
 /// apply が書く Min/Max_Position_Limit（縮めた後。gripper は測った値のまま）。
 std::pair<int, int> written_limits(const MeasuredJoint & j);
 
@@ -53,13 +65,13 @@ struct ApplyArgs
 int run_apply(
   CalibWriteBus & bus, const ApplyArgs & args, const std::function<bool()> & confirm, std::ostream & out);
 
-/// 更新後の yaml のテキスト（従来の yaml と同じ形式。direction・bus・conversion と、キーがあった関節の
-/// zero_offset_deg は元の yaml からそのまま引き継ぐ。キーが無かった関節にはキーを足さない）。
+/// 更新後の yaml のテキスト（従来の yaml と同じ形式。direction・bus・conversion は元の yaml から引き継ぐ。
+/// zero_offset_deg は引き継がず、kDefaultZeroOffsetJoint の行にだけ kDefaultZeroOffsetDeg を書く。ほかの関節は書かない（0））。
 std::string render_calibration_yaml(
   const std::string & old_yaml_path, const MeasureFile & m, const std::string & backup_path,
   const std::string & measure_path, const std::string & applied_at);
 
-/// yaml を実体の場所に、一時ファイル → 読み直して検査（全関節の zero_offset_deg が古い yaml と同じことを含む）
+/// yaml を実体の場所に、一時ファイル → 読み直して検査（zero_offset_deg が、既定値の関節は既定値、ほかの関節は 0 であることを含む）
 /// → rename で書く。
 bool update_calibration_yaml(const std::string & yaml_path, const std::string & text, std::string * err);
 

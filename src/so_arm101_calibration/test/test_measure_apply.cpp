@@ -869,18 +869,22 @@ void add_offsets(ApplyRig & t, const std::string & elbow, const std::string & gr
 }
 }  // namespace
 
-TEST(ApplyZeroOffset, TheRenderedYamlHasNoOffsetAndLoadsAsZero)
+TEST(ApplyZeroOffset, TheRenderedYamlHasTheDefaultOnElbowOnlyAndLoadsAsZeroElsewhere)
 {
   ApplyRig t;
-  add_offsets(t, "-6.30", "0");  // 古い yaml に補正値があっても、全関節 apply の出力は 0 に戻す
+  add_offsets(t, "-6.30", "0");  // 古い yaml に補正値があっても持ち越さない。elbow_flex は既定値、ほかは書かない
   const std::string text = render_calibration_yaml(t.yaml, t.m, "B.json", "M.json", "2026-11-16T00:00:00");
-  EXPECT_EQ(text.find("zero_offset_deg:"), std::string::npos) << text;  // キーは書かない（ヘッダーのコメントは数えない）
-  EXPECT_NE(text.find("elbow_flex: {id: 3, kind: angle, direction: 1, center: 2047, min: "), std::string::npos) << text;
+  EXPECT_NE(text.find("elbow_flex: {id: 3, kind: angle, direction: 1, center: 2047, zero_offset_deg: -5.1, min: "),
+    std::string::npos) << text;
+  size_t keys = 0;
+  for (size_t p = text.find("zero_offset_deg:"); p != std::string::npos; p = text.find("zero_offset_deg:", p + 1)) {++keys;}
+  EXPECT_EQ(keys, 1u) << text;  // elbow_flex の 1 行だけ（ヘッダーのコメントは数えない）
   const std::string path = t.dir + "/rendered_zo.yaml";
   {std::ofstream(path) << text;}
   const auto cal = so_arm101_hardware::load_calibration(path);
-  EXPECT_EQ(cal.find("elbow_flex")->zero_offset_deg, 0.0);
+  EXPECT_EQ(cal.find("elbow_flex")->zero_offset_deg, kDefaultZeroOffsetDeg);
   EXPECT_EQ(cal.find("gripper")->zero_offset_deg, 0.0);
+  EXPECT_EQ(cal.find("shoulder_lift")->zero_offset_deg, 0.0);
 }
 
 TEST(ApplyZeroOffset, TheHeaderCommentNamesBothCalibrations)
@@ -906,11 +910,11 @@ TEST(ApplyZeroOffset, TheHeaderCommentChangesNothingButComments)
   while (text.compare(pos, 1, "#") == 0) {pos = text.find('\n', pos) + 1; ++comments;}
   EXPECT_EQ(comments, 5u) << text;
   EXPECT_EQ(text.compare(pos, 15, "schema_version:"), 0) << text;
-  // 読み込みの結果（値）: 補正値は 0 に戻る
+  // 読み込みの結果（値）: 古い補正値は持ち越さず、elbow_flex は既定値
   const std::string path = t.dir + "/rendered_hdr.yaml";
   {std::ofstream(path) << text;}
   const auto cal = so_arm101_hardware::load_calibration(path);
-  EXPECT_EQ(cal.find("elbow_flex")->zero_offset_deg, 0.0);
+  EXPECT_EQ(cal.find("elbow_flex")->zero_offset_deg, kDefaultZeroOffsetDeg);
   EXPECT_EQ(cal.angle_ticks, 4095);
 }
 
@@ -920,17 +924,18 @@ TEST(ApplyZeroOffset, ANonNumberInTheOldYamlIsNotReadAnyMore)
   add_offsets(t, "[1, 2]");  // 補正値は持ち越さないので、古い yaml の値は読まない
   std::string text;
   EXPECT_NO_THROW(text = render_calibration_yaml(t.yaml, t.m, "B.json", "M.json", "x"));
-  EXPECT_EQ(text.find("zero_offset_deg:"), std::string::npos) << text;
+  EXPECT_NE(text.find("zero_offset_deg: -5.1,"), std::string::npos) << text;  // 既定値だけ。古い値 [1, 2] は出ない
+  EXPECT_EQ(text.find("[1, 2]"), std::string::npos) << text;
 }
 
-TEST(ApplyZeroOffset, AFullApplyResetsTheOffsetsInTheYamlFile)
+TEST(ApplyZeroOffset, AFullApplyWritesTheDefaultOnElbowInTheYamlFile)
 {
   ApplyRig t;
   add_offsets(t, "-6.3");
   std::string text;
   ASSERT_EQ(t.run(t.args(), &text), kExitOk) << text;
-  EXPECT_EQ(t.yaml_text().find("zero_offset_deg:"), std::string::npos) << t.yaml_text();
-  EXPECT_EQ(so_arm101_hardware::load_calibration(t.yaml).find("elbow_flex")->zero_offset_deg, 0.0);
+  EXPECT_NE(t.yaml_text().find("zero_offset_deg: -5.1,"), std::string::npos) << t.yaml_text();
+  EXPECT_EQ(so_arm101_hardware::load_calibration(t.yaml).find("elbow_flex")->zero_offset_deg, kDefaultZeroOffsetDeg);
   EXPECT_NE(text.find("yaml を更新した"), std::string::npos) << text;
 }
 
@@ -961,30 +966,32 @@ TEST(ApplyZeroOffset, TheReloadCheckRefusesATextThatKeepsAnOffset)
   EXPECT_NE(err.find("zero_offset_deg"), std::string::npos) << err;
   EXPECT_EQ(t.yaml_text(), before);
   EXPECT_FALSE(fs::exists(t.yaml + ".new"));
-  // 0 に戻した text は通る
+  // 既定値に直した text は通る
   EXPECT_TRUE(update_calibration_yaml(t.yaml, good, &err)) << err;
 }
 
-TEST(ApplyZeroOffset, TheDryRunListsTheOffsetOnlyWhenThereIsOne)
+TEST(ApplyZeroOffset, TheDryRunShowsTheDefaultOnElbowAndTheOffsetsOfAPartialApply)
 {
   {
     ApplyRig t;
     add_offsets(t, "-6.3");
     std::string text;
-    ASSERT_EQ(t.run(t.args(false), &text), kExitOk) << text;  // 全関節: 0 に戻す
-    EXPECT_NE(text.find("elbow_flex: zero_offset_deg -6.3 -> 0"), std::string::npos) << text;
-    EXPECT_NE(text.find("補正値を 0 に戻す"), std::string::npos) << text;
+    ASSERT_EQ(t.run(t.args(false), &text), kExitOk) << text;  // 全関節: elbow_flex は既定値
+    EXPECT_NE(text.find("elbow_flex: zero_offset_deg -6.3 -> -5.1"), std::string::npos) << text;
+    EXPECT_NE(text.find("elbow_flex は既定値を書き"), std::string::npos) << text;
     ApplyArgs a = t.args(false);
     a.selected = {3};  // 部分: yaml を更新しないので、そのまま
     ASSERT_EQ(t.run(a, &text), kExitOk) << text;
     EXPECT_NE(text.find("elbow_flex: zero_offset_deg -6.3（そのまま）"), std::string::npos) << text;
-    EXPECT_EQ(text.find("-> 0\n"), std::string::npos) << text;
+    EXPECT_EQ(text.find("-> -5.1"), std::string::npos) << text;
   }
   {
-    ApplyRig t;
+    ApplyRig t;  // 今の yaml に補正値が無くても、全関節の dry-run は elbow_flex の行を出す。ほかの関節は出さない
     std::string text;
     ASSERT_EQ(t.run(t.args(false), &text), kExitOk) << text;
-    EXPECT_EQ(text.find("zero_offset_deg"), std::string::npos) << text;
+    EXPECT_NE(text.find("elbow_flex: zero_offset_deg 0 -> -5.1"), std::string::npos) << text;
+    EXPECT_EQ(text.find("shoulder_lift: zero_offset_deg"), std::string::npos) << text;
+    EXPECT_EQ(text.find("gripper: zero_offset_deg"), std::string::npos) << text;
   }
 }
 

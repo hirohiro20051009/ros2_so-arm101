@@ -115,9 +115,9 @@ ros2 run so_arm101_calibration so_arm101_calib measure --port $PORT --calibratio
 ## 4. （なし。compare は廃止。measure は 1 回）
 この章は廃止した（番号をそろえるために見出しだけ残している）。以前は 2 回目の測定と比較の章だった。今は 3 章の measure を 1 回行い、そのまま 5 章へ進む。
 
-## 5. コピーの zero_offset_deg は apply が 0 に戻す（この章の操作は無い）
-全関節を 1 回で書く `apply`（6 章）は、yaml の `zero_offset_deg` を**持ち越さず 0 に戻す**（キーを書かない。読み込みでは 0）。center が変わると、古い center との組だった補正値は意味を失うため。**yaml（`$YAML`）を手で編集する必要は無い。** 6 章の dry-run に `elbow_flex: zero_offset_deg -6.3 -> 0` の行が出る（yaml に補正値があるとき）。
-- `--joints` を付けた部分 apply は yaml を更新しないので、補正値はそのまま（0 に戻らない）。この手順では `--joints` を付けない。
+## 5. コピーの zero_offset_deg は apply が書き直す（この章の操作は無い）
+全関節を 1 回で書く `apply`（6 章）は、yaml の `zero_offset_deg` を**持ち越さない**。**`elbow_flex` には既定値 −5.1 を書き、ほかの関節は 0 にする**（キーを書かない。読み込みでは 0）。既定値の出所は、2026-11-27 の家の腕の当てはめ（−5.11°）。center が変わると、古い center との組だった補正値は意味を失うため。**yaml（`$YAML`）を手で編集する必要は無い。** 6 章の dry-run に `elbow_flex: zero_offset_deg -6.3 -> -5.1` の行が出る（今の値が 0 やキー無しでも `elbow_flex: zero_offset_deg 0 -> -5.1` と出る）。ほかの関節は、今の値が 0 でなければ `<関節>: zero_offset_deg <値> -> 0` が出る。
+- `--joints` を付けた部分 apply は yaml を更新しないので、補正値はそのまま（既定値にも 0 にも書き直さない）。この手順では `--joints` を付けない。
 - 書き換わるのは `--calibration` で渡した `$YAML`（= `src/` の yaml）。
 - 省略した関節は 0 として読まれる（`docs/manual/vr_follow_quickstart.md` の「zero_offset_deg」）。
 
@@ -133,7 +133,7 @@ ros2 run so_arm101_calibration so_arm101_calib apply --port $PORT --calibration 
 - 合格: `OK 全関節がバックアップと一致`。`書き込む値` が 6 関節ぶん（`今` は LeRobot の値）。`全関節を 1 回で書く。成功したら yaml を 1 回だけ更新する: ` の後ろのパスが **`$YAML`（`src/` の yaml）**であること。`dry-run: 何も書いていない`。`exit=0`（`apply.cpp` の `run_apply_impl`。「OK  全関節がバックアップと一致」から「書き込む対象」の出力まで）。
 - **パスが `src/` や `install/` の yaml になっていたら、書かずに止めて報告する。**
 - `--joints` は付けない（付けると yaml が更新されない）。
-- yaml に `zero_offset_deg` があれば、`== yaml の補正値を 0 に戻す` の節に `<関節>: zero_offset_deg <値> -> 0` の行が出る（5 章）。
+- `== yaml の補正値（全関節 apply。…）` の節に、`elbow_flex: zero_offset_deg <今の値> -> -5.1` の行が必ず出る（5 章）。ほかの関節は、今の値が 0 でなければ `-> 0` の行が出る。
 
 **書き込み（確認文字列 `WRITE-EEPROM` を手で入力して Enter）:**
 ```bash
@@ -154,7 +154,7 @@ ros2 run so_arm101_calibration so_arm101_calib apply --port $PORT --calibration 
 grep -n "zero_offset_deg\|kind: ros_calibrated\|applied_by" $YAML
 git -C $WS status --short
 ```
-- 1 つ目: `zero_offset_deg` の行が出ない（コメントだけ可）。`kind: ros_calibrated`。`applied_by: so_arm101_calib 0.2.0`。
+- 1 つ目: `zero_offset_deg` の行は、`elbow_flex` の `zero_offset_deg: -5.1` の 1 行だけ（コメントは可）。`kind: ros_calibrated`。`applied_by: so_arm101_calib 0.2.0`。
 - 2 つ目: `git status --short` に **`src/so_arm101_hardware/config/follower_calibration.yaml` だけ**が `M` で出る。ほかの `M` が出たら報告する。差分は `git -C $WS diff -- src/so_arm101_hardware/config/follower_calibration.yaml` で見る。
 
 ## 7. colcon build は不要

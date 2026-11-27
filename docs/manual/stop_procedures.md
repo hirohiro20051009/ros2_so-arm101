@@ -19,7 +19,7 @@
 | 異音・焦げた匂い・煙・触れない熱さ | 異常 | **腕を支えて、launch の端末で Ctrl-C を 1 回。** 応じない、または止めても腕が固いままなら、AC アダプタを抜く |
 | ログに `COMMUNICATION LOST` | 通信が切れた。**ソフトからトルクを OFF にできない**（launch を止めても、腕が固いままのことがある） | **腕を支えて、launch の端末で Ctrl-C を 1 回。** 応じない、または止めても腕が固いままなら、AC アダプタを抜く。USB をつなぎ直して、起動し直す |
 | ログに `FAULT:`（`commands were invalid`・保護エラー・電源断のリセット） | 送信は止まっている | 腕を支えて、launch の端末で Ctrl-C を 1 回。原因を報告 |
-| ログに `read failed`・`step limit`・`clamp: '`（グリッパーの `ramping toward it` は除く）、異音、予想しない動き | 異常。`clamp: '` は elbow_flex の指令が範囲を超えた印 | その場で止めて、腕を支えて、launch の端末で Ctrl-C を 1 回。原因を報告してから再開する |
+| ログに `read failed`・`step limit`・`clamp: '`（グリッパーの `ramping toward it` は除く。トルク ON の直後から、最初に腕を動かす（RViz で T へ）までに出る `clamp: 'elbow_flex'` の WARN は除く。腕を動かした後も出続ける、またはほかの関節で出たら、今までどおり止める）、異音、予想しない動き | 異常。`clamp: '` は elbow_flex の指令が範囲を超えた印 | その場で止めて、腕を支えて、launch の端末で Ctrl-C を 1 回。原因を報告してから再開する |
 | launch を止めた後（Ctrl-C を 1 回）、ログに `[deactivate] torque OFF and Lock=1 confirmed (read back) on all joints` が出ない（`could NOT confirm Lock=1` の ERROR が出た場合も含む） | トルクが ON のまま残っているかもしれない（腕が固いまま） | **腕を支えたまま、AC アダプタを抜く。** 時間で決めない。**ログの行で決める**。2 回目の Ctrl-C は打たない（3 章） |
 | 普通に終えるとき | 折りたたみ姿勢へ自動で戻る道具は無い（5 章） | **腕を支えて、launch の端末で Ctrl-C を 1 回**（そのままの姿勢で止める） |
 | 止めた後 | | `ps` で残りが無いことを確かめる（4 章） |
