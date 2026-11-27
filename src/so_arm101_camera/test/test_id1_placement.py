@@ -373,9 +373,9 @@ class Window:
 class IdCtx(Ctx):
     """The context of cmd_id1 with a fake arm at R, a fake camera and a measure() that scripts."""
 
-    def __init__(self, tool, paths, script, measured_at, spot=1, r_check_only=False):
+    def __init__(self, tool, paths, script, measured_at, r_check_only=False):
         super().__init__(paths)
-        self.args = type('A', (), {'spot': spot, 'r_check_only': r_check_only})()
+        self.args = type('A', (), {'r_check_only': r_check_only})()
         self.cam = FakeCam(tool, script)
         self.tags, self.id1 = None, 1
         self.frames = {0: 'tag36h11:0', 1: 'tag36h11:1'}

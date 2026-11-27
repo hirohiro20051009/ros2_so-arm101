@@ -4,13 +4,15 @@
   python3 tools/camera_auto_run.py coarse --session DIR           # 粗い点（T から回り、T へ戻る）
   python3 tools/camera_auto_run.py rstill --session DIR           # R にいる。腕は動かさない。静止のばらつき
   python3 tools/camera_auto_run.py plan --session DIR             # ID 1 を置く点だけを出す（腕は動かさない）
-  python3 tools/camera_auto_run.py id1 --spot 1 --session DIR     # R にいる。ID 1 の 1 か所目（案内の行）
-  python3 tools/camera_auto_run.py id1 --spot 2 --session DIR     # 2 か所目
+  python3 tools/camera_auto_run.py id1 --session DIR              # R にいる。ID 1 の 1 か所目、続けて 2 か所目
   python3 tools/camera_auto_run.py rechoose --session DIR         # R の候補を選び直す（腕は動かさない）
   python3 tools/camera_auto_run.py rlast --session DIR            # 最後の確認が失敗した後、R3 を ID 0 だけで見る
   python3 tools/camera_auto_run.py auto --session DIR             # 自動撮影（R から R へ）
 
-id1 --spot 1 --r-check-only は、R で ID 0 が見えるかだけを確かめる（ID 1 を置く前に使う）。
+id1 は state.json の段から続きを選ぶ（coarse まで済み: 1 か所目から。spot1 まで済み: 2 か所目から）。
+1 か所目を保存したら、そのまま 2 か所目へ進む（書き込みは各か所の最後だけ。1 か所目の後で止めたら、
+同じコマンドで 2 か所目から再開できる）。id1 --r-check-only は、R で ID 0 が見えるかだけを確かめる
+（ID 1 を置く前に使う。段が coarse のときだけ）。
 腕は so_arm101_ik.ik_move.MoveLoop だけが動かす（goal_checks・check_plan・recheck_before_send・
 床の検査はそのまま）。承認は「一覧の全体」に 1 回で、MoveLoop の確認は、一覧の順番どおりの移動
 にだけ自動で yes になる（auto_session.ConfirmGate）。どの検査が拒否しても、その場で止まる
@@ -422,7 +424,7 @@ def r_lines(state):
             f'margin {cand["margin_deg"]:.1f} deg, incidence {cand["incidence_deg"]:.1f} deg',
             'dry-run (look at it first):  ' + au.r_command(cand['q_deg'], True),
             'run (a separate command):    ' + au.r_command(cand['q_deg'], False),
-            'then: python3 tools/camera_auto_run.py id1 --spot 1 --r-check-only --session '
+            'then: python3 tools/camera_auto_run.py id1 --r-check-only --session '
             + str(state['dir'])]
 
 
@@ -615,14 +617,22 @@ def cmd_plan(ctx, mnode):
     return EXIT_OK
 
 
+def id1_spot(paths, r_check_only):
+    """Return the spot to do: 2 if the stage is spot1, else 1 (load_state refuses the others)."""
+    if r_check_only:
+        return 1
+    return 2 if au.load_state(paths).get('stage') == 'spot1' else 1
+
+
 def cmd_id1(ctx, mnode):
     paths = ctx.paths
-    spot = ctx.args.spot
     try:
+        spot = id1_spot(paths, ctx.args.r_check_only)
         state = au.load_state(paths, 'coarse' if spot == 1 else 'spot1')
     except au.SessionFileError as exc:
         print(f'refused: {exc}')
         return EXIT_STOP
+    ctx.id1_spot = spot
     rotation, translation = rough_of(state)
     cand = r_of(state)
     code = require_at(ctx, cand['q_deg'], 'R')
@@ -748,9 +758,17 @@ def cmd_id1(ctx, mnode):
     if reasons:
         return EXIT_STOP
     print(f'recorded S{spot} and {label}. '
-          + ('Move the sheet to the second place (do not touch the arm), then run id1 --spot 2.'
+          + ('Move the sheet to the second place (do not touch the arm).'
              if spot == 1 else 'Next: auto (hold the arm, a hand near the 12 V).'))
     return EXIT_OK
+
+
+def cmd_id1_both(ctx, mnode):
+    """id1: the spot from the stage; after spot 1 is saved, go on to spot 2 in the same run."""
+    code = cmd_id1(ctx, mnode)
+    if code != EXIT_OK or ctx.id1_spot != 1 or ctx.args.r_check_only:
+        return code
+    return cmd_id1(ctx, mnode)
 
 
 # ------------------------------------------------------------------------------ auto
@@ -1160,7 +1178,7 @@ def cmd_rstill(ctx, mnode):
         ctx.event(warning)
     state['rstill'] = {'count': count, 'interval_s': interval, 'seen': len(positions)}
     au.save_state(paths, state)
-    print(f'rstill done. Next: id1 --spot 1 (the same {count} takes are in {paths["rstill"].name}, '
+    print(f'rstill done. Next: id1 (the same {count} takes are in {paths["rstill"].name}, '
           'not in id0.csv: they are not used by the fit).')
     return EXIT_OK
 
@@ -1186,9 +1204,8 @@ def parse_args(argv):
     sub = ap.add_subparsers(dest='command', required=True)
     sub.add_parser('coarse', parents=[common], help='粗い点（T から回り、T へ戻る）')
     p1 = sub.add_parser('id1', parents=[common], help='ID 1 の撮影（R にいるとき）')
-    p1.add_argument('--spot', type=int, choices=(1, 2), required=True)
     p1.add_argument('--r-check-only', action='store_true',
-                    help='R で ID 0 が見えるかだけを確かめる（--spot 1 のみ）')
+                    help='R で ID 0 が見えるかだけを確かめる（段が coarse のときだけ）')
     p2 = sub.add_parser('rstill', parents=[common],
                         help='R の静止のばらつき（腕は動かさない。coarse の後、id1 の前）')
     p2.add_argument('--count', type=int, default=au.RSTILL_COUNT, help='撮る回数（既定 10）')
@@ -1216,8 +1233,6 @@ def parse_args(argv):
                 'follower_calibration.yaml'))
     except ValueError as exc:
         ap.error(str(exc))
-    if args.command == 'id1' and args.r_check_only and args.spot != 1:
-        ap.error('--r-check-only is only for --spot 1')
     if args.command == 'plan' and args.spots < 1:
         ap.error('--spots must be 1 or more')
     if args.command == 'rstill' and (args.count < au.RSTILL_MIN_SEEN or args.interval < 0.0):
@@ -1225,7 +1240,7 @@ def parse_args(argv):
     return args
 
 
-COMMANDS = {'coarse': cmd_coarse, 'id1': cmd_id1, 'rstill': cmd_rstill, 'plan': cmd_plan,
+COMMANDS = {'coarse': cmd_coarse, 'id1': cmd_id1_both, 'rstill': cmd_rstill, 'plan': cmd_plan,
             'rechoose': cmd_rechoose, 'rlast': cmd_rlast, 'auto': cmd_auto}
 
 

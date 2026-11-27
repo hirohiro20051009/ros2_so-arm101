@@ -667,7 +667,7 @@ def test_rstill_is_parsed_with_the_defaults_and_the_stage_is_kept():
     assert "'rstill': cmd_rstill" in text
     assert 'default=au.RSTILL_COUNT' in text and 'default=au.RSTILL_INTERVAL_S' in text
     body = text.split('def cmd_rstill', 1)[1].split('# ----', 1)[0]
-    assert "state['stage']" not in body  # id1 --spot 1 still needs the stage "coarse"
+    assert "state['stage']" not in body  # id1 still needs "coarse"
     assert "load_state(paths, 'coarse')" in body and 'require_at(ctx, cand' in body
 
 

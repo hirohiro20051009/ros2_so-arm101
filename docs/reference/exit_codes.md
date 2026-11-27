@@ -68,7 +68,7 @@
 
 | 道具 | 使う節 | `exit=` の意味が手順書に出るもの |
 |---|---|---|
-| `camera_auto_run.py`（Ctrl-C は (a)） | 段 1（`coarse`、`n` を流し込む回）・段 2・段 3（`id1 --r-check-only`）・段 4（`rstill`）・段 5（`plan`、`id1 --spot 1・2`）・段 6（`auto`）・段 6b（`rlast`） | `exit=2`（段 1 の `n`）、`exit=3`（段 3 の R の候補）、`exit=4`（段 6 の `auto` の、0.06 rad を超える `SHORT` で止まったとき）、`exit=0` |
+| `camera_auto_run.py`（Ctrl-C は (a)） | 段 1（`coarse`、`n` を流し込む回）・段 2・段 3（`id1 --r-check-only`）・段 4（`rstill`）・段 5（`plan`、`id1`（1 か所目、続けて 2 か所目））・段 6（`auto`）・段 6b（`rlast`） | `exit=2`（段 1 の `n`）、`exit=3`（段 3 の R の候補）、`exit=4`（段 6 の `auto` の、0.06 rad を超える `SHORT` で止まったとき）、`exit=0` |
 | `ik_move_run.py`（Ctrl-C は (a)） | 段 3（`--dry-run` と本番の移動） | `exit=0`（`REACHED`・`DRY_RUN`）、`exit=4`（`ARRIVAL SHORT`。手順書は、5 つの誤差が基準以内なら続けてよいとする） |
 | `camera_offsets_fit_run.py`（Ctrl-C は (b)） | 段 7（推定と表示） | `exit=2`（`result: FAILED (nothing to paste)`） |
 

@@ -246,7 +246,7 @@ python3 -u tools/ik_move_run.py --joints-deg <同じ 5 つの値> --csv $D/s3_r_
 
 ```bash
 ls $D/s3_rcheck.log
-python3 -u tools/camera_auto_run.py id1 --spot 1 --r-check-only --session $D 2>&1 | tee -i $D/s3_rcheck.log; rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia $D/s3_rcheck.log
+python3 -u tools/camera_auto_run.py id1 --r-check-only --session $D 2>&1 | tee -i $D/s3_rcheck.log; rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia $D/s3_rcheck.log
 ```
 
 `R: the ID 0 is seen` と `R is fine. …`、`exit=0`。`R candidate N does not show the ID 0`（`exit=3`）なら、**T へ戻してから**（5.1 の `ik_move_run.py` の T への 2 本のコマンド。ログの名前は `s3_back_t*.log`、`--csv $D/s3_back_t.csv`）、次の候補の `run:` の値で 5.4a からやり直す。`no candidate of R shows the ID 0` は、**そこまでのデータをまとめて終える**。
@@ -264,21 +264,16 @@ python3 -u tools/camera_auto_run.py plan --session $D 2>&1 | tee -i $D/s5_plan.l
 
 `place ID 1 at x … y … (1/2), anywhere within 3 cm …` と `(2/2)` の 2 行、`exit=0`。`no place for ID 1 …`・`no 2 places can be chosen …`（`exit=2`）なら、**そこまでのデータをまとめて終える**。
 
-**1 か所目**（台紙を、案内された点の近くに置く）:
+**1 か所目と 2 か所目**（1 回の実行で続ける。まず、台紙を、1 か所目の案内された点の近くに置く）:
 
 ```bash
-ls $D/s5_spot1.log
-python3 -u tools/camera_auto_run.py id1 --spot 1 --session $D 2>&1 | tee -i $D/s5_spot1.log; rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia $D/s5_spot1.log
+ls $D/s5_id1.log
+python3 -u tools/camera_auto_run.py id1 --session $D 2>&1 | tee -i $D/s5_id1.log; rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia $D/s5_id1.log
 ```
 
-その下の 1 行が 5 Hz で書き換わる（`now x … y …  forward 3.2 cm, left 1.5 cm`。台紙を動かす向きと量）。**3 cm 以内に入って `OK (press Enter)` が出てから Enter。** 終わりの印: `recorded S1 and R1. Move the sheet to the second place …`、`exit=0`。警告（`NEAR_R`・`IN_SHADOW`・`SPOTS_CLOSE`・`DEPTH_DIFF_SMALL`・`TOO_NEAR_BASE`。何も書かれない。`exit=2`）が出たら、**示された向きと量で置き直して、同じコマンドをもう一度**（回数と警告の名前を控える）。`ID 1 is not seen …`（`exit=3`）は、置き直して同じコマンドをもう一度。**続けて 3 回出たら、そこまでのデータをまとめて終える。**
+その下の 1 行が 5 Hz で書き換わる（`now x … y …  forward 3.2 cm, left 1.5 cm`。台紙を動かす向きと量）。**3 cm 以内に入って `OK (press Enter)` が出てから Enter。** 1 か所目の終わりの印: `recorded S1 and R1. Move the sheet to the second place (do not touch the arm).`（続けて 2 か所目の案内に進む。`exit=0` はまだ出ない）。警告（`NEAR_R`・`IN_SHADOW`・`SPOTS_CLOSE`・`DEPTH_DIFF_SMALL`・`TOO_NEAR_BASE`。何も書かれない。`exit=2`）が出たら、**示された向きと量で置き直して、同じコマンドをもう一度**（回数と警告の名前を控える）。`ID 1 is not seen …`（`exit=3`）は、置き直して同じコマンドをもう一度。**続けて 3 回出たら、そこまでのデータをまとめて終える。**
 
-**2 か所目**（**腕に触れない**。台紙を、2 か所目の案内の点へ置き直す）:
-
-```bash
-ls $D/s5_spot2.log
-python3 -u tools/camera_auto_run.py id1 --spot 2 --session $D 2>&1 | tee -i $D/s5_spot2.log; rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia $D/s5_spot2.log
-```
+**2 か所目**（同じ実行が続く。**腕に触れない**。台紙を、2 か所目の案内の点へ置き直し、同じように `OK (press Enter)` が出てから Enter）。1 か所目の後で止めたら、**同じコマンドをもう一度**打てば 2 か所目から始まる（段は `state.json` から選ぶ。ログは上書きされないよう、`s5_id1_2.log` のように別名で。`ls` で確かめる）:
 
 `r_drift R2 / R1: … mm (ok)`（2 mm 以下）、`recorded S2 and R2. Next: auto…`、`exit=0`。`session INVALID: CAMERA_MOVED`・`r_drift … 未検査` が出たら、**そこまでのデータをまとめて終える。**
 

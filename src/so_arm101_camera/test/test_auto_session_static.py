@@ -309,6 +309,6 @@ def test_main_stops_with_2_and_leaves_nothing_if_the_calibration_yaml_differs(tm
     fresh.mkdir()
     (fresh / 'a_arm_launch.log').write_text(
         f'initialized: port=p calibration={launch} [x]\n', encoding='utf-8')
-    assert tool.main(['id1', '--spot', '1', '--r-check-only', '--session', str(fresh),
+    assert tool.main(['id1', '--r-check-only', '--session', str(fresh),
                       '--calibration-yaml', str(mine)]) == 2
     assert [p.name for p in fresh.iterdir()] == ['a_arm_launch.log']
