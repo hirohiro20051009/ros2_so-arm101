@@ -11,6 +11,13 @@ namespace so_arm101_calibration
 {
 inline constexpr const char * kCalibrationEnv = "SO_ARM101_CALIBRATION_FILE";
 
+/// 記録（EEPROM のバックアップ、measure の結果、yaml の退避先）を置く場所。設定は置かない。
+/// 名前を変えるときは、ここの 1 か所だけを直す。home が無ければ "."。
+inline std::string data_dir(const char * home)
+{
+  return std::string((home != nullptr && home[0] != '\0') ? home : ".") + "/so_arm101_check";
+}
+
 /// 引数があればそれ。無ければ環境変数（空でなければ）。それも無ければ installed。
 /// 環境変数のファイルが無いときは false（err に理由）。別の腕の yaml に黙って戻さない。
 inline bool resolve_calibration_path(

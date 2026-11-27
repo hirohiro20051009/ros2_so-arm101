@@ -1330,6 +1330,13 @@ TEST(CalibrationPath, ANullOrEmptyEnvironmentFallsBackToTheInstalledYaml)
   EXPECT_EQ(path, "INSTALLED.yaml");
 }
 
+TEST(CalibrationPath, DataDirIsUnderHomeAndFallsBackToTheCurrentDirectory)
+{
+  EXPECT_EQ(data_dir("/home/x"), "/home/x/so_arm101_check");
+  EXPECT_EQ(data_dir(nullptr), "./so_arm101_check");
+  EXPECT_EQ(data_dir(""), "./so_arm101_check");
+}
+
 TEST(CalibrationPath, AnEnvironmentThatIsNotAFileIsRefusedNotReplacedByTheInstalledYaml)
 {
   std::string path = "unchanged", err;

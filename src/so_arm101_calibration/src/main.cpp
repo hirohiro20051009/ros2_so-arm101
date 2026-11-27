@@ -281,8 +281,7 @@ int main(int argc, char ** argv)
     }
     std::string out_path = a.get("--out");
     if (out_path.empty()) {
-      const char * home = std::getenv("HOME");
-      out_path = std::string(home ? home : ".") + "/so_arm101_check/eeprom_backup_" + now_string(true) + ".json";
+      out_path = data_dir(std::getenv("HOME")) + "/eeprom_backup_" + now_string(true) + ".json";
     }
     std::error_code ec;
     std::filesystem::create_directories(std::filesystem::path(out_path).parent_path(), ec);
@@ -348,8 +347,7 @@ int main(int argc, char ** argv)
       result.backup_file = backup_path;
       std::string out_path = a.get("--out");
       if (out_path.empty()) {
-        const char * home = std::getenv("HOME");
-        out_path = std::string(home ? home : ".") + "/so_arm101_check/measure_" + now_string(true) + ".json";
+        out_path = data_dir(std::getenv("HOME")) + "/measure_" + now_string(true) + ".json";
       }
       std::error_code ec;
       std::filesystem::create_directories(std::filesystem::path(out_path).parent_path(), ec);
@@ -373,8 +371,7 @@ int main(int argc, char ** argv)
     aa.opt = opt;
     aa.write = a.has("--write");
     aa.yaml_path = cal_path;
-    const char * home = std::getenv("HOME");
-    aa.fallback_yaml_path = std::string(home ? home : ".") + "/so_arm101_check/follower_calibration_new_" + now_string(true) + ".yaml";
+    aa.fallback_yaml_path = data_dir(std::getenv("HOME")) + "/follower_calibration_new_" + now_string(true) + ".yaml";
     return run_apply(bus, aa, confirm_cli, std::cout);
   }
 
