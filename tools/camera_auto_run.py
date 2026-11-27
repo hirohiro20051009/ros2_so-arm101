@@ -69,7 +69,6 @@ TAG_NODE_TIMEOUT = 3.0  # s, for the parameters of the apriltag node (not readab
 FLUSH_SECONDS = 0.3
 JOINTS_WAIT_SECONDS = 1.0  # read_joints waits at most this long for a fresh /joint_states
 TF_DEPTH = 100
-APPROVE_TIMEOUT = 120.0  # s, the approval of a whole list
 
 EXIT_OK = 0
 EXIT_STOP = 2
@@ -393,8 +392,7 @@ def approve(ctx, mnode, legs, extra_lines=()):
     for line in extra_lines:
         print(line)
     answer = mnode.confirm('Approve this whole list? Every move of it is then done with the '
-                           'checks of ik_move, in this order. [Enter = yes, n = no]',
-                           APPROVE_TIMEOUT)
+                           'checks of ik_move, in this order. [y/N]')
     ctx.event(f'approval: {answer}')
     return answer == 'yes'
 

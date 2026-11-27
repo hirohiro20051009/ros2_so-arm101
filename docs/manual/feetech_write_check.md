@@ -162,7 +162,7 @@ ros2 launch so_arm101_bringup bringup.launch.py mock:=false read_only:=false use
   ```
 - 別の端末（同じ `source` をして）で、少しずつ動かす。**1 回ごとに、動きが止まってから次へ**:
   ```bash
-  python3 ~/ros2_so-arm101/tools/send_joint_delta.py wrist_roll 0.2 --seconds 4     # 目標を表示し、Enter で送る
+  python3 ~/ros2_so-arm101/tools/send_joint_delta.py wrist_roll 0.2 --seconds 4     # 目標を表示し、`y`（[y/N]）で送る
   python3 ~/ros2_so-arm101/tools/send_joint_delta.py wrist_roll -0.4 --seconds 6
   python3 ~/ros2_so-arm101/tools/send_joint_delta.py wrist_roll 0.2 --seconds 4     # 元へ
   python3 ~/ros2_so-arm101/tools/send_joint_delta.py gripper 0.3 --seconds 3

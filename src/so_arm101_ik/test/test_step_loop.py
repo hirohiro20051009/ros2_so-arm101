@@ -93,7 +93,7 @@ class FakeIO:
             return ['/move_action: 1 active goal']
         return []
 
-    def confirm(self, text, timeout):
+    def confirm(self, text):
         self.prompts.append(text)
         if self.on_confirm is not None:
             self.on_confirm(len(self.prompts), text)
@@ -223,7 +223,7 @@ def test_without_an_origin_the_start_position_is_the_origin():
 
 
 def test_no_confirmation_at_the_start_sends_nothing():
-    for answer in ('no', 'timeout'):
+    for answer in ('no',):
         arm = FakeArm(T_Q)
         loop, io, sender, arm = _loop(arm=arm, io=FakeIO(arm, answers=[answer]))
         result = loop.run()
@@ -234,7 +234,7 @@ def test_no_confirmation_at_the_start_sends_nothing():
 # ---------------------------------------------------------------------- confirmation and Ctrl-C
 
 def test_no_confirmation_for_a_step_sends_nothing():
-    for answer in ('no', 'timeout'):
+    for answer in ('no',):
         arm = FakeArm(T_Q)
         loop, io, sender, arm = _loop(arm=arm, io=FakeIO(arm, answers=['yes', answer]))
         result = loop.run()
@@ -445,7 +445,7 @@ def test_the_assumption_is_not_accepted_for_a_real_run():
 
 
 def test_two_lines_typed_together_do_not_send_two_steps_with_one_enter():
-    # '\n' for the start and '\n' for the first step arrive in one chunk, then nothing
+    # 'y\n' for the start and 'y\n' for the first step arrive in one chunk, then nothing
     arm = FakeArm(T_Q)
 
     class Terminal(FakeIO):
@@ -454,16 +454,16 @@ def test_two_lines_typed_together_do_not_send_two_steps_with_one_enter():
             self.reader = sr.LineReader()
             self.chunks = [text]
 
-        def confirm(self, text, timeout):
+        def confirm(self, text):
             self.prompts.append(text)
 
             def poll():
                 self.wait(0.05)
-                return self.chunks.pop(0) if self.chunks else None
+                return self.chunks.pop(0) if self.chunks else ''  # nothing more typed: EOF
 
-            return sr.confirm_answer(self.reader, poll, self.now, timeout)
+            return sr.confirm_answer(self.reader, poll)
 
-    for text, steps in (('\n\n', 1), ('\n\n\n', 2), ('\n\n\nn\n', 2)):
+    for text, steps in (('y\ny\n', 1), ('y\ny\ny\n', 2), ('y\ny\ny\nn\n', 2)):
         arm = FakeArm(T_Q)
         loop, io, sender, arm = _loop(arm=arm, io=Terminal(arm, text), goal_offset=(0.02, 0, 0))
         result = loop.run()

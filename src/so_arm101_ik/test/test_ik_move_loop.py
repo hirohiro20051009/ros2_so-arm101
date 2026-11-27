@@ -78,7 +78,7 @@ class FakeIO:
     def other_active_goals(self):
         return list(self.active or [])
 
-    def confirm(self, text, timeout):
+    def confirm(self, text):
         self.prompts.append(text)
         if self.on_confirm is not None:
             self.on_confirm(len(self.prompts), self)
@@ -222,7 +222,7 @@ def test_a_windup_over_the_limit_forbids_the_execution():
 
 # ----------------------------------------------------------------------- confirmations
 
-@pytest.mark.parametrize('answer', ['no', 'timeout'])
+@pytest.mark.parametrize('answer', ['no'])
 def test_no_start_confirmation_no_plan(answer):
     arm = FakeArm(T_MEAS)
     loop, _, io, sender = _loop(arm=arm, io=FakeIO(arm, answers=[answer]))
@@ -230,7 +230,7 @@ def test_no_start_confirmation_no_plan(answer):
     assert result.reason == 'NOT_CONFIRMED' and sender.planned == [] and sender.executed == []
 
 
-@pytest.mark.parametrize('answer', ['no', 'timeout'])
+@pytest.mark.parametrize('answer', ['no'])
 def test_no_send_confirmation_no_execution(answer):
     arm = FakeArm(T_MEAS)
     loop, _, io, sender = _loop(arm=arm, io=FakeIO(arm, answers=['yes', answer]))

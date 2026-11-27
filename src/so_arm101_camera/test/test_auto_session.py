@@ -130,14 +130,14 @@ def legs3():
 def test_the_gate_answers_yes_twice_for_the_next_leg_and_then_no():
     gate = au.ConfirmGate(Io(), legs3())
     assert gate.begin(0, (0.0, 0.0, 0.0, 0.0, 0.0)) == 0
-    assert [gate.confirm('q', 1.0) for _ in range(3)] == ['yes', 'yes', 'no']
+    assert [gate.confirm('q') for _ in range(3)] == ['yes', 'yes', 'no']
 
 
 def test_the_gate_says_no_before_any_begin_and_for_a_move_that_is_not_in_the_list():
     gate = au.ConfirmGate(Io(), legs3())
-    assert gate.confirm('q', 1.0) == 'no'
+    assert gate.confirm('q') == 'no'
     assert gate.begin(0, (5.0, 0.0, 0.0, 0.0, 0.0)) is None  # the leg 0 has other angles
-    assert gate.confirm('q', 1.0) == 'no'
+    assert gate.confirm('q') == 'no'
     assert gate.rejected == [(5.0, 0.0, 0.0, 0.0, 0.0)]
 
 
@@ -164,7 +164,7 @@ def test_a_move_that_goes_back_or_repeats_is_refused():
     assert gate.begin(2, (2.0, 0.0, 0.0, 0.0, 0.0)) == 2
     assert gate.begin(2, (2.0, 0.0, 0.0, 0.0, 0.0)) is None
     assert gate.begin(1, (1.0, 0.0, 0.0, 0.0, 0.0)) is None  # B is behind
-    assert gate.confirm('q', 1.0) == 'no'
+    assert gate.confirm('q') == 'no'
 
 
 def test_the_same_value_in_the_list_twice_is_matched_by_the_place_not_by_the_value():
@@ -223,7 +223,7 @@ class MoveIo:
     def log_row(self, row):
         self.rows.append(row)
 
-    def confirm(self, text, timeout):
+    def confirm(self, text):
         raise AssertionError('the gate must answer, not the io')
 
 
@@ -850,7 +850,7 @@ def _run_with_the_real_gate(monkeypatch, legs, skip):
             self.io, self.goal = io, joints_deg
 
         def run(self):
-            if [self.io.confirm('q1', 1.0), self.io.confirm('q2', 1.0)] != ['yes', 'yes']:
+            if [self.io.confirm('q1'), self.io.confirm('q2')] != ['yes', 'yes']:
                 return sr.RunResult(sr.EXIT_STOPPED, 'NOT_CONFIRMED', None, 0)
             started.append(tuple(self.goal))
             return sr.RunResult(sr.EXIT_OK, 'REACHED', None, 1)
@@ -1013,9 +1013,8 @@ def _approve_with_input(chunks):
     reader, chunks = sr.LineReader(), list(chunks)
 
     class Node:
-        def confirm(self, text, timeout):
-            return sr.confirm_answer(reader, lambda: chunks.pop(0) if chunks else '',
-                                     lambda: 0.0, timeout)
+        def confirm(self, text):
+            return sr.confirm_answer(reader, lambda: chunks.pop(0) if chunks else '')
 
     class Ctx:
         chain = CHAIN
@@ -1031,7 +1030,8 @@ def test_the_approval_is_no_for_n_for_a_pipe_that_ends_and_for_an_empty_pipe():
     assert _approve_with_input(['n\n', '']) is False
     assert _approve_with_input(['']) is False  # EOF before any answer: no EOFError, no
     assert _approve_with_input(['no']) is False  # no newline, then EOF
-    assert _approve_with_input(['\n']) is True  # only an Enter is a yes
+    assert _approve_with_input(['\n']) is False  # only y or yes is a yes, not an Enter
+    assert _approve_with_input(['y\n']) is True
 
 
 def test_coarse_goes_back_before_any_move_when_the_approval_is_no():
@@ -1186,7 +1186,7 @@ def test_skip_disarms_the_refused_leg_and_records_it():
     gate = au.ConfirmGate(Io(), legs3())
     assert gate.begin(0, A_DEG) == 0
     assert gate.skip(0) is True
-    assert gate.confirm('q', 1.0) == 'no'  # no question is answered 'yes' any more
+    assert gate.confirm('q') == 'no'  # no question is answered 'yes' any more
     assert gate.accepted == [] and gate.refused_legs == [0]
     assert gate.rejected == []  # it was not refused by the gate
 
@@ -1194,11 +1194,11 @@ def test_skip_disarms_the_refused_leg_and_records_it():
 def test_skip_works_after_the_first_question_too_but_not_after_both():
     gate = au.ConfirmGate(Io(), legs3())
     assert gate.begin(0, A_DEG) == 0
-    assert gate.confirm('start', 1.0) == 'yes'  # PLAN_REFUSED: only the first one was asked
-    assert gate.skip(0) is True and gate.confirm('send', 1.0) == 'no'
+    assert gate.confirm('start') == 'yes'  # PLAN_REFUSED: only the first one was asked
+    assert gate.skip(0) is True and gate.confirm('send') == 'no'
     sent = au.ConfirmGate(Io(), legs3())
     assert sent.begin(0, A_DEG) == 0
-    assert [sent.confirm('q', 1.0) for _ in range(2)] == ['yes', 'yes']  # it was sent
+    assert [sent.confirm('q') for _ in range(2)] == ['yes', 'yes']  # it was sent
     assert sent.skip(0) is False and sent.accepted == [0] and sent.refused_legs == []
 
 
@@ -1208,7 +1208,7 @@ def test_a_refused_required_leg_then_the_next_leg_is_accepted():
     assert gate.skip(0) is True
     assert gate.begin(2, C_DEG) == 2  # B is optional; A (required) is behind us, not NOT_IN_LIST
     assert gate.accepted == [2] and gate.refused_legs == [0]
-    assert [gate.confirm('q', 1.0) for _ in range(3)] == ['yes', 'yes', 'no']
+    assert [gate.confirm('q') for _ in range(3)] == ['yes', 'yes', 'no']
 
 
 def test_skip_takes_only_the_leg_that_begin_accepted_last():
@@ -1218,7 +1218,7 @@ def test_skip_takes_only_the_leg_that_begin_accepted_last():
     for other in (1, 2, -1, None, '0', 0.0):
         assert gate.skip(other) is False
     assert gate.armed == au.ConfirmGate.QUESTIONS  # a refused skip does not disarm
-    assert gate.confirm('q', 1.0) == 'yes'
+    assert gate.confirm('q') == 'yes'
     assert gate.accepted == [0] and gate.refused_legs == []
 
 
@@ -1389,7 +1389,7 @@ def _real_gate_run(monkeypatch, legs, results, skip_refused=True):
             result = results.pop(0)
             if result is not _OK:
                 return result  # a refusal comes before any question
-            if [self.io.confirm('q1', 1.0), self.io.confirm('q2', 1.0)] != ['yes', 'yes']:
+            if [self.io.confirm('q1'), self.io.confirm('q2')] != ['yes', 'yes']:
                 return sr.RunResult(sr.EXIT_STOPPED, 'NOT_CONFIRMED', None, 0)
             started.append(tuple(self.goal))
             return _OK
@@ -1438,7 +1438,7 @@ def test_the_real_gate_refuses_to_skip_a_leg_that_was_sent(monkeypatch):
     legs = _legs_of('pick', 'pick')
     gate = au.ConfirmGate(Io(), legs)
     assert gate.begin(0, T_DEG) == 0
-    assert gate.confirm('a', 1.0) == 'yes' and gate.confirm('b', 1.0) == 'yes'
+    assert gate.confirm('a') == 'yes' and gate.confirm('b') == 'yes'
     assert gate.skip(0) is False and gate.refused_legs == [] and gate.accepted == [0]
 
 

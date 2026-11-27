@@ -3,7 +3,7 @@
 
   # 何も送らない（クライアントも作らない）。読み取り専用の起動でも動く（desired は無くてよい）
   python3 tools/ik_move_run.py --dry-run --goal 0.200 0.000 0.060
-  # 実機: 開始の確認 → 計画 → 計画の表示 → 送信の確認（それぞれ Enter。30 秒で時間切れ）
+  # 実機: 開始の確認 → 計画 → 計画の表示 → 送信の確認（それぞれ [y/N]。時間切れは無い）
   python3 tools/ik_move_run.py --goal 0.200 0.000 0.060
   python3 tools/ik_move_run.py --offset 0.03 0 0
   python3 tools/ik_move_run.py --joints-deg 0 -22 30 83 0
@@ -16,7 +16,7 @@
 - 動かすのは MoveIt が計画した軌道だけ。検査（目標・軌道の最初の点と最後の点・速さ・長さ・全点の関節範囲と床・
   移動量の上限）に通ったものを /execute_trajectory で実行する。Scaling は 0.1 固定（引数なし）。--yes は無い。
 - 送る直前に毎回: 入力の読み直し、測った位置と desired が計画のときから動いていないこと、他のアクションの
-  アクティブなゴール、目標と軌道の再検査。確認は 2 回（開始、送信）で、待ちは各 30 秒。
+  アクティブなゴール、目標と軌道の再検査。確認は 2 回（開始、送信）で、y・yes だけが yes。時間切れは無い。
 - ゴールをキャンセルしない。Ctrl-C は何も送らず、何も取り消さず、終了する（終了コード 130）。進行中の
   ゴールは軌道の最後まで進む（約 6 秒まで）。急ぐときは、腕を支えて launch を止めるか 12 V を切る
   （腕が落ちる。docs/manual/stop_procedures.md の 0 章）。
@@ -127,9 +127,9 @@ class RunNode(Node):
             return None
         return os.read(sys.stdin.fileno(), 4096).decode(errors='replace')
 
-    def confirm(self, text, timeout):
+    def confirm(self, text):
         print(text, flush=True)
-        return sr.confirm_answer(self._reader, self._poll, time.monotonic, timeout)
+        return sr.confirm_answer(self._reader, self._poll)
 
     def say(self, text):
         print(text, flush=True)

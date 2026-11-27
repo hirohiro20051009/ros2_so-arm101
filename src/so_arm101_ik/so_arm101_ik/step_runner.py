@@ -57,7 +57,6 @@ ROUTES = ('direct', 'moveit')
 # Inputs and waiting (docs 7.14.2, 7.14.3). Values marked (guess) have no measurement behind them.
 MAX_AGE = 0.3  # s, age of an input (guess)
 INPUT_WAIT = 5.0  # s, wait for the first inputs (send_joint_delta.py)
-CONFIRM_TIMEOUT = 30.0  # s, wait for the Enter of the user
 STOP_TOL = 0.003  # rad, command A of servo_real_check.md
 STOP_INTERVAL = 0.6  # s, command A
 SETTLE_MIN = 1.5  # s, so101_diffik.py (old code)
@@ -460,26 +459,23 @@ class LineReader:
         if '\n' in self._buffer or (self.eof and self._buffer):
             line, _, self._buffer = self._buffer.partition('\n')
             answer = line.strip().lower()
-            return 'yes' if answer in ('', 'y', 'yes') else 'no'
+            return 'yes' if answer in ('y', 'yes') else 'no'
         if self.eof:
             return 'no'
         return None
 
 
-def confirm_answer(reader, poll, now, timeout=CONFIRM_TIMEOUT):
+def confirm_answer(reader, poll):
     """
-    Wait for one answer: 'yes' (an empty line, y, yes), 'no' (anything else, EOF) or 'timeout'.
+    Wait for one answer, without a time limit: 'yes' (y or yes) or 'no' (anything else, EOF).
 
     poll() returns the text that arrived (str), '' at the end of the input, or None if nothing
     has arrived yet; it may wait a little. Nothing is ever sent by this function.
     """
-    end = now() + timeout
     while True:
         answer = reader.take()
         if answer is not None:
             return answer
-        if now() >= end:
-            return 'timeout'
         chunk = poll()
         if chunk is not None:
             reader.feed(chunk)
@@ -543,7 +539,7 @@ class StepLoop:
     Run "move, stop, measure" with DiffMode, one step at a time (docs 7.14.2).
 
     io: now(), wait(seconds), read_inputs() -> Inputs, other_active_goals() -> list of text,
-    confirm(text, timeout) -> 'yes' / 'no' / 'timeout' (KeyboardInterrupt for Ctrl-C), say(text),
+    confirm(text) -> 'yes' / 'no' (KeyboardInterrupt for Ctrl-C), say(text),
     log_row(dict). sender: prepare(q_cmd, q_desired, q_meas) -> Prepared and
     execute(prepared) -> ExecResult. Nothing is ever cancelled.
     """
@@ -613,7 +609,7 @@ class StepLoop:
                 raise _Stop('NOT_SETTLED', 'the arm did not stop within %.1f s' % SETTLE_TIMEOUT)
 
     def _confirm(self, text):
-        answer = self.io.confirm(text, CONFIRM_TIMEOUT)
+        answer = self.io.confirm(text)
         if answer != 'yes':
             raise _Stop('NOT_CONFIRMED', 'answer: %s (nothing was sent)' % answer)
 
@@ -654,7 +650,7 @@ class StepLoop:
             _text(q_desired), _text(ik.fk(q_desired)[0]), _text(self.goal), state.branch))
         if self.dry_run:
             return self._dry_run(q_meas)
-        self._confirm('Start from this state? [Enter = yes, n = no]')
+        self._confirm('Start from this state? [y/N]')
         while True:
             self._check_run_time(t0)
             q_meas = self._one_step(q_meas)
@@ -694,7 +690,7 @@ class StepLoop:
             raise _Stop('REFUSED', str(sug.reason))
         if sug.status is Status.HOLD:
             self._say('HOLD %s limits=%s: nothing to send' % (sug.reason, ','.join(sug.limits)))
-            self._confirm('HOLD: nothing is sent. Try again? [Enter = yes, n = end]')
+            self._confirm('HOLD: nothing is sent. Try again? [y/N]')
             return q_meas
         q_prev = mode.state.q_cmd.copy()
         res = mode.step(sug.delta, q_meas, sug.requested_norm)
@@ -704,14 +700,14 @@ class StepLoop:
             raise _Stop('REFUSED', '%s %s' % (res.reason, res.detail))
         if res.status is Status.HOLD:
             self._say('HOLD %s: nothing to send' % res.reason)
-            self._confirm('HOLD: nothing is sent. Try again? [Enter = yes, n = end]')
+            self._confirm('HOLD: nothing is sent. Try again? [y/N]')
             return q_meas
         state = mode.state
         # Confirmation: always for the first step and for AT_LIMIT; otherwise unless --auto.
         if self.sent == 0 or self.auto_left is None or self.auto_left <= 0 \
                 or res.status is Status.AT_LIMIT:
             self._say(self._table(q_meas, q_prev, res, state))
-            self._confirm('Send this command? [Enter = yes, n = end]')
+            self._confirm('Send this command? [y/N]')
         else:
             self.auto_left -= 1
             self._say('AUTO ' + self._table(q_meas, q_prev, res, state))

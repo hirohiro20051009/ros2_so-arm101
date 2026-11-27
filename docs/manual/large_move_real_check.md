@@ -29,7 +29,7 @@
 - **Servo は削除済み**（`8dc64f2`）。`servo_real_check.md` の止め方 S1〜S4 は Servo 用で、**使えない。腕を止める手段は S5 と S6 だけ**（下の「止め方」）。
 - **CSV は上書きされる**（`--csv` は `'w'` で開く）。**同名のファイルが無いことを、毎回 `ls` で確かめる**（下の各段）。
 - `--dry-run` は何も送らず、計画もせず、CSV も作らない。読み取り専用の起動でも動く（desired が無くてよい）。
-- 確認は 2 回（開始、送信）。各 30 秒で、無入力だと送らずに終わる（`NOT_CONFIRMED`）。
+- 確認は 2 回（開始、送信）。`[y/N]` で、`y` か `yes` と Enter だけが「する」（Enter だけは「しない」）。時間切れは無い（`NOT_CONFIRMED` は、`y` 以外の答えか入力の終わりのとき）。
 - 実行（`ExecuteTrajectory`）は **Scaling 0.1 固定**。引数で変えられない（`--yes`・scaling の引数は無い）。
 
 ## ユーザーがすること（最初に 1 回）
@@ -60,7 +60,7 @@
 
 | 状況 | 何が止まるか | 操作 |
 |---|---|---|
-| **確認の画面**（`Start from this state?`、`Send this trajectory?`） | **何も送らずに終わる**（腕は動いていない） | `n` と Enter、または Ctrl-C（終了コード 2 または 130）。30 秒の無入力でも `NOT_CONFIRMED` |
+| **確認の画面**（`Start from this state?`、`Send this trajectory?`） | **何も送らずに終わる**（腕は動いていない） | `n` と Enter、Enter だけ、または Ctrl-C（終了コード 2 または 130）。`y` 以外の答えは `NOT_CONFIRMED` |
 | 計画の最中（確認の後、実行の前） | 何も動いていない。計画は捨てられる | Ctrl-C（130） |
 | **送った後**（`ExecuteTrajectory` の実行中） | **道具の Ctrl-C は腕を止めない。** 道具は終わるが、進行中のゴールは軌道の最後まで進む（モックで確認。16.6 の d: kill の後も reference が約 3 秒動き続け、`SUCCEEDED` で終わった） | 道具の Ctrl-C は、何も送らず、何も取り消さず、終了コード 130 で終わるだけ |
 | **腕を止めたいとき** | S5（launch の端末で Ctrl-C を 1 回。**トルク OFF で腕が落ちる**。腕を支える）、S6（12 V を切る。最後の手段。条件は `docs/records/servo_real_check.md` の「止め方の表」の下の「12 V を切る条件」） | これだけ |
@@ -150,12 +150,12 @@ python3 -u tools/ik_move_run.py --goal 0.200 0.000 0.060 --pitch-deg -91.0 --rol
   | tee -i ~/so_arm101_check/large_<日付>_M/M2.log; echo "exit=${PIPESTATUS[0]}"
 ```
 
-手順: ① 開始の確認（`GOAL` の表: `q_goal`、`dq`、`windup before`）を読んで Enter。② 計画の行（`PLAN OK`、長さ 約 3 秒、`first vs desired`・`first vs meas`、`last vs goal`、`lowest z`）を読む。**`PLAN REFUSED` なら何も動かない**（理由を報告）。③ **腕を支え、12 V の近くに手を置いて**、送信の確認で Enter。約 3 秒動き、止まるのを待つ（整定の待ちは 1.5〜8 秒）。④ `ARRIVAL` の表を読む。
+手順: ① 開始の確認（`GOAL` の表: `q_goal`、`dq`、`windup before`）を読んで `y` と Enter。② 計画の行（`PLAN OK`、長さ 約 3 秒、`first vs desired`・`first vs meas`、`last vs goal`、`lowest z`）を読む。**`PLAN REFUSED` なら何も動かない**（理由を報告）。③ **腕を支え、12 V の近くに手を置いて**、送信の確認で `y` と Enter。約 3 秒動き、止まるのを待つ（整定の待ちは 1.5〜8 秒）。④ `ARRIVAL` の表を読む。
 
 - **見るもの**: 到達の表（関節ごとの差、先端の mm）、`desired − q_meas`（手前止まり）、`last vs goal`（0.001 以内）。`first vs desired`（手前止まりが残っていれば 0 でない。0.06 以内）。
 - **合格**: `REACHED`（10 mm 以内、終了コード 0）、先端 z ≥ 0.045 m、`FAULT`・WARN・異音なし。CSV が 1 行。
 - **`SHORT`（終了コード 4）**: 失敗ではない。値を記録して報告する。**続けて M3' に進む前に、手前止まりの大きさ（`stuck`）を見る**（0.05 rad を超えるなら、報告して指示を待つ。**この 0.05 rad は新しく決めた推測の値**で、`NOT_SETTLED`（desired と測定の差が 0.06 rad 超で拒否）より手前で止めるためのもの。観察では 0.040〜0.053 rad で動く、0.032 rad 以下では動かない。7.16.4 の 1）。
-- **拒否・停止**: `START_REFUSED`（3）・`PLAN_REFUSED`・`ARM_MOVED`・`OTHER_GOAL`・`NOT_SETTLED` は、再試行しない。理由を報告する。`NOT_CONFIRMED`（30 秒の無入力）は何も送られていない。同じコマンドを、**CSV の名前を変えて**（`M2_2.csv`・`M2_2.log`。`ls` で確認）再実行してよい。
+- **拒否・停止**: `START_REFUSED`（3）・`PLAN_REFUSED`・`ARM_MOVED`・`OTHER_GOAL`・`NOT_SETTLED` は、再試行しない。理由を報告する。`NOT_CONFIRMED`（`y` 以外の答え、または入力の終わり）は何も送られていない。同じコマンドを、**CSV の名前を変えて**（`M2_2.csv`・`M2_2.log`。`ls` で確認）再実行してよい。
 
 **T へ戻す（`--joints-deg 0 -22 30 83 0`）**:
 

@@ -188,7 +188,7 @@ ls $D/c_to_t_dry.log
 python3 -u tools/ik_move_run.py --joints-deg 0 -22 30 83 0 --dry-run 2>&1 | tee -i $D/c_to_t_dry.log; rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia $D/c_to_t_dry.log
 ```
 
-`DRY_RUN` と `exit=0` を見てから、別に実行する（腕を支える。確認が 2 回ある: `Start from this state?` と `Send this trajectory?`。それぞれ 30 秒以内に答える）:
+`DRY_RUN` と `exit=0` を見てから、別に実行する（腕を支える。確認が 2 回ある: `Start from this state?` と `Send this trajectory?`。それぞれ `y` と Enter で答える。Enter だけは「しない」。時間切れは無い）:
 
 ```bash
 ls $D/c_to_t_move.log $D/c_to_t_move.csv
@@ -206,7 +206,7 @@ ls $D/s2_coarse.log
 python3 -u tools/camera_auto_run.py coarse --session $D 2>&1 | tee -i $D/s2_coarse.log; rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia $D/s2_coarse.log
 ```
 
-腕を支え、AC アダプタの近くに片手。承認の画面で、**一覧を見てから** Enter（1 回）。**最初の行は `mid_C1`、最後の行（`home`）が T。`TCP z` がすべて 58 以上。**
+腕を支え、AC アダプタの近くに片手。承認の画面で、**一覧を見てから** `y` と Enter（1 回）。**最初の行は `mid_C1`、最後の行（`home`）が T。`TCP z` がすべて 58 以上。**
 
 終わりの印: `move to C1 (coarse)` … `C1: recorded (1 seen)` の行が点ごとに出る。**`recorded (3 seen)` 以上**。最後に `move to home`（T へ戻る）と `rough camera position (base_link): [x, y, z]`。`C1: SHORT 11.2 mm accepted (every joint within 0.06 rad of the goal, …)` の行は正常（0.06 rad を超えたときだけ `STOP at …: SHORT`）。`R candidate 1/N: [..] deg` の下の `dry-run:` `run:` `then:` の 3 行の **`dry-run:` と `run:` の行（R の 5 つの角度）を控える**（5.4 で使う）。`ls $D` に `state.json`・`id0.csv`・`id0.csv.meta.yaml`。
 
@@ -293,7 +293,7 @@ ls $D/s6_auto.log
 python3 -u tools/camera_auto_run.py auto --skip-refused --session $D 2>&1 | tee -i $D/s6_auto.log; rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia $D/s6_auto.log
 ```
 
-- 承認の画面に `--skip-refused: on` が出ていること。一覧（pick・extra の点、最後は R → T → R）を見てから Enter。
+- 承認の画面に `--skip-refused: on` が出ていること。一覧（pick・extra の点、最後は R → T → R）を見てから `y` と Enter。
 - `--skip-refused` は、**`auto` だけ**に付く。点が `ik_move` に拒否された（何も送られていない）とき、**拒否を記録して、その点を飛ばして次へ進む**。飛ばせるのは、`START_REFUSED` の `BRANCH_SWITCH`・`MOVE_TIP_TOO_FAR`・`MOVE_JOINT_TOO_FAR` と、`PLAN_REFUSED` の `PATH_RANGE`・`PATH_FLOOR`・`DURATION` だけ。via・mid・home の拒否と、ほかの拒否は止まる。
 - 終わりの印: `move to P1 (pick)` … `P1: recorded` の行が点ごとに出る。`P1: SHORT … accepted` は正常。最後に R → T → R と動き、`r_drift R3 / R1: … mm (ok)` と `ID 1 height drift: … mm (ok)`。`summary: … stop none`。`done: N points picked. Next: tools/camera_offsets_fit_run.py …`、`exit=0`。**N が 7 以上、粗い点を含めて ID 0 が 11 点以上。**
 - `P7: REFUSED (skipped): … nothing was sent` と `the tag is not seen (skipped)` は、失敗ではない（数と理由を控える）。

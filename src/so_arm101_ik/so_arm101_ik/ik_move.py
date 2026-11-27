@@ -541,7 +541,7 @@ class MoveLoop:
     Plan, confirm, check again, execute, settle and judge: one large move.
 
     io: now(), wait(seconds), read_inputs() -> sr.Inputs, other_active_goals() -> list of text,
-    confirm(text, timeout) -> 'yes' / 'no' / 'timeout' (KeyboardInterrupt for Ctrl-C), say(text),
+    confirm(text) -> 'yes' / 'no' (KeyboardInterrupt for Ctrl-C), say(text),
     log_row(dict). sender: plan(q_goal, tolerance) -> PlanResult and execute(plan_result, seconds)
     -> sr.ExecResult. Nothing is ever cancelled.
     """
@@ -608,7 +608,7 @@ class MoveLoop:
                             'the arm did not stop within %.1f s' % sr.SETTLE_TIMEOUT)
 
     def _confirm(self, text):
-        answer = self.io.confirm(text, sr.CONFIRM_TIMEOUT)
+        answer = self.io.confirm(text)
         if answer != 'yes':
             raise _Stop('NOT_CONFIRMED', 'answer: %s (nothing was sent)' % answer)
 
@@ -675,8 +675,7 @@ class MoveLoop:
             self._say('DRY-RUN: the goal passes every check. Nothing was planned or sent.')
             return sr.RunResult(sr.EXIT_OK, 'DRY_RUN', None, 0)
         self.stage = 'confirm_start'
-        self._confirm('Start from this state? Plan the move (nothing moves yet). '
-                      '[Enter = yes, n = no]')
+        self._confirm('Start from this state? Plan the move (nothing moves yet). [y/N]')
         self.stage = 'plan'
         planned = self.sender.plan(plan.q_goal, self.moveit_tolerance)
         if not planned.ok:
@@ -707,7 +706,7 @@ class MoveLoop:
             raise _Stop('PLAN_REFUSED', 'nothing was executed (%s)' % ','.join(check.reasons),
                         codes=check.reasons)
         self.stage = 'confirm_send'
-        self._confirm('Send this trajectory? [Enter = yes, n = end]')
+        self._confirm('Send this trajectory? [y/N]')
         self._check_run_time(t0)
         self.stage = 'recheck'
         q_desired_n, q_meas_n = self._read()

@@ -175,7 +175,7 @@ def test_the_first_point_tolerances_are_the_decided_ones():
     assert sr.FIRST_POINT_DESIRED_TOL == 0.005 and sr.FIRST_POINT_MEAS_TOL == 0.01
     assert sr.MOVEIT_MAX_SPEED == 0.5 and sr.DIRECT_MAX_SPEED == 0.1
     assert sr.MOVEIT_MAX_SPEED < 0.75  # below L1 (max_joint_speed 0.75 rad/s)
-    assert sr.MOVEIT_SCALING == 0.1 and sr.CONFIRM_TIMEOUT == 30.0
+    assert sr.MOVEIT_SCALING == 0.1
     assert sr.ORIGIN_RADIUS == sr.ORIGIN_RADIUS_MAX == dm.HARD_MAX_DISTANCE == 0.05
 
 
@@ -295,17 +295,17 @@ class _Typing:
         return self.chunks.pop(0) if self.chunks else None
 
 
-def _ask(chunks, reader=None, timeout=30.0):
+def _ask(chunks, reader=None):
     typing = _Typing(chunks)
     reader = sr.LineReader() if reader is None else reader
-    return sr.confirm_answer(reader, typing.poll, typing.now, timeout), typing, reader
+    return sr.confirm_answer(reader, typing.poll), typing, reader
 
 
-def test_only_an_empty_line_or_yes_confirms():
-    for text in ('\n', 'y\n', 'yes\n', 'Y\n', ' YES \n'):
+def test_only_y_or_yes_confirms():
+    for text in ('y\n', 'yes\n', 'Y\n', ' YES \n'):
         assert _ask([text])[0] == 'yes', repr(text)
-    for text in ('n\n', 'no\n', 'x\n', 'hello\n', 'yess\n', '0\n', ' no\n'):
-        assert _ask([text])[0] == 'no', repr(text)  # anything but an empty line or yes: not sent
+    for text in ('\n', 'n\n', 'no\n', 'x\n', 'hello\n', 'yess\n', '0\n', ' no\n'):
+        assert _ask([text])[0] == 'no', repr(text)  # empty line or not y/yes: no
 
 
 def test_the_end_of_the_input_does_not_confirm():
@@ -314,28 +314,18 @@ def test_the_end_of_the_input_does_not_confirm():
     assert answer == 'no'
     reader = sr.LineReader()
     reader.feed('')
-    assert sr.confirm_answer(reader, lambda: None, lambda: 0.0) == 'no'  # at once, no waiting
+    assert sr.confirm_answer(reader, lambda: None) == 'no'  # at once, no waiting
     assert _ask(['y', ''])[0] == 'yes'  # the last line without a newline is still a line
 
 
-def test_no_answer_in_30_seconds_does_not_confirm():
-    answer, typing, _ = _ask([])
-    assert answer == 'timeout'
-    assert 29.9 <= typing.t <= 30.2  # it waited the 30 s of CONFIRM_TIMEOUT, not longer
-    assert _ask(['partial typing without an Enter'])[0] == 'timeout'
-    assert sr.CONFIRM_TIMEOUT == 30.0
-    assert _ask([], timeout=1.0)[1].t <= 1.1
-
-
-def test_one_enter_confirms_only_one_confirmation_even_when_lines_arrive_together():
+def test_one_line_confirms_only_one_confirmation_even_when_lines_arrive_together():
     reader = sr.LineReader()
-    typing = _Typing(['\n\n\n'])  # three Enter keys in one chunk (a pipe, or typing ahead)
-    first = sr.confirm_answer(reader, typing.poll, typing.now)
+    typing = _Typing(['y\ny\ny\n'])  # three lines in one chunk (a pipe, or typing ahead)
+    first = sr.confirm_answer(reader, typing.poll)
     assert first == 'yes'
     assert reader.take() == 'yes' and reader.take() == 'yes'  # the other two lines are still there
     assert reader.take() is None  # nothing left: the next confirmation has to wait
     reader = sr.LineReader()
-    reader.feed('\n')
-    assert sr.confirm_answer(reader, lambda: None, lambda: 0.0) == 'yes'
-    assert sr.confirm_answer(reader, lambda: None, iter([0.0, 31.0, 31.0, 31.0]).__next__,
-                             30.0) == 'timeout'  # the same single Enter does not answer twice
+    reader.feed('y\n')
+    assert sr.confirm_answer(reader, lambda: None) == 'yes'
+    assert reader.take() is None  # the same single line does not answer twice

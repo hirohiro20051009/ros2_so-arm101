@@ -13,8 +13,8 @@
 
 【実機を動かす。ユーザーだけが実行する（Claude Code は実機に対して実行しない）】
 - 送る直前に毎回: 入力の読み直しと古さ・測った位置が動いていないこと・desired と前回の指令の一致・他のアクションの
-  アクティブなゴール・verify_command をやり直す。Enter の待ちは 30 秒。--auto N は最初のステップのあと N ステップを
-  Enter なしで送る（AT_LIMIT と HOLD は Enter に戻る）。--yes は無い。
+  アクティブなゴール・verify_command をやり直す。確認は [y/N] で、時間切れは無い。--auto N は最初のステップのあと N ステップを
+  確認なしで送る（AT_LIMIT と HOLD は確認に戻る）。--yes は無い。
 - ゴールをキャンセルしない（キャンセルは測った位置で保持して垂れる）。Ctrl-C は何も送らず、何も取り消さず、終了する
   （終了コード 130。進行中のゴールは指令まで進む）。急ぐときは、腕を支えて launch を止めるか 12 V を切る
   （腕が落ちる。docs/manual/stop_procedures.md の 0 章）。
@@ -125,9 +125,9 @@ class RunNode(Node):
             return None
         return os.read(sys.stdin.fileno(), 4096).decode(errors='replace')
 
-    def confirm(self, text, timeout):
+    def confirm(self, text):
         print(text, flush=True)
-        return sr.confirm_answer(self._reader, self._poll, time.monotonic, timeout)
+        return sr.confirm_answer(self._reader, self._poll)
 
     def say(self, text):
         self.said.append(text)

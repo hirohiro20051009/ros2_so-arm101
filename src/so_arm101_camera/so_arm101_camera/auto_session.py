@@ -591,7 +591,7 @@ class ConfirmGate:
         self.refused_legs.append(index)
         return True
 
-    def confirm(self, text, timeout):
+    def confirm(self, text):
         if self.armed > 0:
             self.armed -= 1
             return 'yes'

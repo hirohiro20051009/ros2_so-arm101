@@ -6,7 +6,7 @@
 
 【実機を動かす。ユーザーだけが実行する】腕は /joint_states の現在位置から始まり、他の関節は現在位置のまま。
 安全のため: |delta| は既定で 0.5 rad まで、速度（|delta|/seconds）は 0.1 rad/s まで。超える指定は拒否する
-（--allow-fast で速度だけ緩められる。0.3 rad/s が上限）。送る前に目標を表示して、Enter を待つ。
+（--allow-fast で速度だけ緩められる。0.3 rad/s が上限）。送る前に目標を表示して、[y/N] を待つ（y・yes だけが送る）。
 arm の 5 関節は /arm_controller/follow_joint_trajectory、gripper は /gripper_controller/gripper_cmd。
 """
 import argparse
@@ -59,7 +59,12 @@ def main():
     print(f'{args.joint}: {cur:+.4f} -> {target:+.4f} rad over {args.seconds:.1f} s '
           f'({abs(args.delta) / args.seconds:.3f} rad/s)')
     if not args.yes:
-        input('Support the arm and keep a hand near the servo power. Press Enter to send (Ctrl-C to cancel) ')
+        try:
+            answer = input('Support the arm and keep a hand near the servo power. Send? [y/N] ')
+        except EOFError:
+            answer = ''
+        if answer.strip().lower() not in ('y', 'yes'):
+            sys.exit('not sent (the answer was not y or yes)')
 
     if args.joint == GRIPPER:
         client = ActionClient(node, GripperCommand, '/gripper_controller/gripper_cmd')

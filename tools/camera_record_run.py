@@ -140,9 +140,8 @@ class RunNode(Node):
         return os.read(sys.stdin.fileno(), 4096).decode(errors='replace')
 
     def confirm(self, text):
-        print(text + ' (Enter = yes, anything else = no)', flush=True)
-        answer = sr.confirm_answer(self._reader, self._poll_stdin, time.monotonic,
-                                   sr.CONFIRM_TIMEOUT)
+        print(text + ' [y/N]', flush=True)
+        answer = sr.confirm_answer(self._reader, self._poll_stdin)
         return answer == 'yes'
 
     def wall_time(self):
