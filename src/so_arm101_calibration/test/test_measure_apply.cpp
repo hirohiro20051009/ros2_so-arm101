@@ -619,7 +619,9 @@ TEST(Apply, RefusesAnInvalidOrIncompleteMeasurementAndABackupThatCannotRestore)
   n.m.joints[0].new_center = 2020;
   n.m.joints[0].actual_min = 2000 - 2047 + n.m.joints[0].actual_center;
   n.m.joints[0].actual_max = n.m.joints[0].actual_min + 40;
-  EXPECT_EQ(n.run(n.args()), kExitInput);
+  std::string n_text;
+  EXPECT_EQ(n.run(n.args(), &n_text), kExitInput) << n_text;
+  EXPECT_NE(n_text.find("min >= max"), std::string::npos) << n_text;
   ApplyRig u;
   u.m.joints.erase(u.m.joints.begin() + 4);
   EXPECT_EQ(u.run(u.args()), kExitInput);

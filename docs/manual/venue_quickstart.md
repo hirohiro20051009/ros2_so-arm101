@@ -139,7 +139,7 @@ ros2 launch so_arm101_bringup bringup.launch.py mock:=false read_only:=false tor
   | tee -i $D/a_arm_launch.log; rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia $D/a_arm_launch.log
 ```
 
-**トルク ON の直後の引き戻し（正常）:** 折りたたみ姿勢は、縮めた範囲（校正の apply が書く、端から 20 tick 内側）の外にあることがある。そのとき、トルク ON の直後に、関節が端の内側へ 1〜2° 程度引き戻される。**正常**。
+**トルク ON の直後の引き戻し（正常）:** 折りたたみ姿勢は、縮めた範囲（校正の apply が書く、端から 20 tick 内側）の外にあることがある。そのとき、トルク ON の直後に、関節が端の内側へ 1〜2° 程度引き戻される。**正常**。引き戻しでは、ログは出ない。
 
 起動できた印: `initialized: port=/dev/ttyACM0 calibration=…/follower_calibration.yaml`（`serial_port:=` を付けたときは、付けたポート）、`write mode active: torque ON, Lock=1, …`、`Configured and activated` が 3 つ（`arm_controller`・`joint_state_broadcaster`・`gripper_controller`）。`read failed`・`step limit`・`clamp: '`・`FAULT`・`COMMUNICATION LOST` が出ていないこと（RViz の窓も開く。`ERROR` のうち、octomap の `No 3D sensor plugin(s)` と、rviz の `/recognize_objects not available` は、いつも出る）。
 

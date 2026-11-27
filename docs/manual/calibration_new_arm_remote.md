@@ -142,7 +142,7 @@ ros2 run so_arm101_calibration so_arm101_calib apply --port $PORT --calibration 
   --write --eeprom-wait-ms 50 2>&1 | tee -i $CAL/calib_new_apply.log; echo "exit=${PIPESTATUS[0]}"
 ```
 - 確認の行は「EEPROM に書き込む。続けるなら WRITE-EEPROM と入力して Enter:」（`main.cpp` の apply の確認（`kConfirmText` を入力させる行））。Enter だけでは何も書かれない。
-- 合格: 全関節が `[新]`。各 `Lock: 1`。`OK: 測定ファイルの値を書き、読み戻しと Lock=1 を確認した`。`yaml を更新した: …`。`exit=0`。
+- 合格: 全関節が `[新]`。各 `Lock: 1`。`OK: apply が書く値（gripper 以外の Min/Max は縮めた値）を書き、読み戻しと Lock=1 を確認した`。`yaml を更新した: …`。`exit=0`。
 - exit が 0 以外なら、その場で止めて**ログ全文を報告**し、launch は起動しない:
   - 1: 全関節が元の値に戻った。
   - 2: 一部が新または不明のまま。表示された `restore --backup … --write` で戻す。`Lock=1 を確認できない` と出たら、サーボの外部電源を入れ直す（USB はつないだまま）。
