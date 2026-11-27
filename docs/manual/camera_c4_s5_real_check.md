@@ -69,7 +69,7 @@ source ~/ros2_so-arm101/scripts/so_arm101_env.sh
 cd ~/ros2_so-arm101
 ```
 
-`so_arm101_env.sh` は、ROS 2 の source・install の source・`RMW_IMPLEMENTATION=rmw_cyclonedds_cpp`・校正 yaml の指定（環境変数 `SO_ARM101_CALIBRATION_FILE`）をまとめる。**全部の端末（A〜D）で、これを source する。** 最後の行（`SO_ARM101_CALIBRATION_FILE …`）が、**使う yaml**: 別の腕なら、別の腕の校正で作ったコピー（`$HOME/so_arm101_check/follower_calibration_new_arm.yaml`）が見つかったと出る。「未設定（install 側）」と出たら、この開発用の腕の yaml が使われる。**別の腕で「未設定」と出たら、始めない**。launch の `calibration_file:=`・道具の `--calibration-yaml` は付けない（付けた引数は環境変数より優先され、端末ごとに食い違う元になる）。
+`so_arm101_env.sh` は、ROS 2 の source・install の source・`RMW_IMPLEMENTATION=rmw_cyclonedds_cpp` をまとめる。校正 yaml は、`src/so_arm101_hardware/config/follower_calibration.yaml`（`--symlink-install` で、install 側がこのファイルへのリンク）を使う。このスクリプトは校正 yaml を自動では選ばない。**全部の端末（A〜D）で、これを source する。** 環境変数 `SO_ARM101_CALIBRATION_FILE` を自分で設定してあると、最後の行にそのパスが出る（出ないのが普通。出たら、意図したものか確かめる）。**別の腕では、先に `calibration_new_arm_remote.md` で `src/` の yaml を書き換えてあること**（`git diff` で差分がある）。launch の `calibration_file:=`・道具の `--calibration-yaml` は付けない（付けた引数は環境変数より優先され、端末ごとに食い違う元になる）。
 
 ### 端末の割り当て
 

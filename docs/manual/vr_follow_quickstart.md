@@ -57,7 +57,7 @@ ros2 launch so_arm101_bringup bringup.launch.py mock:=false read_only:=false tor
 ros2 launch so_arm101_bringup bringup.launch.py mock:=true
 ```
 
-- `calibration_file:=` は、**別の腕では `docs/manual/calibration_new_arm_remote.md` で作ったコピー（`$HOME/so_arm101_check/follower_calibration_new_arm.yaml`）を指定する。開発用の腕では省略できる**（省略するとリポジトリの yaml が使われる）。別の腕で省略すると、リポジトリの yaml（開発用の腕のもの）が使われ、書き込みモードは起動を拒否する。
+- `calibration_file:=` は、**普通は省略する**（省略すると install 側の yaml が使われる。`--symlink-install` で build してあれば、これは `src/so_arm101_hardware/config/follower_calibration.yaml` へのリンク）。**別の腕では、先に `docs/manual/calibration_new_arm_remote.md` で、その `src/` の yaml をこの腕の値に書き換えておく。** 書き換えていない別の腕では、開発用の腕の値のままで、書き込みモードは起動を拒否する。
 - **引数のパスに `~` を使わない（`$HOME` か絶対パスを使う。`:=` の後ろの `~` は展開されない）。** `calibration_file:=~/…` と書くと、ドライバに `~` のまま渡り、`cannot read calibration '~/…'; bad file` で起動に失敗する。
 - `read_only:=true`（既定）の実機は、サーボに書かない（腕は動かない。指令は進むが測定は動かない）。
 - bringup は、**俯瞰カメラを起動しない**（`so_arm101_camera` は別。ここでは使わない）。

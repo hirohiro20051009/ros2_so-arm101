@@ -5,13 +5,13 @@
 
 ## 前提と、この手順の約束
 - **別の PC で、別の腕**を校正する。腕の EEPROM には **LeRobot の校正値**が入っている。それを、このリポジトリの校正ツール（`so_arm101_calib`）で校正し直す。
-- **git 管理のファイル（`src/` の yaml を含む）は、この手順では一切変えない。** yaml は、その腕専用のコピー（`$D/follower_calibration_new_arm.yaml`）を作って、そのコピーだけを書き換える。
+- **この手順では、リポジトリで追跡している `src/so_arm101_hardware/config/follower_calibration.yaml` を、この腕の値に書き換える**（`apply` が書く。コピーは作らない）。書き換えたら `git diff` で差分を確かめる。別の PC で pull したときは、先に自分の変更を `git stash` で退避してから pull し、校正をやり直す。
 - **リポジトリの yaml・手順書（`docs/records/so_arm101_calibration_check.md` など）にある、開発用の腕の値は、合否に使わない。** 次のものが該当する: `pan 135 / 743 / 3452…` などの EEPROM の期待値、測定中の表の「あと N」（前回の端まで）、`compare` の「今の yaml との差」「zero_shift」の表。別の腕では違って当然。
 - 実行するのは作業者だけ。**止め方は Ctrl-C だけ**（`kill -9`・`pkill`・`killall` は使わない）。`ros2 daemon` は触らない（stop も start もしない）。`ros2 node list` には必ず `--no-daemon` を付ける。
 - **引数のパスに `~` を使わない（`$HOME` か絶対パスを使う。`:=` の後ろの `~` は展開されない）。** `calibration_file:=~/…` と書くと、ドライバに `~` のまま渡り、`cannot read calibration '~/…'; bad file` で起動に失敗する。この手順のコマンドは `$D`・`$YAML` などの変数を使う（シェルが展開するので問題ない）。
 - 想定外の表示が出たら、そこで止めて、ログを貼って報告する。次の手順には進まない。
 - コマンドの `exit=` は、パイプ（`| tee`）の直後の同じ行で読む。`$?` は使わない（`tee` の値になる）。
-- 端末は**新しい端末で、conda を activate していない状態**で。新しい端末を開くたびに、0 章の「毎回の変数」を実行する（`cp` はもう実行しない）。
+- 端末は**新しい端末で、conda を activate していない状態**で。新しい端末を開くたびに、0 章の「毎回の変数」を実行する。
 
 ### 終わった後の連絡事項（依頼者へ）
 次をすべて送る:
@@ -19,41 +19,35 @@
 2. **ログのファイル名**（すべて `$D` = `$HOME/so_arm101_check/` の中）: `calib_new_backup.log`、`calib_new_restore_dry.log`、`calib_new_measure_1.log`、`calib_new_measure_2.log`、`calib_new_compare.log`、`calib_new_apply_dry.log`、`calib_new_apply.log`、`calib_new_readonly.log`。
 3. **`compare` の「最大の差」の行**（`calib_new_compare.log` にある）。
 4. **起動の `[diag]` の行**（8 章の `grep` の出力そのまま。`servo settings vs reference` の行も含む）。
-5. ファイル 4 つ: `eeprom_backup_lerobot_orig.json`、`measure_new_1.json`、`measure_new_2.json`、`follower_calibration_new_arm.yaml`。
+5. `git -C $WS diff -- src/so_arm101_hardware/config/follower_calibration.yaml` の出力（6 章の apply の後）と、ファイル 3 つ: `eeprom_backup_lerobot_orig.json`、`measure_new_1.json`、`measure_new_2.json`。
 6. 手順の途中で気づいたこと（押し切れたか、表示の見にくさ、想定外の表示）。
 
-## 0. 変数と、この腕専用の yaml のコピー
+## 0. 変数（校正 yaml は `src/` の 1 つ。コピーは作らない）
 ```bash
 export WS=<ワークスペースのパス 例: ~/ros2_so-arm101>
 export PORT=<シリアルポート 例: /dev/ttyACM0>
 export D=~/so_arm101_check
 mkdir -p $D
 ```
-- `--port` の既定は /dev/ttyACM0（`main.cpp:240`）。
+- `--port` の既定は /dev/ttyACM0（`main.cpp` の `--port` の既定値）。
 
-**コピーが既にないかを確認する（単独で実行する）:**
+**校正 yaml は、`src/` の 1 つだけを使う:**
 ```bash
-ls $D/follower_calibration_new_arm.yaml
-```
-- `No such file or directory` と出たら（まだ無い）→ 次の `cp` へ進む。
-- ファイルの名前がそのまま出たら（既にある）→ **ここで止めて報告する。上書きしない。**
-
-**無いことを確認してから、コピーを作る:**
-```bash
-cp $WS/src/so_arm101_hardware/config/follower_calibration.yaml $D/follower_calibration_new_arm.yaml
-export YAML=$D/follower_calibration_new_arm.yaml
+export YAML=$WS/src/so_arm101_hardware/config/follower_calibration.yaml
 ls -l $YAML
+git -C $WS status --short
 ```
-- 以後、**すべてのコマンドの `--calibration` と、launch の `calibration_file:=` に `$YAML`（コピー）を渡す。**
-- **別の方法（引数を付け忘れない）**: `export SO_ARM101_CALIBRATION_FILE=$YAML` を先にしておくと、`so_arm101_calib` の `--calibration`・launch の `calibration_file:=`・カメラの道具の `--calibration-yaml` を省略したとき、同じ値が読まれる（引数を付ければ引数が優先）。`scripts/so_arm101_env.sh` は、コピーが `$HOME/so_arm101_check/follower_calibration_new_arm.yaml` にあれば、これを自動でする。設定した値のファイルが無いときは、install 側に戻らず拒否する。
-- `--calibration` を付けないと、`so_arm101_calib` は install 側の yaml（リポジトリの yaml のコピーまたはリンク。`main.cpp:148-150`）を読み、`apply` はそれを書き換える。**付け忘れない。**
+- `git status --short` が**空**（変更が無い）こと。変更があれば、ここで止めて報告する。
+- 以後、すべてのコマンドの `--calibration` と、launch の `calibration_file:=` に `$YAML` を渡す。
+- `--calibration` を付けなくても、`so_arm101_calib` は install 側の yaml を読む。`colcon build --symlink-install` で build してあれば、install 側は `src/` の同じファイルへのリンクなので、`apply` は `src/` の yaml を書き換える。
+- 環境変数 `SO_ARM101_CALIBRATION_FILE` は、設定していなければ使われない（`so_arm101_env.sh` は自分では設定しない）。設定してあるなら `unset SO_ARM101_CALIBRATION_FILE` する。
 
-**毎回の変数（新しい端末を開いたとき。`cp` は実行しない）:**
+**毎回の変数（新しい端末を開いたとき）:**
 ```bash
 export WS=<上と同じ>
 export PORT=<上と同じ>
 export D=~/so_arm101_check
-export YAML=$D/follower_calibration_new_arm.yaml
+export YAML=$WS/src/so_arm101_hardware/config/follower_calibration.yaml
 ```
 
 ## 1. 事前確認（読むだけ）
@@ -131,9 +125,9 @@ ros2 run so_arm101_calibration so_arm101_calib compare --calibration $YAML \
 - 「今の yaml との差」「zero_shift」の表は無視する（比べる相手が開発用の腕の値のため）。
 
 ## 5. コピーの zero_offset_deg は apply が 0 に戻す（この章の操作は無い）
-全関節を 1 回で書く `apply`（6 章）は、yaml の `zero_offset_deg` を**持ち越さず 0 に戻す**（キーを書かない。読み込みでは 0）。center が変わると、古い center との組だった補正値は意味を失うため。**コピー（`$YAML`）を手で編集する必要は無い。** 6 章の dry-run に `elbow_flex: zero_offset_deg -6.3 -> 0` の行が出る（コピーに補正値があるとき）。
+全関節を 1 回で書く `apply`（6 章）は、yaml の `zero_offset_deg` を**持ち越さず 0 に戻す**（キーを書かない。読み込みでは 0）。center が変わると、古い center との組だった補正値は意味を失うため。**yaml（`$YAML`）を手で編集する必要は無い。** 6 章の dry-run に `elbow_flex: zero_offset_deg -6.3 -> 0` の行が出る（yaml に補正値があるとき）。
 - `--joints` を付けた部分 apply は yaml を更新しないので、補正値はそのまま（0 に戻らない）。この手順では `--joints` を付けない。
-- 元の yaml（`src/` 側）には及ばない（`--calibration` で渡したコピーだけを更新する）。
+- 書き換わるのは `--calibration` で渡した `$YAML`（= `src/` の yaml）。
 - 省略した関節は 0 として読まれる（`docs/manual/vr_follow_quickstart.md` の「zero_offset_deg」）。
 
 ## 6. apply（6 関節を 1 回で書く）
@@ -144,10 +138,10 @@ ros2 run so_arm101_calibration so_arm101_calib apply --port $PORT --calibration 
   2>&1 | tee -i $D/calib_new_apply_dry.log; echo "exit=${PIPESTATUS[0]}"
 ```
 - `--measure` に渡す測定ファイルは、`measure_new_1.json` と `measure_new_2.json` のどちらか 1 つ。
-- 合格: `OK 全関節がバックアップと一致`。`書き込む値` が 6 関節ぶん（`今` は LeRobot の値）。`全関節を 1 回で書く。成功したら yaml を 1 回だけ更新する: ` の後ろのパスが **`$YAML`（コピー）**であること。`dry-run: 何も書いていない`。`exit=0`（`apply.cpp:245-299`）。
+- 合格: `OK 全関節がバックアップと一致`。`書き込む値` が 6 関節ぶん（`今` は LeRobot の値）。`全関節を 1 回で書く。成功したら yaml を 1 回だけ更新する: ` の後ろのパスが **`$YAML`（`src/` の yaml）**であること。`dry-run: 何も書いていない`。`exit=0`（`apply.cpp:245-299`）。
 - **パスが `src/` や `install/` の yaml になっていたら、書かずに止めて報告する。**
 - `--joints` は付けない（付けると yaml が更新されない）。
-- コピーに `zero_offset_deg` があれば、`== yaml の補正値を 0 に戻す` の節に `<関節>: zero_offset_deg <値> -> 0` の行が出る（5 章）。
+- yaml に `zero_offset_deg` があれば、`== yaml の補正値を 0 に戻す` の節に `<関節>: zero_offset_deg <値> -> 0` の行が出る（5 章）。
 
 **書き込み（確認文字列 `WRITE-EEPROM` を手で入力して Enter）:**
 ```bash
@@ -169,14 +163,14 @@ grep -n "zero_offset_deg\|kind: ros_calibrated\|applied_by" $YAML
 git -C $WS status --short
 ```
 - 1 つ目: `zero_offset_deg` の行が出ない（コメントだけ可）。`kind: ros_calibrated`。`applied_by: so_arm101_calib 0.2.0`。
-- 2 つ目: **`src/so_arm101_hardware/config/follower_calibration.yaml` が出ない**こと（git 管理のファイルを変えていない確認）。出たら報告する。
+- 2 つ目: `git status --short` に **`src/so_arm101_hardware/config/follower_calibration.yaml` だけ**が `M` で出る。ほかの `M` が出たら報告する。差分は `git -C $WS diff -- src/so_arm101_hardware/config/follower_calibration.yaml` で見る。
 
 ## 7. colcon build は不要
-**この手順では install の yaml を使わない**（すべてコピーの `$YAML` を `--calibration` と `calibration_file:=` で指定する）ので、`colcon build` は不要。
+**この手順では install の yaml を使わない**（すべて `$YAML` を `--calibration` と `calibration_file:=` で指定する）。ビルドは `colcon build --symlink-install` で行い（準備の手順）、`src/` の yaml を直せば、build し直さなくても install 側に反映される（install 側は src へのリンク。`src/` に新しいファイルが増えたときだけ build し直す）。
 `so_arm101_calib` 自体がこの PC でビルド済みであること（1 章の `ros2 pkg executables` に出ること）だけが前提。
 
 ## 8. 読み取り専用で起動 → [diag] の確認 → 停止
-**この腕で起動するときは、毎回 `calibration_file:=<コピーのパス>`（ここでは `calibration_file:=$YAML`）が要る。引数のパスに `~` を使わない（`$HOME` か絶対パスを使う。`:=` の後ろの `~` は展開されない）。** 付けないと、リポジトリの yaml（開発用の腕のもの）が使われる。読み取り専用では WARN のまま起動し、書き込みモード（`read_only:=false`）では起動を拒否する。
+**この腕で起動するときは、毎回 `calibration_file:=<yaml のパス>`（ここでは `calibration_file:=$YAML`）が要る。引数のパスに `~` を使わない（`$HOME` か絶対パスを使う。`:=` の後ろの `~` は展開されない）。** 付けなくても、install 側のリンクを通って同じ `src/` の yaml が使われる（引数を付けるほうが確実）。
 `read_only` の既定は true（`bringup.launch.py:145`）。トルクは入らず、腕は動かない。
 
 ```bash
@@ -218,7 +212,7 @@ ros2 run so_arm101_calibration so_arm101_calib restore --backup $D/eeprom_backup
   --write --eeprom-wait-ms 50 --port $PORT --calibration $YAML \
   2>&1 | tee -i $D/calib_new_revert.log; echo "exit=${PIPESTATUS[0]}"
 ```
-- `restore` は yaml を更新しない。戻した後、コピーの yaml は新しい値のままなので、EEPROM と食い違う。**戻した後は、このコピーを使って起動しない。**
+- `restore` は yaml を更新しない。戻した後、`src/` の yaml は新しい値のままなので、EEPROM と食い違う。**戻した後は、この yaml のまま起動しない。**（yaml を元に戻すなら `git checkout` ではなく、`git stash` 等で退避してから行う）
 - `restore` の dry-run が「全レジスタ同じ（書かない）」になるまで、書き込みモード（`read_only:=false`）の launch は起動しない。
 - 電源の入れ直しが要るときは、**サーボの外部電源だけ**を入れ直す（USB はつないだまま）。
 
