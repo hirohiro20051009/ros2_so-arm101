@@ -115,7 +115,7 @@ def test_ros2launch_option_arguments_are_accepted():
 def test_undeclared_argument_is_reported_with_the_declared_list():
     message = _declared_message(['bogus:=1'])
     assert 'bogus' in message
-    assert 'extrinsics_file, use_apriltag' in message
+    assert 'extrinsics_file, publish_extrinsics_tf, use_apriltag' in message
 
 
 def test_typo_gets_a_suggestion():
@@ -192,9 +192,10 @@ def test_unparsable_yaml_raises(tmp_path):
 
 # --- camera.launch.py -------------------------------------------------------------------------
 
-def _context(extrinsics_file, use_apriltag='false'):
+def _context(extrinsics_file, use_apriltag='false', publish_extrinsics_tf='true'):
     context = LaunchContext(argv=[])
     context.launch_configurations['use_apriltag'] = use_apriltag
+    context.launch_configurations['publish_extrinsics_tf'] = publish_extrinsics_tf
     context.launch_configurations['extrinsics_file'] = str(extrinsics_file)
     return context
 
@@ -317,11 +318,12 @@ def test_launch_stops_before_anything_starts_if_tags_yaml_is_not_valid(tmp_path,
     assert start.execute(_context(default.default_value[0].text, 'false')) is not None
 
 
-def test_launch_declares_only_the_two_arguments_and_calls_the_check():
+def test_launch_declares_only_the_three_arguments_and_calls_the_check():
     module = _load_launch()
     ld = module.generate_launch_description()
-    assert {a.name for a in ld.get_launch_arguments()} == {'use_apriltag', 'extrinsics_file'}
-    assert set(cc.DECLARED_ARGUMENTS) == {'use_apriltag', 'extrinsics_file'}
+    names = {'use_apriltag', 'extrinsics_file', 'publish_extrinsics_tf'}
+    assert {a.name for a in ld.get_launch_arguments()} == names
+    assert set(cc.DECLARED_ARGUMENTS) == names
     text = LAUNCH_FILE.read_text()
     assert 'cc.check_launch_arguments(' in text
     assert 'difflib' not in text  # the check is not copied into the launch file
@@ -486,3 +488,47 @@ def test_launch_calibration_ignores_other_files_and_reads_a_plain_path(tmp_path)
     assert cc.launch_calibration_paths(_line('/home/x/follower_calibration.yaml')) == [
         '/home/x/follower_calibration.yaml']
     assert cc.check_launch_calibration(tmp_path, mine)[0] == 'warn'
+
+
+# ------------------------------------------------------------------ publish_extrinsics_tf
+
+def _start_of_launch():
+    ld = _load_launch().generate_launch_description()
+    return ld, [e for e in ld.entities if isinstance(e, OpaqueFunction)][0]
+
+
+def test_publish_extrinsics_tf_defaults_to_true():
+    ld, _ = _start_of_launch()
+    default = [a for a in ld.get_launch_arguments() if a.name == 'publish_extrinsics_tf'][0]
+    assert default.default_value[0].text == 'true'
+
+
+def test_publish_extrinsics_tf_false_makes_no_tf_node_and_one_log_line(tmp_path):
+    _, start = _start_of_launch()
+    for use_apriltag in ('false', 'true'):
+        actions = start.execute(_context(_write(tmp_path, GOOD), use_apriltag, 'false'))
+        assert _tf_nodes(actions) == []
+        lines = [a for a in actions if isinstance(a, LogInfo)
+                 and 'publish_extrinsics_tf:=false' in ''.join(
+                     getattr(s, 'text', '') for s in a.msg)]
+        assert len(lines) == 1
+        text = ''.join(getattr(s, 'text', '') for s in lines[0].msg)
+        assert text == cc.extrinsics_tf_off_message() and 'is not read' in text
+
+
+def test_publish_extrinsics_tf_false_does_not_read_the_file(tmp_path):
+    _, start = _start_of_launch()
+    # a file that is not valid, and a missing one at an explicit path: no error, no TF
+    for path in (_write(tmp_path, {'translation_m': 1}, 'bad.yaml'), tmp_path / 'typo.yaml'):
+        assert _tf_nodes(start.execute(_context(path, 'false', 'false'))) == []
+    # with true the same two files are still errors (nothing changed for the default)
+    with pytest.raises(cc.ExtrinsicsError):
+        start.execute(_context(_write(tmp_path, {'translation_m': 1}, 'bad2.yaml')))
+    with pytest.raises(cc.ExtrinsicsError):
+        start.execute(_context(tmp_path / 'typo2.yaml'))
+
+
+def test_publish_extrinsics_tf_rejects_a_value_that_is_not_true_or_false(tmp_path):
+    _, start = _start_of_launch()
+    with pytest.raises(ValueError, match='publish_extrinsics_tf must be true or false'):
+        start.execute(_context(_write(tmp_path, GOOD), 'false', 'maybe'))

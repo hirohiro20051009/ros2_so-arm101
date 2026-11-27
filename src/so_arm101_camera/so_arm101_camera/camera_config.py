@@ -35,7 +35,7 @@ import yaml
 
 # Launch arguments declared by camera.launch.py (and nothing else: the arguments of rs_launch.py
 # are NOT declared here; the RealSense settings come from config/realsense.yaml).
-DECLARED_ARGUMENTS = ('use_apriltag', 'extrinsics_file')
+DECLARED_ARGUMENTS = ('use_apriltag', 'extrinsics_file', 'publish_extrinsics_tf')
 
 # Names added by "ros2 launch" itself (--launch-prefix / --launch-prefix-filter).
 ROS2LAUNCH_OPTION_ARGUMENTS = ('launch-prefix', 'launch-prefix-filter')
@@ -210,6 +210,12 @@ def plan_extrinsics_tf(path, default_path):
         return None
     translation, quaternion = load_extrinsics(path)
     return static_transform_arguments(translation, quaternion)
+
+
+def extrinsics_tf_off_message():
+    """Return the one log line for publish_extrinsics_tf:=false."""
+    return (f'publish_extrinsics_tf:=false: the TF {TF_PARENT_FRAME} to {TF_CHILD_FRAME} is not '
+            'published (extrinsics_file is not read)')
 
 
 def no_extrinsics_message(path):

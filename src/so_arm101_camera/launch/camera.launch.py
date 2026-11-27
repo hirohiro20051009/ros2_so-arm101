@@ -47,11 +47,14 @@ def _start(context, share):
     cc.check_launch_arguments(context.argv)
     use_apriltag = cc.parse_bool_argument(
         'use_apriltag', context.launch_configurations['use_apriltag'])
+    publish_tf = cc.parse_bool_argument(
+        'publish_extrinsics_tf', context.launch_configurations['publish_extrinsics_tf'])
     extrinsics_file = context.launch_configurations['extrinsics_file']
     tags = tg.load_tags(share / 'config' / 'tags.yaml') if use_apriltag else None
-    # Raises if the file is not valid, or if a non-default path does not exist.
-    tf_arguments = cc.plan_extrinsics_tf(
-        extrinsics_file, share / 'config' / 'camera_extrinsics.yaml')
+    # false: the file is not read at all (it is the camera position of another arm).
+    # Otherwise raises if the file is not valid, or if a non-default path does not exist.
+    tf_arguments = (cc.plan_extrinsics_tf(
+        extrinsics_file, share / 'config' / 'camera_extrinsics.yaml') if publish_tf else None)
     realsense_args = cc.realsense_launch_arguments(share / 'config' / 'realsense.yaml')
 
     rs_launch = (Path(get_package_share_directory('realsense2_camera'))
@@ -72,7 +75,9 @@ def _start(context, share):
             package='apriltag_ros', executable='apriltag_node', name='apriltag',
             output='screen', remappings=list(cc.APRILTAG_REMAPPINGS),
             parameters=[str(share / 'config' / 'apriltag.yaml'), tg.launch_parameters(tags)]))
-    if tf_arguments is None:
+    if not publish_tf:
+        actions.append(LogInfo(msg=cc.extrinsics_tf_off_message()))
+    elif tf_arguments is None:
         actions.append(LogInfo(msg=cc.no_extrinsics_message(extrinsics_file)))
     else:
         actions.append(Node(
@@ -90,5 +95,9 @@ def generate_launch_description():
             'extrinsics_file',
             default_value=str(share / 'config' / 'camera_extrinsics.yaml'),
             description='yaml of the base_link to camera_link transform (TF only if it exists)'),
+        DeclareLaunchArgument(
+            'publish_extrinsics_tf', default_value='true',
+            description='false: do not publish the TF base_link to camera_link (the camera '
+                        'position of another arm); extrinsics_file is then not read'),
         OpaqueFunction(function=_start, args=[share]),
     ])

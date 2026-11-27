@@ -4869,3 +4869,11 @@ push、画像の置き場所（`reference/` か `records/`）、クイックマ�
 - ログが無い・行が無い・ファイルが読めない・違うパスが混ざる: `WARNING calibration: …` で続ける。sha256 が違う: `refused:` で終了コード 2。行は `initialized:` を含む行の `calibration=(\S+) \[`（パスに空白があると取れない）。
 - 試験: `test_camera_config.py`（純関数 8 件）、`test_auto_session_static.py`（`main` の位置 2 件、実際に `main` を呼んで終了コード 2・何も作らない 1 件）。docs: S5 手順書、`exit_codes.md`、`warnings.md`、`check_warnings.py`。
 - 削除は無い（戻すためのコミットは不要）。
+
+## launch の引数 `publish_extrinsics_tf`: 家のカメラの位置の TF を切る（2026-11-27。HEAD 848914c の作業ツリー）
+- **足したもの**: `camera.launch.py` の引数 `publish_extrinsics_tf`（既定 `true`。今の動作は変わらない）と `camera_config.DECLARED_ARGUMENTS` の 3 つ目。`false` のときは `plan_extrinsics_tf` を呼ばず（`extrinsics_file` を読まない。壊れたファイルや無い path でも止まらない）、`static_transform_publisher` を作らず、`LogInfo` を 1 行出す（`publish_extrinsics_tf:=false: the TF base_link to camera_link is not published (extrinsics_file is not read)`）。`true`・`false` 以外の値は `parse_bool_argument` が `ValueError`（`use_apriltag` と同じ）。
+- **`false` で困るものが無いことの確認（grep）**: RViz の設定は `moveit_config/config/moveit.rviz` の 1 つで、Fixed Frame・Target Frame が `base_link`（カメラの frame は出ない）。URDF・xacro・SRDF にカメラの記述なし。`apriltag.yaml` に frame の指定なし（タグの frame は `tags.yaml`。`apriltag_node` が出す TF は optical → タグ）。`camera_auto_run.py`・`id1_placement.py` の `base_link` は FK と記録から計算した値で、TF は読まない。`camera_auto_run.py`・`camera_record_run.py` が TF から読むのは `camera_link` → optical（realsense が出す）と optical → タグだけ。
+- **この TF を読む道具（前の調べの訂正）**: `tools/camera_verify_run.py` が `lookup_transform(base_link, タグの frame)` で読む（`tfb_tag1_*` の列）。S5 の手順書（`docs/manual/`）には出ないので、S5 の流れには影響しない。`false` のときに使うと、TF が無く「読めない」になる。`vr_follow_node.py` が `base_link` への変換を読む frame に何が来るかは、未確認のまま（今は追わない）。
+- 手順書は S5 手順書に 1 行だけ（別の場所・別の腕では `publish_extrinsics_tf:=false`）。第三者が打つコマンドは、後のクイックマニュアルで書く。`docs/records/camera_real_check.md` の「引数が 2 つだけ」は、実施した版の記録なので変えていない。
+- 試験: `test_camera_config.py` に 4 件（既定 `true`、`false` で TF のノードが無く 1 行、`false` はファイルを読まない・`true` は今までどおり、不正な値の拒否。「2 つの引数」の試験を 3 つに直した。引数ごとの試験が 1 件増えて、合計 5 件）。
+- 削除は無い（戻すためのコミットは不要）。

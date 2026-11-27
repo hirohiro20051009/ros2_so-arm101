@@ -80,6 +80,8 @@ cd ~/ros2_so-arm101
 | C | `tools/camera_auto_run.py` と `tools/ik_move_run.py`（**同時に 2 つ起動しない**。両方が確認の入力を受ける） |
 | D | 確認のコマンド（`ls`・`ps`・`ros2 topic echo`・`sha256sum`・`tools/camera_offsets_fit_run.py`） |
 
+別の場所・別の腕では、端末 B の launch に `publish_extrinsics_tf:=false` を付ける（家のカメラの位置の TF `base_link` → `camera_link` を出さない。既定は `true`）。
+
 A と B の起動（`tee` でログを残す。`docs/records/camera_c2_real_check.md` と同じ）:
 
 ```bash

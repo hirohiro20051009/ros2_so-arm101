@@ -54,7 +54,7 @@
 
 ### 3.2 `camera.launch.py`
 
-`use_apriltag`（既定 `false`。`true` で `apriltag_node` も起動）、`extrinsics_file`（既定は `so_arm101_camera` の `config/camera_extrinsics.yaml`。**ファイルがあるときだけ TF を出す**）。使い方は `docs/manual/camera_c4_s5_real_check.md`。
+`use_apriltag`（既定 `false`。`true` で `apriltag_node` も起動）、`extrinsics_file`（既定は `so_arm101_camera` の `config/camera_extrinsics.yaml`。**ファイルがあるときだけ TF を出す**）。`publish_extrinsics_tf`（既定 `true`。`false` にすると、`base_link` → `camera_link` の TF を出さず、`extrinsics_file` も読まない。別の腕・別の場所で、家のカメラの位置を出さないために使う。起動のログに `publish_extrinsics_tf:=false: the TF base_link to camera_link is not published (extrinsics_file is not read)` の 1 行が出る）。使い方は `docs/manual/camera_c4_s5_real_check.md`。
 
 ### 3.3 `vr_follow.launch.py`（暫定）
 
@@ -82,7 +82,7 @@
 | ファイル | 外か | 書く道具・手順 | 注意 |
 |---|---|---|---|
 | `so_arm101_hardware/config/follower_calibration.yaml` | 外（腕ごとの校正） | `so_arm101_calib`（`docs/manual/calibration_new_arm_remote.md`） | **変えると、記録の identity（meta の `follower_calibration_sha256`）が変わる。** `zero_offset_deg`（`elbow_flex` = −6.3°）は**暫定**。決定は 7 章。根拠は、カメラ C2 の当てはめと、出発点の物差し。**2026-11-16〜17 の値で、`wrist_roll` のねじの修理前**。記録は `docs/records/zero_offset_apply_real_check.md`（段 b）、コメントは yaml の `zero_offset_deg` の行 |
-| `so_arm101_camera/config/camera_extrinsics.yaml`（と `.meta.yaml`） | 外 | `tools/camera_extrinsics_run.py` | **手で編集しない**（ファイルの先頭に書いてある）。**どのセッションの値かは、meta で確かめる**: `sha256sum camera_extrinsics.yaml` の値が meta の `extrinsics_sha256` と一致するか。一致すれば、meta の `created`・`tool`・`input`（CSV の sha256）・`joint_offsets.applied_deg`・`result` が、その値の記録。C2 の記録は `docs/records/camera_c2_real_check.md`。C4（S4・S5）の fit は反映していない（`docs/records/camera_c4_s5_results.md`） |
+| `so_arm101_camera/config/camera_extrinsics.yaml`（と `.meta.yaml`） | 外 | `tools/camera_extrinsics_run.py` | **手で編集しない**（ファイルの先頭に書いてある）。**家のカメラの位置。別の腕・別の場所では `publish_extrinsics_tf:=false` で TF を切る**。**どのセッションの値かは、meta で確かめる**: `sha256sum camera_extrinsics.yaml` の値が meta の `extrinsics_sha256` と一致するか。一致すれば、meta の `created`・`tool`・`input`（CSV の sha256）・`joint_offsets.applied_deg`・`result` が、その値の記録。C2 の記録は `docs/records/camera_c2_real_check.md`。C4（S4・S5）の fit は反映していない（`docs/records/camera_c4_s5_results.md`） |
 | `so_arm101_camera/config/tags.yaml` | 外 | 手（印刷した一辺） | **一辺は `tags.yaml` だけに書く**（`apriltag.yaml` には一辺も ID も無い） |
 | `so_arm101_camera/config/tag_mount.yaml` | 外 | 手（測定値） | `docs/manual/camera_c4_s5_real_check.md` |
 | `so_arm101_bringup/config/controllers.yaml` | 外（コントローラの設定。上流の値との差は `open_loop_control: true` の 1 項目） | 手 | `THIRD_PARTY_NOTICES.md` |
