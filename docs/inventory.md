@@ -4812,3 +4812,36 @@ push、画像の置き場所（`reference/` か `records/`）、クイックマ�
 - 試験: +16（`CalibrationPath` 4 件〔C++〕、`resolve_calibration_yaml` と launch の名前の一致 6 件、launch の既定 2 件とスクリプト 4 件〔bringup〕）。xunit の testcase: 1942 → 1958（0 失敗）。照合 3 本 OK。flake8 の新しい誤りは無し（`camera_auto_run.py` の E501 2 件は前からある）。pep257 は 14 → 13（前からのもの）。
 - 未実施: 突き合わせ（launch のログと道具の yaml の sha）、画角の検査、TF の引数、依存の洗い出し（報告の後で別に依頼される）。実機・launch は動かしていない。
 - 削除は無い（戻すためのコミットは不要）。
+
+## 棚卸し 10: 別のサイズのタグを使うとき直す場所（2026-11-27。HEAD 03bf74f の作業ツリー。調べただけ。コード・設定は変えていない）
+
+後のクイックマニュアルで使う。第三者が自分で測って直す前提で、手順の詳細は書かず、直す場所の一覧だけ。ファイルは名前・キー・定数・関数の名前で引く（行番号は使わない）。
+
+**依頼文の前提の違い**: 依頼文は「tags.yaml の `measured` と apriltag のノードの設定を直す」としていたが、現状のコードは違う。
+- 使う一辺は `nominal_size_m × scale`（`tags.py` の `Tag.size_m`）。`measured` は記録だけで、計算に使わない（平均と scale が 0.5 % 以上ずれると `tags.warnings` が警告を出すだけ）。
+- `config/apriltag.yaml` に大きさの値は無い。`camera.launch.py` が tags.yaml から `size`・`tag.ids`・`tag.frames`・`tag.sizes` を計算して、apriltag.yaml の後に渡す（`tags.launch_parameters`）。
+- tags.yaml のヘッダは「会場で直すのは `scale` の 1 行だけ」と書いているが、別のサイズのタグ（印刷の大きさが違う）では `nominal_size_m` も直す。**ヘッダはまだ直していない**（クイックマニュアルの段で直す）。
+
+### 1. 一辺を直す場所（ID 0 = 役割 `arm`、ID 1 = 役割 `ground`。両方）
+- `src/so_arm101_camera/config/tags.yaml` の `nominal_size_m`（印刷した大きさ。0.005〜0.5 m）と `scale`（測定 / 印刷。0.9〜1.1）。役割ごとに別の値。
+- 同じファイルの `measured`（`height_mm`・`width_mm`・`date`・`note`）。計算には効かないが、書き換えないと上の警告が出る。
+- 直さないもの: `apriltag.yaml`、`camera.launch.py`（tags.yaml から自動）、`joint_offsets.py` の `LEGACY_TAG_SIDE_M`（タグ情報の無い古い meta 用の仮定）。
+- ID 1 の台紙（白い余白を含む外形）に連動して見直すもの: `id1_placement.py` の `SHEET_SIDE_M`（0.070。タグの一辺には連動していない）、`pose_selection.py` の ID 1 の台紙のコメントと `EXCLUDE_RADIUS_M`。ID 1 の台紙の厚みは `joint_offsets.py` の `Z_FACE_M`（0.0004 = 台紙 0.0028 を引いた値）に入っている。
+- 試験は 0.060 を固定で使うものがある（第三者が直すものではない）。
+
+### 2. 取り付けを直す場所（同じサーボの面に貼る前提。ID 0 だけ）
+- `config/tag_mount.yaml` の `ref_to_tag_gripper_frame_m` の x（台紙の厚みが変わったとき。前向きが -x）と z（タグの中心の高さ。上向きが -z。基準点 `reference_point_gripper_frame_m` の z=0.0063 から測る）だけ。y は左右の中央に貼れば 0 のまま。向きは変わらない。
+- 前提とコードの照合（合っている）: `tag_mount.py` の `fk_tag` は「FK の先端位置 + 回転 × offset」で、offset は基準点と `ref_to_tag` の和（`TagMount.offset`）。タグの向きは FK に使わない。向きに関わる `pose_selection.py` の `TAG_NORMAL_GRIPPER` は固定値で、同じ面・同じ向きなら不変。`VECTOR_NORM_MAX`（0.2 m）を超える値は拒否（単位の間違い止め）。
+- `measured_note`（文字列）も書き換える。
+
+### 3. 直した後に道具が検査すること、1 セッションの途中で変えてはいけないこと
+- 記録（`record.check_session`）: 同じ CSV に追記する行の identity が同じであること。`tags_yaml_sha256` と `tag_mount_sha256` を含む。途中で変えると次の記録が拒否される。
+- fit（`joint_offsets.check_same_tags_yaml`、`camera_offsets_fit_run.py` から）: ID 0 と ID 1 の meta の `tags_yaml_sha256` が違うと拒否（一辺の混在の拒否）。片方だけ古い形式（sha なし）のときは、記録された一辺が 0.060 m（`TAG_SIDE_TOL_M` 以内）なら通る。fit は `tag_side_of_meta` で一辺を表示する。
+- `camera_auto_run.py`: 動いている apriltag ノードの一辺が tags.yaml と合っているか確かめる（1.0 m のままのノードを止める）。
+- 途中で変えてはいけないもの: tags.yaml、tag_mount.yaml、apriltag ノードの一辺（起動時に渡るので、変えたらノードの再起動が要る）。
+- launch と道具が読むのは install 側のコピー（`CMakeLists.txt` の `install(DIRECTORY config ...)`）。src を直しただけでは効かず、colcon build か、ファイルを引数で指定する必要がある（tag_mount 側の既定パスの扱いは未確認）。
+
+### 4. git との関係
+- tags.yaml と tag_mount.yaml は git に入っているので、直すと作業ツリーが変更ありになり、`git pull` とぶつかりうる。その対処は利用者に任せる、と書く。
+
+削除は無い（戻すためのコミットは不要）。
