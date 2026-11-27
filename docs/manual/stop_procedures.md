@@ -1,28 +1,30 @@
 # 止め方の手順（実機。腕のある launch と、動かす道具）
 
-読み手: 会場や家で、実機を止める人。**この文書は、各手順書に散らばっていた「止め方」を 1 か所に集めた要約**で、出典（ファイル:行）を節の最後に付けた。元の手順書と食い違うときは、この文書を正とする（食い違いの決め方は 6 章）。
+読み手: 会場や家で、実機を止める人。**この文書は、各手順書に散らばっていた「止め方」を 1 か所に集めた要約**で、出典（ファイルと節の名前）を節の最後に付けた。元の手順書と食い違うときは、この文書を正とする（食い違いの決め方は 6 章）。
 
-行番号の基準: 手順書は HEAD 1fad4d4、ROS の launch は `/opt/ros/humble`（ros-humble-launch 1.0.16-1jammy.20261031.121509）。`docs/records/` は凍結なので、行は動かない。
+基準: ROS の launch は `/opt/ros/humble`（ros-humble-launch 1.0.16-1jammy.20261031.121509）。`docs/records/` は凍結なので、凍結した記録のログだけは行で引いてよい（3 章の実機の例）。それ以外は、節の名前・定数の名前で引く。
 
 ## 0. 緊急時に、1 画面で読む表
 
-**まず、腕を支える。** 腕が落ちるのは、トルクが切れたとき（launch を止めたとき、12 V を切ったとき）。止める前に、片手で腕を支え、もう片手を 12 V の電源の近くに置く。
+**まず、腕を支える。** 腕が落ちるのは、トルクが切れたとき（launch を止めたとき、AC アダプタを抜いたとき）。腕は非力で、手で押さえ込める。
+
+**止め方は、どの行も同じ順**: ① **腕を支えて、launch の端末で Ctrl-C を 1 回**。② launch が応じないとき、または止めても腕が固いまま（トルクが抜けない）なら、**AC アダプタ（12 V）を抜く**（最後の手段。1 回だけ）。止める前に、片手で腕を支え、もう片手を AC アダプタの近くに置く。
 
 | 今の状況 | 何が起きているか | やること |
 |---|---|---|
 | 確認の画面（`Start from this state?`、`Send this trajectory?`） | 何も送っていない。腕は動いていない | `n` と Enter、または Ctrl-C。30 秒何も入れなくても止まる |
 | 計画の最中（確認の後、送る前） | 何も動いていない | 道具で Ctrl-C |
-| **腕が動いている最中**（道具が送った後） | **道具の Ctrl-C は腕を止めない。** 送った軌道は最後まで進む（終了コード 130） | 止めたいなら、**腕を支えて、launch の端末で Ctrl-C を 1 回**（腕が落ちる）。間に合わないなら **12 V を切る** |
-| 腕が止まらない、床・体・物に向かう | 異常 | **腕を支えて、12 V を切る** |
-| 異音・焦げた匂い・煙・触れない熱さ | 異常 | **腕を支えて、12 V を切る** |
-| ログに `COMMUNICATION LOST` | 通信が切れた。**ソフトからトルクを OFF にできない** | **腕を支えて、12 V を切る**。USB をつなぎ直して、起動し直す |
+| **腕が動いている最中**（道具が送った後） | `arm_to_t_run.py` の Ctrl-C は **goal を cancel して、その場で止める**（終了コード 130。モックで確認、実機は未確認）。**ほかの道具（`ik_move_run.py` など）の Ctrl-C は腕を止めない。** 送った軌道は最後まで進む（終了コード 130） | **腕を支えて、launch の端末で Ctrl-C を 1 回**（腕が落ちる）。launch が応じない、または止めても腕が固いままなら、AC アダプタを抜く |
+| 腕が止まらない、床・体・物に向かう | 異常 | **腕を支えて、launch の端末で Ctrl-C を 1 回。** 応じない、または止めても腕が固いままなら、AC アダプタを抜く |
+| 異音・焦げた匂い・煙・触れない熱さ | 異常 | **腕を支えて、launch の端末で Ctrl-C を 1 回。** 応じない、または止めても腕が固いままなら、AC アダプタを抜く |
+| ログに `COMMUNICATION LOST` | 通信が切れた。**ソフトからトルクを OFF にできない**（launch を止めても、腕が固いままのことがある） | **腕を支えて、launch の端末で Ctrl-C を 1 回。** 応じない、または止めても腕が固いままなら、AC アダプタを抜く。USB をつなぎ直して、起動し直す |
 | ログに `FAULT:`（`commands were invalid`・保護エラー・電源断のリセット） | 送信は止まっている | 腕を支えて、launch の端末で Ctrl-C を 1 回。原因を報告 |
-| ログに `read failed`・`step limit`・`clamp: '`（グリッパーの `ramping toward it` は除く）、異音、予想しない動き | 異常。`clamp: '` は elbow_flex の指令が範囲を超えた印 | その場で止めて、腕を支えて、launch の端末で Ctrl-C を 1 回。原因を報告してから再開する。RViz の Joints タブで、elbow_flex を +91° より上にしない |
-| launch を止めた後（Ctrl-C を 1 回）、ログに `[deactivate] torque OFF and Lock=1 confirmed (read back) on all joints` が出ない（`could NOT confirm Lock=1` の ERROR が出た場合も含む） | トルクが ON のまま残っているかもしれない | **腕を支えたまま、12 V を切る。** 時間で決めない。**ログの行で決める**。2 回目の Ctrl-C は打たない（3 章） |
+| ログに `read failed`・`step limit`・`clamp: '`（グリッパーの `ramping toward it` は除く）、異音、予想しない動き | 異常。`clamp: '` は elbow_flex の指令が範囲を超えた印 | その場で止めて、腕を支えて、launch の端末で Ctrl-C を 1 回。原因を報告してから再開する |
+| launch を止めた後（Ctrl-C を 1 回）、ログに `[deactivate] torque OFF and Lock=1 confirmed (read back) on all joints` が出ない（`could NOT confirm Lock=1` の ERROR が出た場合も含む） | トルクが ON のまま残っているかもしれない（腕が固いまま） | **腕を支えたまま、AC アダプタを抜く。** 時間で決めない。**ログの行で決める**。2 回目の Ctrl-C は打たない（3 章） |
 | 普通に終えるとき | 折りたたみ姿勢へ自動で戻る道具は無い（5 章） | **腕を支えて、launch の端末で Ctrl-C を 1 回**（そのままの姿勢で止める） |
 | 止めた後 | | `ps` で残りが無いことを確かめる（4 章） |
 
-- **終了コード**: 道具の Ctrl-C は 130。ほかの終了コードは、後で作る `docs/reference/` の終了コード一覧を参照（まだ無い）。
+- **終了コード**: 道具の Ctrl-C は 130。ほかの終了コードは `docs/reference/exit_codes.md`。
 - **してはいけないこと**: `kill -9`・`pkill`・`killall`・端末を閉じる・PC の電源を切る（4 章）。2 回目の Ctrl-C。
 - Claude Code が作業するときの決まり: CLAUDE.md の「実機（サーボ）を動かすコマンドは実行しない」「起動したものを止めた後は、ps と ros2 node list --no-daemon」「pkill や killall など、名前・パターンでプロセスを止めない」に従う。
 
@@ -32,7 +34,7 @@
 
 - 確認の画面では、`n` と Enter（または Ctrl-C）で、何も送らずに終わる。腕は動いていない。
 - 計画の最中の Ctrl-C も、何も送らずに終わる（終了コード 130）。
-- **送った後の Ctrl-C は、何も取り消さない。** 道具は終わるが、進行中のゴールは軌道の最後まで進む。腕を止めたいときは、2 章に進む。
+- **送った後の Ctrl-C は、道具によって違う。** `tools/arm_to_t_run.py` だけが、実行中の goal を cancel して、その場で止める（終了コード 130。モックで確認、実機は未確認。止まった後の関節角が表示される）。**ほかの道具（`ik_move_run.py`・`camera_auto_run.py` など）は何も取り消さない**。道具は終わるが、進行中のゴールは軌道の最後まで進む。腕を止めたいときは、2 章に進む。
 - 記録の道具（`camera_record_run`・`zero_offset_record_run`）は、何も送らない。Ctrl-C は `interrupted: nothing was sent by this tool`、終了コード 130。
 
 **出典**: `docs/manual/large_move_real_check.md` の「止め方」（モックで確かめた事実。16.6 の d）、`docs/records/camera_c2_real_check.md` の「止め方」、`docs/records/zero_offset_calib_real_check.md` の「止め方と中止の基準」。`tools/ik_move_run.py`・`tools/diff_mode_run.py` の冒頭のコメントも同じ内容（向け直しは別コミット）。
@@ -43,19 +45,19 @@ Claude Code の決まり: CLAUDE.md の「実機（サーボ）を動かすコ�
 
 **人が取れる操作**
 
-1. **腕を支える。** 止める前に支える（Ctrl-C でトルクが OFF になり、腕は落ちる）。折りたたみ姿勢へ戻す必要は無い（5 章）。もう片手は 12 V の電源の近く。
+1. **腕を支える。** 止める前に支える（Ctrl-C でトルクが OFF になり、腕は落ちる）。折りたたみ姿勢へ戻す必要は無い（5 章）。もう片手は AC アダプタの近く。
 2. launch の端末で、**Ctrl-C を 1 回だけ**。終わるまで待つ（launch は、10 秒でノードを強制終了する。3 章）。
 3. ログに、次の 2 行が出ることを確かめる:
    - `[deactivate] torque OFF and Lock=1 confirmed (read back) on all joints`
    - `deactivated. reads=…`
-   無ければ（または `could NOT confirm Lock=1` の ERROR が出たら）、**腕を支えたまま、12 V を切る**。判断は、時間ではなく、この行の有無で決める。
+   無ければ（または `could NOT confirm Lock=1` の ERROR が出たら）、**腕を支えたまま、AC アダプタを抜く**。判断は、時間ではなく、この行の有無で決める。launch が Ctrl-C に応じないときも同じ。
    実際の文言は、`[deactivate] torque OFF and Lock=1 confirmed (read back) on all joints`（`[deactivate]` は呼び出し側が付ける）と、`deactivated. reads=…`。確認できなかったときは、`could NOT confirm Lock=1` の ERROR。（出典のファイル:行は `docs/inventory.md` の「止め方の手順書: 出典の行の移動」。）
 4. カメラの launch（端末 B）は、Ctrl-C を 1 回。腕は落ちない。止まったかは、4 章の `ps` で確かめる。残っていれば、報告して指示を待つ（パターンで止めない）。
 5. 4 章の確認をする。
 
 **終了時の `move_group`・`rviz2` の exit code -11 は既知**（無視してよい）。`ros2_control_node` が -11 で終わった場合は、3 の 2 行が出ているかで判断する（出ていれば、ハードウェアの `deactivate` は終わっている。`docs/records/servo_real_check.md` の「停止したあとの確認」 のモックの調査）。
 
-**出典**: `docs/manual/vr_follow_quickstart.md` の「7. 停止の手順」（7 章の 1〜3。見出しは 193）、`docs/manual/camera_c4_s5_real_check.md` の「段 8. 停止」（段 8 の 1〜4）、`docs/manual/feetech_write_check.md` の「共通の約束」の項目 1、`docs/records/gripper_stage1_real_check.md` の「7. 止め方」、共通の止める条件（`read failed`・`step limit`・`clamp: '`・異音・elbow +91°）は `docs/records/zero_offset_apply_real_check.md` の「共通の止める条件」・`docs/records/camera_c4_real_check.md` の「共通の止める条件」・`docs/records/p6_real_check.md` の「共通の止める条件」。
+**出典**: `docs/manual/vr_follow_quickstart.md` の「7. 停止の手順」（7 章の 1〜3）、`docs/manual/camera_c4_s5_real_check.md` の「段 8. 停止」（段 8 の 1〜4）、`docs/manual/feetech_write_check.md` の「共通の約束」の項目 1、`docs/records/gripper_stage1_real_check.md` の「7. 止め方」、共通の止める条件（`read failed`・`step limit`・`clamp: '`・異音）は `docs/records/zero_offset_apply_real_check.md` の「共通の止める条件」・`docs/records/camera_c4_real_check.md` の「共通の止める条件」・`docs/records/p6_real_check.md` の「共通の止める条件」。
 
 Claude Code の決まり: CLAUDE.md の「起動したものを止めた後は…」「名前・パターンでプロセスを止めない」に従う。
 
@@ -69,7 +71,7 @@ Claude Code の決まり: CLAUDE.md の「起動したものを止めた後は�
 4. **終了の手順に入った時から、タイマーが動く。** 既定で 5 秒後に SIGTERM、その 5 秒後（合計 10 秒）に **SIGKILL** をノードへ送る（ros-humble-launch の `actions/execute_local.py`。既定値、タイマーの開始、SIGKILL の送信）。`bringup.launch.py` の `ros2_control_node` は、この既定のままで（`sigterm_timeout`・`sigkill_timeout` の指定は `src/so_arm101_*/launch/` に無い）、**10 秒以内に終わらなければ、SIGKILL で強制終了される**。SIGKILL は捕捉も無視もできないので、10 秒の時点では、ノードのプロセスは消えている（OS の一般的な動作。実機で 10 秒の側は観察していない）。強制終了された場合、ハードウェアの `deactivate`（トルク OFF の読み戻し）が終わらないことがある。
 5. **実機の例（1 回）**: `~/so_arm101_check/c4_s5_20261125/a_arm_launch.log`。`ros2_control_node` が SIGINT を受けた行（`:1099`、`signal_handler(SIGINT/SIGTERM)`）から、`[deactivate] torque OFF and Lock=1 confirmed (read back) on all joints` の行（`:1113`）まで、**約 12.5 ms**（`:1099` の時刻 1795613306.807001 と `:1113` の 1795613306.819482 の差）。時刻は epoch 秒（UTC に直すと 2026-11-25 13:28:26。JST では 22:28:26）。launch の `user interrupted with ctrl-c (SIGINT)` の行（`:1097`）には時刻が付いていないので、起点は `:1099` にした。
 
-そのため、**12 V を切るかどうかは、時間ではなく、ログの行で決める**。launch を止めた後に `[deactivate] torque OFF and Lock=1 confirmed` の行が出なければ、**腕を支えたまま、12 V を切る**。10 秒待つ必要はない（10 秒の時点では、プロセスは消えているので、待っても行は増えない）。
+そのため、**AC アダプタを抜くかどうかは、時間ではなく、ログの行で決める**。launch を止めた後に `[deactivate] torque OFF and Lock=1 confirmed` の行が出なければ、**腕を支えたまま、AC アダプタを抜く**。10 秒待つ必要はない（10 秒の時点では、プロセスは消えているので、待っても行は増えない）。
 
 **未確認**:
 - 2 回目の Ctrl-C を端末で打つと、端末は、子プロセスにもう一度 SIGINT を配る（一般的な端末の動作。launch のソースには書かれていない）。ノードがそれをどう扱うかは、確かめていない。**そのため、2 回目は打たない**（食い違い 1。6 章）。
@@ -80,7 +82,7 @@ Claude Code の決まり: CLAUDE.md の「起動したものを止めた後は�
 **人が取れる操作**（端末 D。`--no-daemon` を付ける。ros2 daemon には触らない）:
 
 ```bash
-ps aux | grep -E "ros2_control_node|move_group|robot_state_pub|rviz2|spawner|static_transform_publisher|ik_move_run|diff_mode_run|send_joint_delta|vr_follow|camera_auto_run|apriltag|realsense" | grep -v -E "grep|gvfsd"
+ps aux | grep -E "ros2_control_node|move_group|robot_state_pub|rviz2|controller_manager/spawner|static_transform_publisher|ik_move_run|arm_to_t_run|diff_mode_run|send_joint_delta|vr_follow|camera_auto_run|apriltag|realsense" | grep -v -E "grep|gvfsd"
 ros2 node list --no-daemon
 ```
 
@@ -89,7 +91,7 @@ ros2 node list --no-daemon
 | `ps` | 空 | 残りがある: **パターンで止めない。** 報告して指示を待つ（自分で起動したものを止めるのは、控えた PID に `kill -INT` だけ） |
 | `ros2 node list --no-daemon` | 空 | **ps が空で、こちらにだけ残る**: 数秒待って、もう一度。それでも残るなら、**プロセスは止まっているので腕は安全**。残りの名前を記録して報告する。**`ps` が空なら、次の launch を起動してよい。** 起動した後に `ros2 node list --no-daemon` で、**同じ名前のノードが重複していない**ことを確かめる。重複していたら、止めて報告する。ros2 daemon の stop・start はしない |
 
-**この式の作り方**（HEAD 1fad4d4 で `grep` して取った実行ファイル名）: `src/so_arm101_bringup/launch/bringup.launch.py` の `robot_state_publisher`・`ros2_control_node`、`src/so_arm101_moveit_config/launch/` の `move_group`、`bringup.launch.py` の controller spawner（`spawn_controllers.launch.py`）と `moveit_rviz.launch.py` 経由の `rviz2`（この 2 つの実行ファイル名は、リポジトリの launch には直に書かれていない。MoveIt の標準の launch が起動する。名前は `servo_real_check.md` の「共通の約束」の項目 8 などの旧い式から採った）、`src/so_arm101_camera/launch/` の `apriltag_node`・`static_transform_publisher`・`realsense`、`src/so_arm101_ik/launch/` の `vr_follow`、`tools/` の `ik_move_run`・`diff_mode_run`・`send_joint_delta`・`camera_auto_run`。`servo_node_main` は、Servo が削除済みなので入れない。**この式は、残りを探すだけで、止めるのには使わない。**
+**この式の作り方**（`grep` して取った実行ファイル名。節の名前で引く）: `src/so_arm101_bringup/launch/bringup.launch.py` の `robot_state_publisher`・`ros2_control_node`、`src/so_arm101_moveit_config/launch/` の `move_group`、`bringup.launch.py` の controller spawner（`spawn_controllers.launch.py`）と `moveit_rviz.launch.py` 経由の `rviz2`（この 2 つの実行ファイル名は、リポジトリの launch には直に書かれていない。MoveIt の標準の launch が起動する。名前は `servo_real_check.md` の「共通の約束」の項目 8 などの旧い式から採った）、`src/so_arm101_camera/launch/` の `apriltag_node`・`static_transform_publisher`・`realsense`、`src/so_arm101_ik/launch/` の `vr_follow`、`tools/` の `ik_move_run`・`diff_mode_run`・`send_joint_delta`・`camera_auto_run`。`servo_node_main` は、Servo が削除済みなので入れない。**`spawner` は `controller_manager/spawner` と書く**（`spawner` だけだと、無関係のプロセスにも一致する。`missioncenter-spawner`（Flatpak のシステムモニタ）、`gvfsd-… --spawner`）。モックの launch の起動中に `ps` で見た実際の行は `/usr/bin/python3 /opt/ros/humble/lib/controller_manager/spawner arm_controller --ros-args …`（`gripper_controller`・`joint_state_broadcaster` も同じ形）。この式は、この 3 行に一致し、`missioncenter-spawner` と `gvfsd` の行には一致しない（2026-11-27 に確かめた）。**spawner は、コントローラを有効にした後、数秒で終わる**ので、止めた後に残っていれば異常である。**この式は、残りを探すだけで、止めるのには使わない。**
 
 **kill を使わない理由**:
 - `pkill`・`killall`: 自分が起動していないプロセス（ほかの人の launch、ros2 daemon）まで止める。実機の launch を止めると、トルクが切れて腕が落ちる。
@@ -104,7 +106,7 @@ Claude Code の決まり: CLAUDE.md の「起動したものを止めた後は�
 
 **人が取れる操作**: 腕を支えて、2 章の手順で止める。そのままの姿勢で止める。手で腕を戻す段は入れない（手間を少なくする方針）。
 
-**自動で折りたたみ姿勢へ戻る道具・引数は、今は無い**（HEAD 1fad4d4）:
+**自動で折りたたみ姿勢へ戻る道具・引数は、今は無い**（この表を書いた時点）:
 
 | 道具 | 自動で戻る動作 | 出典 |
 |---|---|---|
@@ -126,7 +128,7 @@ Claude Code の決まり: CLAUDE.md の「起動したものを止めた後は�
 | 項目 | 食い違い | 決め方 | 理由・出典 |
 |---|---|---|---|
 | 1. 2 回目の Ctrl-C | `camera_real_check.md` の「止め方」（腕が無い時期）は「10 秒待っても止まらないときだけ」。`camera_c2_real_check.md` の「止め方」・`camera_c4_s5_real_check.md` の「段 8. 停止」の項目 4 は「10 秒待って止まらなければ報告」 | **打たない。12 V を切るかは、時間ではなく `[deactivate]` の行の有無で決める**（行が無ければ、腕を支えたまま 12 V を切る） | 3 章（ソースで確かめた事実と、未確認の事項） |
-| 2. 12 V を切る条件 | `servo_real_check.md` の「止め方の表」 の (a)〜(d) は「S1〜S4 が効かないとき」が前提。`gripper_stage1_real_check.md` の「7. 止め方」 は「FAULT のとき切る」 | **2 層**。切る: 停止の操作の後も腕が 1 秒以上動く／床・体・物に向かう／異音・焦げ・異常な発熱／**`COMMUNICATION LOST`（常にこちら）**／launch を止められない／`[deactivate]` の 2 行が無い。切らず、支えて Ctrl-C を 1 回: `FAULT: commands were invalid`・保護エラー・電源断のリセット | `servo_real_check.md` の「止め方の表」、`feetech_write_check.md` の「共通の約束」の項目 3・「ログの読み方」。通信が切れると、ソフトからトルクを OFF にできない |
+| 2. 12 V を切る（AC アダプタを抜く）条件 | `servo_real_check.md` の「止め方の表」 の (a)〜(d) は「S1〜S4 が効かないとき」が前提。`gripper_stage1_real_check.md` の「7. 止め方」 は「FAULT のとき切る」 | **どの行も同じ順**（0 章）: 腕を支えて launch を Ctrl-C。launch が応じないとき、または止めても腕が固いまま（トルクが抜けない）なら、AC アダプタを抜く（`COMMUNICATION LOST`・異音・床や体に向かう動き・`[deactivate]` の 2 行が無いときも同じ。腕は非力で、手で押さえ込める）。`FAULT: commands were invalid`・保護エラー・電源断のリセットは、支えて Ctrl-C を 1 回 | `servo_real_check.md` の「止め方の表」、`feetech_write_check.md` の「共通の約束」の項目 3・「ログの読み方」。通信が切れると、ソフトからトルクを OFF にできない |
 | 3. node list にだけ残る | `servo_real_check.md` の「共通の約束」の項目 8（「daemon の古い一覧（既知）」）、`feetech_write_check.md` の「共通の約束」の項目 8（`ros2 daemon stop; start`）、`vr_follow_quickstart.md` の「7. 停止の手順」・`camera_c4_s5_real_check.md` の「段 8. 停止」（数秒待って再確認） | **ps を正とする。** ps が空なら次の launch を起動してよい。起動後に node list で同名の重複が無いことを確かめる（4 章） | CLAUDE.md の「起動したものを止めた後は…」（ros2 daemon には触らない）。`feetech_write_check.md` の「共通の約束」の項目 8 の `daemon stop; start` は、CLAUDE.md の「ros2 daemon には触らない」と衝突する。直す案は inventory に書いた |
 | 4. kill を使わない理由 | `vr_follow_quickstart.md` の「7. 停止の手順」 にだけ、理由がある | 4 章に、理由を 1 か所に集めた | CLAUDE.md の「名前・パターンでプロセスを止めない」 |
 | 5. ps の式 | 手順書ごとにプロセス名が違う | 4 章の 1 本の式 | `vr_follow_quickstart.md` の「7. 停止の手順」、`camera_c4_s5_real_check.md` の「段 8. 停止」、`servo_real_check.md` の「共通の約束」の項目 8、`feetech_write_check.md` の「共通の約束」の項目 8、`calibration_new_arm_remote.md` の「8. 読み取り専用で起動 → [diag] の確認 → 停止」（全部の和から `servo_node_main` を除く） |

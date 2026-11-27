@@ -23,6 +23,7 @@ docs を「今も正しいように保守する文書」と「書いた時点の
 | ファイル | 題 | 備考 |
 |---|---|---|
 | [session_pc_setup.md](manual/session_pc_setup.md) | セッション用 PC の準備（Ubuntu 22.04 にホストへ直接入れる。ROS 2・rosdep・dialout・udev・build・preflight） | 第三者の PC 向け。電源投入からの手順は別の手順書。 |
+| [venue_quickstart.md](manual/venue_quickstart.md) | クイックマニュアル: 電源投入 → センターキャリブレーション → 3 セッション → データをまとめて終える | 第三者向けの通し 1 本。`session_pc_setup.md` と preflight を済ませてから。実機で最初から最後まで通したことは、まだ無い。 |
 | [calibration_new_arm_remote.md](manual/calibration_new_arm_remote.md) | 別の PC・別の腕の校正（遠隔作業者用のコマンド一覧） | センターキャリブ（EEPROM への書き込みを含む）の手順。 |
 | [camera_c4_s5_real_check.md](manual/camera_c4_s5_real_check.md) | C4 の S5 の手順書（会場・家。S4 の手順書をもとにした二回目） | 校正（カメラ C4）の今の手順。「状態」欄と S5 のセッションだけの記述は、まだ直していない。 |
 | [feetech_write_check.md](manual/feetech_write_check.md) | 実機確認手順: 書き込みモード（トルク ON、Goal_Position）（段階2b-3c） | 書き込みモード（トルク ON）の起動。 |

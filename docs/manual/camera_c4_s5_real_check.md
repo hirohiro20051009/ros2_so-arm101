@@ -58,7 +58,7 @@ S5 を実施した版（0690d72〜8f52353 の間。途中で 3 回書き換わ�
 
 1. 黒い正方形の外縁の一辺を、縦・横とも測る（ノギス）。平均 ÷ 公称（`nominal_size_m`。0.060 m = 60 mm）が新しい倍率（例: 平均 59.6 mm → 0.9933）。
 2. **`~/ros2_so-arm101/src/so_arm101_camera/config/tags.yaml` の、印刷し直した役割（`arm` または `ground`）の `scale:` の 1 行を書き換える。** 続けて、同じ役割の `measured:` の 4 行（縦・横・日付・メモ）も書き換える（記録用。計算には使わない）。ほかのファイルは変えない。
-3. インストールし直す: `cd ~/ros2_so-arm101 && colcon build --packages-select so_arm101_camera`（`source install/setup.bash`）。
+3. **`colcon build --symlink-install` で build してあれば、build は要らない**（install 側の `tags.yaml` は src へのリンク。確かめ方: `ls -l ~/ros2_so-arm101/install/so_arm101_camera/share/so_arm101_camera/config/tags.yaml` の行に `->` が出る）。次の 4 で B の launch を起動し直すだけ。`--symlink-install` なしで build した環境では、`cd ~/ros2_so-arm101 && colcon build --symlink-install --packages-select so_arm101_camera` で入れ直す（`source install/setup.bash`）。
 4. 端末 B の launch を止めて（Ctrl-C）、`use_apriltag:=true` で起動し直す。**ログの `apriltag sides from config/tags.yaml:` の行の `= 0.0xxxxx m` が、書いた一辺（公称 × 倍率）と一致していて、行の最後に ` | the mean of measured …` が付いていないこと**を確かめる（付いたら報告。`WARNING` の文字は付かない）。
 5. 新しい `--session` で始める。最初の道具の出力に `refused: the apriltag node …` が出ないこと、`events.log` に `apriltag node (read from the node, same as tags.yaml): …` の行が残ることを確かめる。**道具が止まったら、4 をやり直す。**
 

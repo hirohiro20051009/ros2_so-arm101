@@ -1,6 +1,9 @@
 # Read by: camera.launch.py (the size, ids and frames of apriltag_node) and the camera tools
 # (so_arm101_camera/tags.py). Written by hand. At the venue this is the ONLY file to edit when a
-# tag is printed again: measure it and change `scale` of that role (one line), nothing else.
+# tag is printed again at the same nominal size: measure it and change `scale` and the `measured`
+# block of that role (arm = ID 0 and/or ground = ID 1). Nothing else. For a tag of another size
+# (`nominal_size_m`), see docs/manual/venue_quickstart.md (section "別のサイズのタグ").
+# Decide this file (and tag_mount.yaml) before the first session and do not change it in between.
 # The side of a tag = nominal_size_m x scale (the outer edge of the black square). The nominal
 # size is what was printed (the file of the print); the scale is measured_mean / nominal.
 # `measured` is a record only: it is not used to compute anything (tags.py only warns if its mean
