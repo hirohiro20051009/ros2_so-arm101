@@ -24,11 +24,10 @@ namespace so_arm101_calibration
 {
 
 /// 測定ファイルの形式。2 = 記録を中央の測定の直後に始める方式（2c-3b）で測ったもの。項目は 1 と同じ。
-/// 1（旧版のツールで測ったもの）は読めるが（compare 用）、apply には使えない。
+/// 1（旧版のツールで測ったもの）は読めるが、apply には使えない。
 constexpr int kMeasureSchema = 2;
 constexpr int kMeasureSchemaOldest = 1;
 constexpr int kHalfTurn = 2047;     // int((4096 − 1) / 2)
-constexpr int kMinSpanTicks = 200;  // 幅の下限（既定）。動かさなかった関節の検出
 
 struct MeasuredJoint
 {
@@ -54,8 +53,9 @@ struct MeasureFile
   const MeasuredJoint * find(uint8_t id) const;
 };
 
-/// 検査して valid / problems を設定する（|Homing_Offset| ≤ 2047、0 ≤ min < max ≤ 4095、幅 ≥ min_span）。
-void check_measured_joint(MeasuredJoint * j, int min_span = kMinSpanTicks);
+/// 検査して valid / problems を設定する（書く値が壊れていないかの確認だけ。|Homing_Offset| ≤ 2047、0 ≤ min < max ≤ 4095）。
+/// 幅の下限は無い（判定はしない。動かさなかった関節は min == max になり、min < max で落ちる）。
+void check_measured_joint(MeasuredJoint * j);
 
 /// チェックサム。schema_version が 2 以上のときは schema_version も含める（1 を 2 に書き換えても検出できる）。
 uint64_t measure_checksum(const MeasureFile & m);
@@ -71,29 +71,15 @@ int actual_from_present(int present, int homing_offset);
 /// 中央からの差を ±2048 に展開する。
 int unwrap_delta(int actual, int actual_center);
 
-// ---------------------------------------------------------------- 記録中の表示（その場で端まで押し切れたかを確かめる）
+// ---------------------------------------------------------------- 記録中の表示（min・max を見て、自分で判断する。判定はしない）
 /// 1 関節ぶんの表示データ。値はすべて「中央の姿勢からの差（tick）」。
 struct LiveJoint
 {
   std::string name;
   int now{0}, min{0}, max{0};      // 今の値、記録した最小・最大
-  bool has_ref{false};
-  int ref_min{0}, ref_max{0};      // 今の yaml の生の範囲（中央の姿勢からの差に直したもの）
   bool min_recent{false}, max_recent{false};  // 直近 1 秒以内に更新された（* を付ける）
 };
 
-/// yaml の生の範囲（actual 座標。min_limit + Homing_Offset, max_limit + Homing_Offset。wrist_roll は 4095 をまたぎ、
-/// 約 1328〜5129 のように 4096 以上の値になる）を、測った中央 center からの差に直す。
-/// 範囲の中点を mod 4096 で折り返して center からの差を出し（±2048 に収める）、幅（max − min）はそのまま保つ。
-std::pair<int, int> yaml_range_around(int yaml_actual_min, int yaml_actual_max, int center);
-
-/// 「ほぼ届いた」と表示する近さ（tick。1 tick ≈ 0.0879° なので 10 tick ≈ 0.88°）。表示だけで、測定・検査には使わない。
-constexpr int kNearTicks = 10;
-
-/// 「前回の端まで あと N tick」。remaining > kNearTicks: "あと N" / 1〜kNearTicks: "ほぼ あと N" /
-/// 0: "届いた" / < 0: "届いた(+N)"（N tick 超えた）。
-/// min 側は remaining = 記録した min − yaml の min、max 側は remaining = yaml の max − 記録した max（どちらも同じ向きで読める）。
-std::string format_gap(int remaining);
 /// 見出し + 関節ごとの行（ANSI なし。端末の表示とログで共通）。
 std::vector<std::string> format_live_table(const std::vector<LiveJoint> & joints);
 /// 記録の統計（読み取りの回数と間隔、表示にかかった時間）。表示を足しても読み取りが遅れないことの確認用。
@@ -116,7 +102,6 @@ struct MeasureIO
   std::function<void(int)> on_center_sample;            // 中央の k 回目の読み取りの前（試験で姿勢を動かす）
   std::function<void(const std::vector<LiveJoint> &)> on_live;  // live_every_ticks ごと。端末の表示（遅れさせないこと）。記録中は標準出力に何も出さない
   std::function<void()> on_live_end;                    // 記録が終わったとき（端末の表を消す。最後の表は標準出力に 1 回だけ出る）
-  std::vector<std::pair<int, int>> yaml_ref;            // 関節ごとの yaml の生の範囲（actual 座標）。空なら差を出さない
   int tick_ms{20};
   int center_samples{11};
   int center_tolerance_ticks{4};
@@ -130,17 +115,5 @@ struct MeasureIO
 int run_measure(
   CalibWriteBus & bus, const std::vector<JointId> & all, const std::vector<std::string> & kinds, const Options & opt,
   MeasureIO & io, std::ostream & out, MeasureFile * result);
-
-/// 2 つの測定ファイルの再現性と、yaml との差を表示する（オフライン。シリアルポートを開かない）。
-struct YamlJoint
-{
-  std::string kind;
-  double center{0.0};
-  int min{0}, max{0};
-  int homing_offset{0};
-};
-void compare_measures(
-  const MeasureFile & a, const MeasureFile & b, const std::vector<std::pair<std::string, YamlJoint>> & yaml,
-  int angle_ticks, std::ostream & out);
 
 }  // namespace so_arm101_calibration

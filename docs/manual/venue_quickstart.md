@@ -61,9 +61,11 @@ git status --short
 
 ### 2.2 キャリブレーション
 
-`docs/manual/calibration_new_arm_remote.md` の 0 章から 8 章までを、書いてある順に実行する（backup、measure を 2 回、compare、apply、読み取り専用で起動して `[diag]` を確かめる、停止）。**その手順書の `D=~/so_arm101_check` は、校正のログの置き場所。** 腕は、校正の間は手で動かす（トルク OFF）。
+`docs/manual/calibration_new_arm_remote.md` の 0 章から 8 章までを、書いてある順に実行する（backup、measure を 1 回、apply、読み取り専用で起動して `[diag]` を確かめる、停止）。**その手順書の `CAL=~/so_arm101_check` は、校正のログの置き場所**（この文書のセッションの `D` とは別の変数）。腕は、校正の間は手で動かす（トルク OFF）。
 
 - 校正が終わると、`src/so_arm101_hardware/config/follower_calibration.yaml` がこの腕の値に書き換わる（`git diff` で差分が出る。`git stash` した変更は戻さない）。
+- apply は、全関節を書くとき、yaml の `zero_offset_deg` を 0 に戻す（キーを書かない）。
+- apply は、gripper 以外の 5 関節の Min/Max_Position_Limit（EEPROM と yaml）を、測った値から 20 tick 内側で書く（手順書の 6 章）。
 - **この yaml の `zero_offset_deg` は 0 のまま**（反映しない）。書き換わっていたら、0 にする、または行ごと消す（`vr_follow_quickstart.md` の 2 章）。
 - 校正が終わったら、launch を止め、`ps` と `ros2 node list --no-daemon` で残りが無いことを確かめる（8 章の最後。この文書の 8 章と同じ式）。
 
@@ -136,6 +138,8 @@ ls $D/a_arm_launch.log
 ros2 launch so_arm101_bringup bringup.launch.py mock:=false read_only:=false torque_limit:=500 2>&1 \
   | tee -i $D/a_arm_launch.log; rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia $D/a_arm_launch.log
 ```
+
+**トルク ON の直後の引き戻し（正常）:** 折りたたみ姿勢は、縮めた範囲（校正の apply が書く、端から 20 tick 内側）の外にあることがある。そのとき、トルク ON の直後に、関節が端の内側へ 1〜2° 程度引き戻される。**正常**。
 
 起動できた印: `initialized: port=/dev/ttyACM0 calibration=…/follower_calibration.yaml`（`serial_port:=` を付けたときは、付けたポート）、`write mode active: torque ON, Lock=1, …`、`Configured and activated` が 3 つ（`arm_controller`・`joint_state_broadcaster`・`gripper_controller`）。`read failed`・`step limit`・`clamp: '`・`FAULT`・`COMMUNICATION LOST` が出ていないこと（RViz の窓も開く。`ERROR` のうち、octomap の `No 3D sensor plugin(s)` と、rviz の `/recognize_objects not available` は、いつも出る）。
 

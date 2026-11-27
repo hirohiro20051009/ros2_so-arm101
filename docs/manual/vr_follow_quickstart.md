@@ -35,8 +35,8 @@ source install/setup.bash
 
 1. **ros2_control（launch）を止めてから使う**（シリアルポートを占有する）。腕はトルク OFF。
 2. `backup`: 全関節の EEPROM を保存する（読み取りだけ。`restore` の元になるので消さない）。
-3. `measure`: 脱力 → 中央の姿勢 → 各関節を MIN・MAX まで動かす、を測って測定ファイルに保存する（EEPROM には書かない）。2 回行い、`compare` で再現性を見る。
-4. `apply`: 測定ファイルの値を EEPROM（Homing_Offset と Min・Max の 3 項目）へ書く。既定は dry-run。`--write` と確認文字列 `WRITE-EEPROM` の入力が要る。**全関節を 1 回で書いたときだけ、yaml が更新される。**
+3. `measure`: 脱力 → 中央の姿勢 → 各関節を MIN・MAX まで動かす、を測って測定ファイルに保存する（EEPROM には書かない）。1 回行う。端まで押し切り、判定はしない（min・max を見て自分で判断する）。
+4. `apply`: 測定ファイルの値を EEPROM（Homing_Offset と Min・Max の 3 項目）へ書く。gripper 以外の 5 関節の Min・Max は、測った値から 20 tick 内側で書く。既定は dry-run。`--write` と確認文字列 `WRITE-EEPROM` の入力が要る。**全関節を 1 回で書いたときだけ、yaml が更新される。**
 
 ### zero_offset_deg（0 のずれの補正）
 

@@ -1,10 +1,10 @@
 # 試験の件数の数え方
 
-件数の基準と、`colcon test-result` の表示がなぜ多いかの説明。**件数は試験を足すと変わる。** 下の数値はすべて「今は」の値（読んだ日: 2026-11-27、HEAD d51d829 に scripts/ のリンターを足した作業ツリー）。
+件数の基準と、`colcon test-result` の表示がなぜ多いかの説明。**件数は試験を足すと変わる。** 下の数値はすべて「今は」の値（読んだ日: 2026-11-27、HEAD f38bb57 に、センターキャリブレーションの変更（compare の廃止など。calibration −9 件）を足した作業ツリー）。
 
 ## 基準（xunit）
 
-- 件数は **xunit**、つまり `build/*/test_results/` の下の xml の `<testcase` の数で数える。**今は 2119。** 内訳: bringup 117・calibration 240・camera 961・hardware 149・ik 652。
+- 件数は **xunit**、つまり `build/*/test_results/` の下の xml の `<testcase` の数で数える。**今は 2110。** 内訳: bringup 117・calibration 231・camera 961・hardware 149・ik 652。
 - 基準は全体の `colcon test` のあとに取る（`--packages-select` の結果は基準にしない）。
 
 ## scripts/ のリンター
@@ -14,7 +14,7 @@
 
 ## `colcon test-result` の表示は多い
 
-- `colcon test-result`（`--all` の有無、`--verbose` の有無によらず）の合計は、**今は 2197**。xunit より **78 多い**。
+- `colcon test-result`（`--all` の有無、`--verbose` の有無によらず）の合計は、**今は 2188**。xunit より **78 多い**。
 - 差 78 の内訳:
   - **76 = ctest のまとめの二重計上。** `build/<パッケージ>/Testing/<最新の日時>/Test.xml` は、同じ試験を ctest の側からもう一度数える。xunit のあるパッケージ（bringup・calibration・camera・hardware・ik）の分。
   - **2 = description の ctest だけの試験。** 二重計上ではない（下）。

@@ -7,7 +7,6 @@
 //   so_arm101_calib restore --backup FILE [--joints a,b] [--write] [--rewrite-same]
 //                           [--eeprom-wait-ms N]                                  既定は dry-run
 //   so_arm101_calib measure [--out FILE] [--backup FILE]    測定（EEPROM には書かない。トルク OFF だけ書く）
-//   so_arm101_calib compare --a FILE --b FILE [--calibration yaml]   オフライン（ポートを開かない）
 //   so_arm101_calib apply   --measure FILE --backup FILE [--joints a,b] [--write]  既定は dry-run
 #include <ament_index_cpp/get_package_share_directory.hpp>
 
@@ -55,7 +54,7 @@ bool parse_args(int argc, char ** argv, Args * a, std::string * err)
   }
   a->cmd = argv[1];
   const char * flags[] = {"--write", "--rewrite-same", "--help"};
-  const char * values[] = {"--port", "--calibration", "--out", "--backup", "--joints", "--eeprom-wait-ms", "--timeout-ms", "--measure", "--a", "--b"};
+  const char * values[] = {"--port", "--calibration", "--out", "--backup", "--joints", "--eeprom-wait-ms", "--timeout-ms", "--measure"};
   for (int i = 2; i < argc; ++i) {
     const std::string k = argv[i];
     bool found = false;
@@ -86,10 +85,9 @@ void usage()
     "so_arm101_calib measure [--out FILE] [--backup FILE] [--port ...] [--calibration yaml]\n"
     "    脱力 → 中央 → MIN/MAX を測って測定ファイルに保存する。EEPROM には書かない（Lock にも触れない）。\n"
     "    書くのは Torque_Enable=0 だけ（トルクが入っているときだけ）。\n"
-    "so_arm101_calib compare --a FILE --b FILE [--calibration yaml]\n"
-    "    2 つの測定ファイルの再現性と、今の yaml との差を表示する。ポートは開かない。\n"
     "so_arm101_calib apply --measure FILE --backup FILE [--joints name,name] [--write] [--eeprom-wait-ms 50]\n"
-    "    測定ファイルの値を EEPROM へ書く。既定は dry-run。--write と WRITE-EEPROM の入力が必要。\n"
+    "    測定ファイルの値を EEPROM へ書く（gripper 以外の Min/Max_Position_Limit は、測った値から 20 tick 内側）。\n"
+    "    既定は dry-run。--write と WRITE-EEPROM の入力が必要。\n"
     "    全関節を 1 回で書いたときだけ、--calibration の yaml を 1 回更新する。失敗したら全部バックアップへ戻す。\n"
     "--calibration を省略すると、環境変数 SO_ARM101_CALIBRATION_FILE、無ければ install 側の yaml を読む。\n"
     "ros2_control（launch）を止めてから実行する。実行するのはユーザーだけ。\n";
@@ -142,7 +140,7 @@ int main(int argc, char ** argv)
 {
   Args a;
   std::string err;
-  if (!parse_args(argc, argv, &a, &err) || a.has("--help") || (a.cmd != "backup" && a.cmd != "restore" && a.cmd != "measure" && a.cmd != "compare" && a.cmd != "apply")) {
+  if (!parse_args(argc, argv, &a, &err) || a.has("--help") || (a.cmd != "backup" && a.cmd != "restore" && a.cmd != "measure" && a.cmd != "apply")) {
     if (!err.empty()) {std::cerr << "ERROR: " << err << "\n";}
     usage();
     return (a.has("--help") && err.empty()) ? 0 : kExitInput;
@@ -177,27 +175,6 @@ int main(int argc, char ** argv)
     return kExitInput;
   }
   opt.rewrite_same = a.has("--rewrite-same");
-
-  // compare: オフライン（ポートを開かない）
-  if (a.cmd == "compare") {
-    MeasureFile ma, mb;
-    if (!load_measure_file(a.get("--a"), &ma, &err) || !load_measure_file(a.get("--b"), &mb, &err)) {
-      std::cerr << "ERROR: 測定ファイルを読めない/壊れている: " << err << "\n";
-      return kExitInput;
-    }
-    std::vector<std::pair<std::string, YamlJoint>> yj;
-    for (const auto & j : cal.joints) {
-      YamlJoint y;
-      y.kind = j.kind == so_arm101_hardware::JointKind::Angle ? "angle" : "linear_percent";
-      y.center = j.center;
-      y.min = j.raw_min;
-      y.max = j.raw_max;
-      y.homing_offset = j.eeprom.homing_offset;
-      yj.push_back({j.name, y});
-    }
-    compare_measures(ma, mb, yj, cal.angle_ticks, std::cout);
-    return kExitOk;
-  }
 
   // restore / apply: 先にバックアップ（と測定）ファイルを検査する（ポートを開く前）
   Backup backup;
@@ -324,10 +301,6 @@ int main(int argc, char ** argv)
         }
         return false;
       };
-    // 今の yaml の生の範囲（actual 座標 = min_limit/max_limit + Homing_Offset。wrist_roll は 4095 をまたぐ）
-    for (const auto & j : cal.joints) {
-      io.yaml_ref.push_back({j.raw_min + j.eeprom.homing_offset, j.raw_max + j.eeprom.homing_offset});
-    }
     // 記録中の表示は端末（/dev/tty）だけに出す。標準出力（tee につながり、画面にも流れる）には、記録中は何も出さない。
     // /dev/tty を直接開き（O_NONBLOCK。詰まったらそのフレームは捨てる）、7 行を書き換える。終わったら表を消し、
     // 最後の時点の表を標準出力に 1 回だけ出す（run_measure）。/dev/tty が開けなければ、表示なしで記録だけ続ける。

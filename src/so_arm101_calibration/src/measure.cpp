@@ -43,7 +43,7 @@ int unwrap_delta(int actual, int actual_center)
   return d;
 }
 
-void check_measured_joint(MeasuredJoint * j, int min_span)
+void check_measured_joint(MeasuredJoint * j)
 {
   std::vector<std::string> p;
   if (j->actual_center < 0 || j->actual_center > 4095) {p.push_back("actual_center が 0..4095 の外");}
@@ -55,9 +55,6 @@ void check_measured_joint(MeasuredJoint * j, int min_span)
     p.push_back("新座標の範囲 " + std::to_string(j->new_min) + ".." + std::to_string(j->new_max) + " が 0..4095 の外（中央から ±2047 を超えて動いた）");
   }
   if (j->new_min >= j->new_max) {p.push_back("min >= max");}
-  if (j->new_max - j->new_min < min_span) {
-    p.push_back("幅 " + std::to_string(j->new_max - j->new_min) + " tick が下限 " + std::to_string(min_span) + " 未満（動かしていない？）");
-  }
   j->valid = p.empty();
   j->problems.clear();
   for (size_t i = 0; i < p.size(); ++i) {j->problems += (i ? "; " : "") + p[i];}
@@ -271,24 +268,6 @@ void sleep_ms(int ms)
 }  // namespace
 
 // ---------------------------------------------------------------- 記録中の表示
-std::pair<int, int> yaml_range_around(int yaml_actual_min, int yaml_actual_max, int center)
-{
-  // 範囲の中点 (min+max)/2 を mod 4096 で center からの差に折り返す（2 倍の値で整数のまま扱う）。幅は折り返さない。
-  const int width = yaml_actual_max - yaml_actual_min;
-  int d2 = (yaml_actual_min + yaml_actual_max - 2 * center) % 8192;
-  if (d2 >= 4096) {d2 -= 8192;}
-  if (d2 < -4096) {d2 += 8192;}
-  return {static_cast<int>(std::floor((d2 - width) / 2.0)), static_cast<int>(std::floor((d2 + width) / 2.0))};
-}
-
-std::string format_gap(int remaining)
-{
-  if (remaining > kNearTicks) {return "あと " + std::to_string(remaining);}
-  if (remaining > 0) {return "ほぼ あと " + std::to_string(remaining);}
-  if (remaining == 0) {return "届いた";}
-  return "届いた(+" + std::to_string(-remaining) + ")";
-}
-
 namespace
 {
 /// 表示幅（UTF-8 の日本語などは 2 桁）。
@@ -308,26 +287,20 @@ std::string pad(const std::string & s, int width, bool right)
   const int fill = std::max(0, width - display_width(s));
   return right ? std::string(static_cast<size_t>(fill), ' ') + s : s + std::string(static_cast<size_t>(fill), ' ');
 }
-std::string gap_cell(const LiveJoint & j, bool min_side)
-{
-  if (!j.has_ref) {return "-";}
-  const int remaining = min_side ? j.min - j.ref_min : j.ref_max - j.max;
-  return format_gap(remaining) + ((min_side ? j.min_recent : j.max_recent) ? "*" : "");
-}
 }  // namespace
 
 std::vector<std::string> format_live_table(const std::vector<LiveJoint> & joints)
 {
-  // 幅は 70 桁（80 桁の端末で折り返さない。折り返すと、書き換えの行数がずれて表が崩れる）
+  // 幅は 70 桁以内（80 桁の端末で折り返さない。折り返すと、書き換えの行数がずれて表が崩れる）。
+  // min・max の右に、直近に更新されたときだけ * を付ける（端末の表だけ）
   std::vector<std::string> rows;
   rows.push_back(
-    pad("joint", 14, false) + pad("今", 6, true) + pad("min", 7, true) + pad("max", 7, true) + pad("幅", 6, true) + "  " +
-    pad("min 端まで", 14, false) + pad("max 端まで", 14, false));
+    pad("joint", 14, false) + pad("今", 6, true) + pad("min", 8, true) + pad("max", 8, true) + pad("幅", 7, true));
   for (const auto & j : joints) {
     rows.push_back(
-      pad(j.name, 14, false) + pad(std::to_string(j.now), 6, true) + pad(std::to_string(j.min), 7, true) +
-      pad(std::to_string(j.max), 7, true) + pad(std::to_string(j.max - j.min), 6, true) + "  " +
-      pad(gap_cell(j, true), 14, false) + pad(gap_cell(j, false), 14, false));
+      pad(j.name, 14, false) + pad(std::to_string(j.now), 6, true) +
+      pad(std::to_string(j.min) + (j.min_recent ? "*" : ""), 8, true) +
+      pad(std::to_string(j.max) + (j.max_recent ? "*" : ""), 8, true) + pad(std::to_string(j.max - j.min), 7, true));
   }
   return rows;
 }
@@ -441,16 +414,11 @@ int run_measure(
   // 4. MIN/MAX の記録（Enter 2 回目で終える）。中央の測定中に押した Enter が残っていると、記録がすぐ終わるので捨てる
   if (io.on_recording_start) {io.on_recording_start();}
   out << "\n中央の測定 OK、記録中。動かし始めてよい。全関節を端から端まで押し切り、終わったら Enter\n"
-      << "（記録中は、端末の表だけが書き換わる。値は中央からの差。「端まで」= 前回の端まで あと N tick。「ほぼ あと N」は あと 10 tick（約 0.9°）以内、「届いた」は前回の端と同じ位置まで届いている。* は直近 1 秒に更新）\n"
+      << "（取れた値は、端まで押し切ったものとして扱う。判定はしない。min・max を表で見て、自分の感覚で判断する。"
+         "記録中は、端末の表だけが書き換わる。値は中央からの差（tick）。* は直近 1 秒に更新）\n"
       << std::flush;
   std::vector<int> dmin(n, 0), dmax(n, 0), count(n, 0), now(n, 0);
   std::vector<long> min_tick(n, 0), max_tick(n, 0);
-  std::vector<std::pair<int, int>> ref(n, {0, 0});
-  std::vector<bool> has_ref(n, false);
-  for (size_t i = 0; i < n && i < io.yaml_ref.size(); ++i) {
-    ref[i] = yaml_range_around(io.yaml_ref[i].first, io.yaml_ref[i].second, center[i]);
-    has_ref[i] = true;
-  }
   using Clock = std::chrono::steady_clock;
   auto ms_between = [](Clock::time_point a, Clock::time_point b) {
       return std::chrono::duration<double, std::milli>(b - a).count();
@@ -462,9 +430,6 @@ int run_measure(
         v[i].now = now[i];
         v[i].min = dmin[i];
         v[i].max = dmax[i];
-        v[i].has_ref = has_ref[i];
-        v[i].ref_min = ref[i].first;
-        v[i].ref_max = ref[i].second;
         v[i].min_recent = min_tick[i] > 0 && tick - min_tick[i] <= io.recent_ticks;
         v[i].max_recent = max_tick[i] > 0 && tick - max_tick[i] <= io.recent_ticks;
       }
@@ -519,7 +484,7 @@ int run_measure(
   io.stats = st;
   if (io.on_live_end) {io.on_live_end();}  // 端末の表を消す（同じ表をこの後、標準出力に 1 回だけ出す）
   // 最後の時点の表（端末の表と同じ列。* は付けない）。ログに残るのは、これと、下の統計と、測定結果
-  out << "\n== 記録を終えた時点（値は中央からの差。前回の端まで あと N tick）\n";
+  out << "\n== 記録を終えた時点（値は中央からの差。tick）\n";
   std::vector<LiveJoint> last = live_joints(ticks);
   for (auto & j : last) {j.min_recent = j.max_recent = false;}
   for (const auto & row : format_live_table(last)) {out << row << "\n";}
@@ -564,90 +529,6 @@ int run_measure(
     return kExitInput;
   }
   return kExitOk;
-}
-
-void compare_measures(
-  const MeasureFile & a, const MeasureFile & b, const std::vector<std::pair<std::string, YamlJoint>> & yaml,
-  int angle_ticks, std::ostream & out)
-{
-  const double rad_per_tick = 2.0 * M_PI / angle_ticks;  // 360/angle_ticks 度 = 2π/angle_ticks rad
-  for (const auto * m : {&a, &b}) {
-    const std::string why = measure_not_applicable_reason(*m);
-    if (!why.empty()) {out << "注意: " << (m == &a ? "A" : "B") << " は" << why << "（compare は読める）\n";}
-  }
-  // 再現性は、生のエンコーダ値（actual。Homing_Offset に依存しない）で比べる。新しい座標（new_min など）は中央の姿勢で
-  // 決まる Homing_Offset を含むので、中央の姿勢の違いが差として出てしまい、比べる量として不適切。
-  //   d_amin / d_amax : 範囲の両端の差（mod 4096 で折り返して ±2048 に収める。wrist_roll のように 0/4095 をまたぐ関節も同じ）
-  //   d_zero          : 0 rad の物理位置（angle のみ。= 範囲の中点 (actual_min + actual_max) / 2）の差
-  //   d_span          : 幅の差
-  //   d_cent          : 中央の姿勢の差（参考。結果には効かない。最大の差にも入れない）
-  // gripper（linear_percent）は端がそのまま 0%・100% になるので d_amin / d_amax / d_span だけ。center は使わない。
-  auto fold = [](double d) {
-      d = std::fmod(d, 4096.0);
-      if (d >= 2048.0) {d -= 4096.0;}
-      if (d < -2048.0) {d += 4096.0;}
-      return d;
-    };
-  out << "== 再現性（A と B の差。生のエンコーダ値 actual。tick。Homing_Offset に依存しない）\n";
-  out << std::left << std::setw(15) << "joint" << std::right << std::setw(8) << "d_amin" << std::setw(8) << "d_amax"
-      << std::setw(8) << "d_span" << std::setw(9) << "d_zero" << std::setw(13) << "d_zero[rad]" << std::setw(8) << "d_cent"
-      << "  (d_cent は中央の姿勢の差。参考で、結果には効かない)\n";
-  double worst = 0.0;
-  for (const auto & ja : a.joints) {
-    const MeasuredJoint * jb = b.find(ja.id);
-    if (!jb) {
-      out << ja.name << ": B に無い\n";
-      continue;
-    }
-    const double damin = fold(jb->actual_min - ja.actual_min), damax = fold(jb->actual_max - ja.actual_max);
-    const double dspan = (jb->actual_max - jb->actual_min) - (ja.actual_max - ja.actual_min);
-    const int dc = unwrap_delta(jb->actual_center, ja.actual_center);
-    worst = std::max({worst, std::fabs(damin), std::fabs(damax)});
-    out << std::left << std::setw(15) << ja.name << std::right << std::fixed << std::setprecision(0) << std::setw(8) << damin
-        << std::setw(8) << damax << std::setw(8) << dspan;
-    if (ja.kind == "angle") {
-      const double dz = fold(((jb->actual_min + jb->actual_max) - (ja.actual_min + ja.actual_max)) / 2.0);
-      worst = std::max(worst, std::fabs(dz));
-      out << std::setw(9) << std::setprecision(1) << dz << std::setw(13) << std::setprecision(4) << dz * rad_per_tick
-          << std::setw(8) << std::setprecision(0) << dc << "\n";
-    } else {
-      out << std::setw(9) << "-" << std::setw(13) << "-" << std::setw(8) << std::setprecision(0) << dc
-          << "  （gripper は center と 0 rad を使わない。端 min / max だけが効く）\n";
-    }
-  }
-  out << "最大の差（d_amin / d_amax / d_zero。d_cent は含めない）: " << std::fixed << std::setprecision(1) << worst << " tick\n";
-  for (int which = 0; which < 2; ++which) {
-    const MeasureFile & m = which == 0 ? a : b;
-    out << "\n== 今の yaml との差（" << (which == 0 ? "A" : "B") << " − yaml。tick と rad。rad は angle_ticks=" << angle_ticks << "）\n";
-    out << std::left << std::setw(15) << "joint" << std::right << std::setw(8) << "d_min" << std::setw(8) << "d_max"
-        << std::setw(11) << "d_center" << std::setw(13) << "d_cent[rad]" << std::setw(10) << "d_homing"
-        << std::setw(12) << "zero_shift" << std::setw(13) << "zero[rad]" << "\n";
-    for (const auto & j : m.joints) {
-      const YamlJoint * y = nullptr;
-      for (const auto & p : yaml) {
-        if (p.first == j.name) {y = &p.second;}
-      }
-      if (!y) {
-        out << j.name << ": yaml に無い\n";
-        continue;
-      }
-      const double dcen = j.new_center - y->center;
-      const int dh = j.new_homing_offset - y->homing_offset;
-      // 0 rad の物理位置（actual 座標）= center + Homing_Offset。その移動量
-      int shift = static_cast<int>(std::lround((j.new_center + j.new_homing_offset) - (y->center + y->homing_offset)));
-      shift = unwrap_delta(shift + 4096, 0);
-      const bool angle = j.kind == "angle";
-      out << std::left << std::setw(15) << j.name << std::right << std::setw(8) << (j.new_min - y->min) << std::setw(8)
-          << (j.new_max - y->max) << std::setw(11) << std::fixed << std::setprecision(1) << dcen;
-      if (angle) {
-        out << std::setw(13) << std::setprecision(4) << dcen * rad_per_tick << std::setw(10) << dh << std::setw(12) << shift
-            << std::setw(13) << std::setprecision(4) << shift * rad_per_tick << "\n";
-      } else {
-        out << std::setw(13) << "-" << std::setw(10) << dh << std::setw(12) << "-" << std::setw(13) << "-" << "（gripper は center を使わない）\n";
-      }
-    }
-  }
-  out << "\nzero_shift = 0 rad の物理位置（actual = center + Homing_Offset）の移動量。0 に近いほど、今の URDF・出発点の姿勢の数値が変わらない\n";
 }
 
 }  // namespace so_arm101_calibration

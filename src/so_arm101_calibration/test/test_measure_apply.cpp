@@ -1,6 +1,6 @@
 // Copyright 2026 so_arm101 authors. MIT License.
 //
-// measure / apply / compare の試験。偽サーボ（pty）を使い、実機・実ポートは開かない。
+// measure / apply の試験。偽サーボ（pty）を使い、実機・実ポートは開かない。
 #include <gtest/gtest.h>
 
 #include <yaml-cpp/yaml.h>
@@ -142,7 +142,8 @@ struct ApplyRig
       const auto & j = m.joints[id - 1];
       uint16_t h = 0;
       so_arm101_hardware::encode_sign_magnitude(j.new_homing_offset, 11, &h);
-      if (r.servos.u16(id, 31) != h || r.servos.u16(id, 9) != j.new_min || r.servos.u16(id, 11) != j.new_max) {return false;}
+      const auto lim = written_limits(j);  // 書く値は縮めた後（gripper は測った値のまま）
+      if (r.servos.u16(id, 31) != h || r.servos.u16(id, 9) != lim.first || r.servos.u16(id, 11) != lim.second) {return false;}
     }
     return true;
   }
@@ -245,7 +246,9 @@ TEST(Measure, AJointThatWasNotMovedFailsTheCheckButTheResultIsKept)
   EXPECT_EQ(ms.run(&m, &text), kExitInput) << text;
   ASSERT_EQ(m.joints.size(), 6u);
   EXPECT_FALSE(m.joints[5].valid);
-  EXPECT_NE(m.joints[5].problems.find("下限"), std::string::npos) << m.joints[5].problems;
+  // 幅の下限は無い。動かさなかった関節は min == max になり、条件 min < max で落ちる
+  EXPECT_NE(m.joints[5].problems.find("min >= max"), std::string::npos) << m.joints[5].problems;
+  EXPECT_EQ(m.joints[5].problems.find("下限"), std::string::npos) << m.joints[5].problems;
   EXPECT_TRUE(m.joints[0].valid);
 }
 
@@ -275,6 +278,11 @@ TEST(Measure, CenterAt4095GivesAnUnencodableHomingOffsetAndTravelBeyondHalfTurnI
   ok.new_max = 3500;
   check_measured_joint(&ok);
   EXPECT_TRUE(ok.valid) << ok.problems;
+  MeasuredJoint narrow = ok;  // 幅の下限は無い（判定はしない）: 幅 100 tick でも valid
+  narrow.new_min = 2000;
+  narrow.new_max = 2100;
+  check_measured_joint(&narrow);
+  EXPECT_TRUE(narrow.valid) << narrow.problems;
   EXPECT_EQ(actual_from_present(4000, 1164), 1068);  // mod 4096
   EXPECT_EQ(unwrap_delta(100, 4000), 196);
   EXPECT_EQ(unwrap_delta(4000, 100), -196);
@@ -394,190 +402,6 @@ TEST(Measure, ARejectedCenterNeverStartsRecording)
   EXPECT_TRUE(m.joints.empty());
 }
 
-TEST(LiveDisplay, GapIsReadInTheSameDirectionOnBothSides)
-{
-  EXPECT_EQ(format_gap(12), "あと 12");
-  EXPECT_EQ(format_gap(0), "届いた");
-  EXPECT_EQ(format_gap(-30), "届いた(+30)");
-  // 「ほぼ届いた」: あと kNearTicks（10 tick）以内。境界は 10 が「ほぼ」、11 が「あと」
-  EXPECT_EQ(kNearTicks, 10);
-  EXPECT_EQ(format_gap(11), "あと 11");
-  EXPECT_EQ(format_gap(10), "ほぼ あと 10");
-  EXPECT_EQ(format_gap(1), "ほぼ あと 1");
-  EXPECT_EQ(format_gap(-1), "届いた(+1)");
-  LiveJoint j;
-  j.name = "shoulder_pan";
-  j.has_ref = true;
-  j.ref_min = -1300;
-  j.ref_max = 1300;
-  auto row = [&]() {return format_live_table({j})[1];};
-  // min 側は「記録した min − yaml の min」、max 側は「yaml の max − 記録した max」。どちらも「あと」が正
-  j.min = -1288;  // 前回の端（−1300）まで 12 tick 足りない
-  j.max = 1288;   // 前回の端（+1300）まで 12 tick 足りない
-  std::string l = row();
-  EXPECT_NE(l.find("あと 12"), l.rfind("あと 12")) << "min 側と max 側の両方に「あと 12」がある: " << l;
-  j.min = -1300;
-  j.max = 1300;
-  l = row();
-  EXPECT_NE(l.find("届いた"), l.rfind("届いた")) << l;
-  j.min = -1330;  // 30 tick 超えて押した（今回の pan のように）
-  j.max = 1305;
-  j.min_recent = true;
-  l = row();
-  EXPECT_NE(l.find("届いた(+30)*"), std::string::npos) << l;
-  EXPECT_NE(l.find("届いた(+5)"), std::string::npos) << l;
-  EXPECT_EQ(l.find("届いた(+5)*"), std::string::npos) << l;  // max 側は直近に更新されていない
-  EXPECT_LT(l.find("届いた(+30)"), l.find("届いた(+5)"));      // min 側が左、max 側が右
-  EXPECT_EQ(l.find("\033"), std::string::npos);               // ANSI を含まない
-  // 見出しは 1 行で、幅は 70 桁以内（80 桁の端末で折り返さない）
-  const auto rows = format_live_table({j, j});
-  ASSERT_EQ(rows.size(), 3u);
-  for (const auto & r : rows) {
-    int w = 0;
-    for (size_t i = 0; i < r.size();) {
-      const unsigned char c = static_cast<unsigned char>(r[i]);
-      const int len = c < 0x80 ? 1 : (c >> 5) == 6 ? 2 : (c >> 4) == 14 ? 3 : 4;
-      w += len >= 3 ? 2 : 1;
-      i += static_cast<size_t>(len);
-    }
-    EXPECT_LE(w, 72) << r;
-  }
-  // yaml の範囲が無いとき
-  j.has_ref = false;
-  EXPECT_NE(row().find(" -"), std::string::npos);
-}
-
-TEST(LiveDisplay, AlmostReachedIsShownOnBothSidesAndStaysInTheColumns)
-{
-  LiveJoint j;
-  j.name = "elbow_flex";
-  j.has_ref = true;
-  j.ref_min = -1000;
-  j.ref_max = 1000;
-  j.min = -993;    // min 側: あと 7
-  j.max = 980;     // max 側: あと 20
-  auto row = [&]() {return format_live_table({j})[1];};
-  std::string l = row();
-  EXPECT_NE(l.find("ほぼ あと 7"), std::string::npos) << l;
-  EXPECT_NE(l.find("あと 20"), std::string::npos) << l;
-  EXPECT_EQ(l.find("ほぼ あと 20"), std::string::npos) << l;
-  // max 側も同じ表記（あと 10 は「ほぼ」、あと 11 は「あと」）
-  j.min = -1000; j.max = 990;
-  l = row();
-  EXPECT_NE(l.find("届いた"), std::string::npos) << l;
-  EXPECT_NE(l.find("ほぼ あと 10"), std::string::npos) << l;
-  j.max = 989;
-  EXPECT_EQ(row().find("ほぼ"), std::string::npos) << row();
-  // * は「ほぼ」の後ろに付く。列（14 桁）に収まり、表の幅は 72 桁以内
-  j.min = -990; j.max = 990;
-  j.min_recent = j.max_recent = true;
-  const auto rows = format_live_table({j});
-  EXPECT_NE(rows[1].find("ほぼ あと 10*"), std::string::npos) << rows[1];
-  int w = 0;
-  for (size_t i = 0; i < rows[1].size();) {
-    const unsigned char c = static_cast<unsigned char>(rows[1][i]);
-    const int len = c < 0x80 ? 1 : (c >> 5) == 6 ? 2 : (c >> 4) == 14 ? 3 : 4;
-    w += len >= 3 ? 2 : 1;
-    i += static_cast<size_t>(len);
-  }
-  EXPECT_LE(w, 72) << rows[1];
-}
-
-TEST(LiveDisplay, AlmostReachedAppearsInTheFinalTableOfARun)
-{
-  // 偽サーボでの記録: shoulder_pan の min 側は前回の端の 7 tick 手前、max 側は 20 tick 手前。gripper は届いた
-  Rig r;
-  Measure ms(r);
-  ms.io.yaml_ref.clear();
-  for (int i = 0; i < 6; ++i) {ms.io.yaml_ref.push_back({kCenter[i] + kLo[i], kCenter[i] + kHi[i]});}
-  ms.io.yaml_ref[0] = {kCenter[0] + kLo[0] - 7, kCenter[0] + kHi[0] + 20};
-  MeasureFile m;
-  std::string text;
-  ASSERT_EQ(ms.run(&m, &text), kExitOk) << text;
-  const auto fin = text.find("記録を終えた時点");
-  ASSERT_NE(fin, std::string::npos);
-  auto row_of = [&](const std::string & name) {
-      const auto p = text.find(name, fin);
-      return text.substr(p, text.find('\n', p) - p);
-    };
-  const std::string pan = row_of("shoulder_pan"), grip = row_of("gripper");
-  EXPECT_NE(pan.find("ほぼ あと 7"), std::string::npos) << pan;
-  EXPECT_NE(pan.find("あと 20"), std::string::npos) << pan;
-  EXPECT_EQ(pan.find("ほぼ あと 20"), std::string::npos) << pan;
-  EXPECT_NE(grip.find("届いた"), std::string::npos) << grip;
-  EXPECT_EQ(grip.find("ほぼ"), std::string::npos) << grip;
-  // 表示だけの変更: 測定結果（範囲）は変わらない
-  EXPECT_EQ(m.joints[0].actual_min, kCenter[0] + kLo[0]);
-  EXPECT_EQ(m.joints[0].actual_max, kCenter[0] + kHi[0]);
-}
-
-TEST(LiveDisplay, YamlRangeCrossing4095IsUnwrappedMod4096)
-{
-  // wrist_roll の yaml の生の範囲: min_limit 164 + Homing_Offset 1164 = 1328、max_limit 3965 + 1164 = 5129（4095 をまたぐ）
-  auto r1 = yaml_range_around(1328, 5129, 3228);   // 中央 3228 のとき: 中点 3228.5 → 差 0.5
-  EXPECT_EQ(r1.first, -1900);
-  EXPECT_EQ(r1.second, 1901);
-  // 中央が 4096 ずれた別の表し方（= 同じ物理位置）でも同じ。mod 4096 で折り返す
-  EXPECT_EQ(yaml_range_around(1328 + 4096, 5129 + 4096, 3228), r1);
-  EXPECT_EQ(yaml_range_around(1328 - 4096, 5129 - 4096, 3228), r1);
-  // 中央が 100（= 4196 と同じ位置）のとき: 中点 3228.5 は 100 から見て −967.5。幅 3801 は折り返さない
-  auto r2 = yaml_range_around(1328, 5129, 100);
-  EXPECT_EQ(r2.first, -2868);
-  EXPECT_EQ(r2.second, 933);
-  // 4095 をまたがない関節は、素直な差
-  auto r3 = yaml_range_around(743 + 135, 3452 + 135, 2097);
-  EXPECT_EQ(r3.first, 743 + 135 - 2097);
-  EXPECT_EQ(r3.second, 3452 + 135 - 2097);
-}
-
-TEST(LiveDisplay, WristRollGapIsCorrectWhenTheYamlRangeCrossesTheWrap)
-{
-  Rig r;
-  Measure ms(r);
-  ms.io.live_every_ticks = 1;
-  // roll の中央は 3228。yaml の生の範囲は 1328..5129（4095 をまたぐ）。他の関節は yaml の範囲 = 測る範囲
-  ms.io.yaml_ref.clear();
-  for (int i = 0; i < 6; ++i) {ms.io.yaml_ref.push_back({kCenter[i] + kLo[i], kCenter[i] + kHi[i]});}
-  ms.io.yaml_ref[4] = {1328, 5129};
-  ms.io.on_center_sample = [&](int) {
-      for (int i = 0; i < 6; ++i) {set_actual(r, i + 1, i == 4 ? 3228 : kCenter[i]);}
-    };
-  ms.io.on_tick = [&]() {
-      ++ms.tick;
-      for (int i = 0; i < 6; ++i) {
-        const int base = i == 4 ? 3228 : kCenter[i];
-        int d = 0;
-        if (ms.tick == 1) {d = i == 4 ? -1895 : kLo[i];}   // roll は前回の端（−1900）の 5 手前
-        if (ms.tick == 2) {d = i == 4 ? 1905 : kHi[i];}    // roll は前回の端（+1901）を 4 超えた
-        set_actual(r, i + 1, (base + d + 4096) % 4096);
-      }
-    };
-  std::vector<std::vector<LiveJoint>> frames;
-  ms.io.on_live = [&](const std::vector<LiveJoint> & v) {frames.push_back(v);};
-  MeasureFile m;
-  std::string text;
-  ASSERT_EQ(ms.run(&m, &text), kExitOk) << text;
-  ASSERT_FALSE(frames.empty());
-  const LiveJoint & roll = frames.back()[4];
-  EXPECT_EQ(roll.name, "wrist_roll");
-  EXPECT_EQ(roll.min, -1895);
-  EXPECT_EQ(roll.max, 1905);
-  EXPECT_EQ(roll.ref_min, -1900);
-  EXPECT_EQ(roll.ref_max, 1901);
-  // 最後の表（標準出力に 1 回だけ出る）の wrist_roll の行。端末の表と同じ表記
-  const auto fin = text.find("記録を終えた時点");
-  ASSERT_NE(fin, std::string::npos) << text;
-  const auto line = text.find("wrist_roll", fin);
-  ASSERT_NE(line, std::string::npos);
-  const std::string roll_row = text.substr(line, text.find('\n', line) - line);
-  EXPECT_NE(roll_row.find("あと 5"), std::string::npos) << roll_row;
-  EXPECT_NE(roll_row.find("届いた(+4)"), std::string::npos) << roll_row;
-  EXPECT_LT(roll_row.find("あと 5"), roll_row.find("届いた(+4)")) << roll_row;  // min 側が左、max 側が右
-  // 他の関節は前回の端と同じ位置まで来ている
-  EXPECT_NE(text.find("shoulder_pan"), std::string::npos);
-  EXPECT_EQ(frames.back()[0].min - frames.back()[0].ref_min, 0);
-}
-
 TEST(LiveDisplay, NothingIsPrintedToStdoutWhileRecordingAndTheFinalTableIsPrintedOnce)
 {
   Rig r;
@@ -614,7 +438,7 @@ TEST(LiveDisplay, NothingIsPrintedToStdoutWhileRecordingAndTheFinalTableIsPrinte
       return n;
     };
   EXPECT_EQ(count("記録を終えた時点"), 1u);
-  EXPECT_EQ(count("min 端まで"), 1u) << text;
+  EXPECT_EQ(count("  幅"), 1u) << text;  // 表の見出しも 1 回
   EXPECT_EQ(count("記録: 読み取り"), 1u);
   const auto p_table = text.find("記録を終えた時点"), p_stats = text.find("記録: 読み取り"), p_result = text.find("== 測定結果");
   ASSERT_NE(p_result, std::string::npos);
@@ -654,8 +478,6 @@ TEST(LiveDisplay, DisplayDoesNotChangeTheReadCadence)
       ms.io.should_stop = [&]() {return ms.tick >= 60;};
       std::string sink;
       if (display) {
-        ms.io.yaml_ref.clear();
-        for (int i = 0; i < 6; ++i) {ms.io.yaml_ref.push_back({kCenter[i] + kLo[i], kCenter[i] + kHi[i]});}
         ms.io.on_live = [&](const std::vector<LiveJoint> & v) {for (const auto & row : format_live_table(v)) {sink += row + "\n";}};
         ms.io.live_every_ticks = 10;
       }
@@ -734,151 +556,6 @@ TEST(MeasureFileIo, RoundTripAndCorruptionAreDetected)
   EXPECT_NE(err.find("checksum"), std::string::npos) << err;
 }
 
-namespace
-{
-std::vector<std::pair<std::string, YamlJoint>> yaml_joints(Rig & r)
-{
-  std::vector<std::pair<std::string, YamlJoint>> yj;
-  for (const auto & j : r.cal.joints) {
-    YamlJoint y;
-    y.kind = j.kind == so_arm101_hardware::JointKind::Angle ? "angle" : "linear_percent";
-    y.center = j.center;
-    y.min = j.raw_min;
-    y.max = j.raw_max;
-    y.homing_offset = j.eeprom.homing_offset;
-    yj.push_back({j.name, y});
-  }
-  return yj;
-}
-/// 範囲 [amin, amax]（actual）を、中央の姿勢 center で測った結果にする。
-void set_range(MeasuredJoint * j, int center, int amin, int amax)
-{
-  j->actual_center = center;
-  j->new_homing_offset = center - kHalfTurn;
-  j->actual_min = amin;
-  j->actual_max = amax;
-  j->new_min = kHalfTurn + (amin - center);
-  j->new_max = kHalfTurn + (amax - center);
-  j->new_center = (j->new_min + j->new_max) / 2.0;
-}
-std::string compare_text(Rig & r, const MeasureFile & a, const MeasureFile & b)
-{
-  std::ostringstream o;
-  compare_measures(a, b, yaml_joints(r), 4095, o);
-  return o.str();
-}
-}  // namespace
-
-TEST(Compare, ShowsReproducibilityAndTheDifferenceFromTheYaml)
-{
-  Rig r;
-  Measure ms(r);
-  MeasureFile a, b;
-  ASSERT_EQ(ms.run(&a), kExitOk);
-  Measure ms2(r);
-  ASSERT_EQ(ms2.run(&b), kExitOk);
-  b.joints[0].actual_min += 3;  // pan: 端の押し切りが 3 tick 違う → 範囲の中点（0 rad の位置）は 1.5 tick 動く
-  b.joints[2].actual_center += 2;
-  const std::string t = compare_text(r, a, b);
-  EXPECT_NE(t.find("最大の差（d_amin / d_amax / d_zero。d_cent は含めない）: 3.0 tick"), std::string::npos) << t;
-  EXPECT_NE(t.find("d_zero[rad]"), std::string::npos);
-  EXPECT_NE(t.find("zero_shift"), std::string::npos);
-  EXPECT_NE(t.find("d_cent[rad]"), std::string::npos);
-  EXPECT_NE(t.find("gripper は center と 0 rad を使わない"), std::string::npos);
-}
-
-TEST(Compare, ADifferentCenterPostureIsNotReportedAsADifferenceInTheRange)
-{
-  Rig r;
-  Measure ms(r);
-  MeasureFile a, b;
-  ASSERT_EQ(ms.run(&a), kExitOk);
-  b = a;
-  // 同じ物理範囲を、中央の姿勢だけ 70 tick ずらして測った（新座標の min/max と Homing_Offset は変わる）
-  for (auto & j : b.joints) {
-    set_range(&j, j.actual_center + 70, j.actual_min, j.actual_max);
-  }
-  const std::string t = compare_text(r, a, b);
-  EXPECT_NE(t.find("最大の差（d_amin / d_amax / d_zero。d_cent は含めない）: 0.0 tick"), std::string::npos) << t;
-  EXPECT_NE(t.find("      70"), std::string::npos) << t;  // d_cent は 70 と表示される（参考）
-}
-
-/// 再現性の表の、その関節の行を数値に分ける（d_amin, d_amax, d_span, d_zero, d_zero[rad], d_cent）。
-std::vector<double> repro_row(const std::string & text, const std::string & joint)
-{
-  const auto start = text.find(joint);
-  const auto end = text.find("\n== ", start);  // 再現性の表の行は、次の見出しより前
-  std::istringstream in(text.substr(start, std::min(end, text.find('\n', start)) - start));
-  std::string name;
-  in >> name;
-  std::vector<double> v;
-  std::string tok;
-  while (in >> tok && v.size() < 6) {
-    if (tok == "-") {v.push_back(std::nan(""));} else {v.push_back(std::stod(tok));}
-  }
-  return v;
-}
-
-TEST(Compare, ZeroPositionIsTheMidpointOfTheRangeAndFoldsAcrossTheWrap)
-{
-  Rig r;
-  Measure ms(r);
-  MeasureFile a, b;
-  ASSERT_EQ(ms.run(&a), kExitOk);
-  b = a;
-  // wrist_roll（id 5）: 範囲が 4095 をまたぐ（展開した actual は 4096 以上）。B は A より 4 tick 先
-  set_range(&a.joints[4], 2200, 300, 4100);
-  set_range(&b.joints[4], 2204, 304, 4104);
-  auto v = repro_row(compare_text(r, a, b), "wrist_roll");
-  ASSERT_EQ(v.size(), 6u);
-  EXPECT_DOUBLE_EQ(v[0], 4.0);  // d_amin
-  EXPECT_DOUBLE_EQ(v[1], 4.0);  // d_amax
-  EXPECT_DOUBLE_EQ(v[3], 4.0);  // d_zero
-  EXPECT_NEAR(v[4], 4 * 2 * M_PI / 4095, 1e-4);
-  // 同じ物理位置を 4096 ずらして持っていても（B の max を折り返した値 8）、差は同じ 4 tick（mod 4096 で折り返す）
-  b.joints[4].actual_max = 4104 - 4096;
-  v = repro_row(compare_text(r, a, b), "wrist_roll");
-  EXPECT_DOUBLE_EQ(v[1], 4.0);
-  // 反対向き（B が 4 tick 手前）なら −4
-  set_range(&b.joints[4], 2196, 296, 4096);
-  v = repro_row(compare_text(r, a, b), "wrist_roll");
-  EXPECT_DOUBLE_EQ(v[0], -4.0);
-  EXPECT_DOUBLE_EQ(v[1], -4.0);
-  EXPECT_DOUBLE_EQ(v[3], -4.0);
-}
-
-TEST(Compare, GripperShowsOnlyTheEndsAndNoZeroPosition)
-{
-  Rig r;
-  Measure ms(r);
-  MeasureFile a, b;
-  ASSERT_EQ(ms.run(&a), kExitOk);
-  b = a;
-  b.joints[5].actual_max += 10;
-  const std::string t = compare_text(r, a, b);
-  const auto pos = t.find("gripper");
-  ASSERT_NE(pos, std::string::npos);
-  const std::string line = t.substr(pos, t.find('\n', pos) - pos);
-  EXPECT_NE(line.find("-"), std::string::npos) << line;
-  EXPECT_NE(line.find("10"), std::string::npos) << line;
-  EXPECT_NE(t.find("最大の差（d_amin / d_amax / d_zero。d_cent は含めない）: 10.0 tick"), std::string::npos) << t;
-}
-
-TEST(Compare, AnOldFormatFileIsReadWithAWarning)
-{
-  Rig r;
-  Measure ms(r);
-  MeasureFile a, b;
-  ASSERT_EQ(ms.run(&a), kExitOk);
-  b = a;
-  b.schema_version = 1;
-  const std::string t = compare_text(r, a, b);
-  EXPECT_NE(t.find("注意: B は旧形式"), std::string::npos) << t;
-  EXPECT_EQ(t.find("注意: A は"), std::string::npos) << t;
-  EXPECT_NE(t.find("d_amin"), std::string::npos);  // 表は出る
-}
-
-// ---------------------------------------------------------------- apply
 TEST(Apply, TheBusCountersAreNotPrintedWhenEverythingSucceeds)
 {
   ApplyRig t;
@@ -934,8 +611,15 @@ TEST(Apply, RefusesWhenTheHomingOffsetAtMeasurementDiffersFromTheEeprom)
 TEST(Apply, RefusesAnInvalidOrIncompleteMeasurementAndABackupThatCannotRestore)
 {
   ApplyRig t;
-  t.m.joints[2].new_min = 3000;  // min >= max → 検査に落ちる
+  t.m.joints[2].new_min = t.m.joints[2].new_max;  // min >= max → 検査に落ちる
   EXPECT_EQ(t.run(t.args()), kExitInput);
+  ApplyRig n;  // 縮めると min >= max になる（幅 40 tick）: 今の条件で拒否される。新しい検査は無い
+  n.m.joints[0].new_min = 2000;
+  n.m.joints[0].new_max = 2040;
+  n.m.joints[0].new_center = 2020;
+  n.m.joints[0].actual_min = 2000 - 2047 + n.m.joints[0].actual_center;
+  n.m.joints[0].actual_max = n.m.joints[0].actual_min + 40;
+  EXPECT_EQ(n.run(n.args()), kExitInput);
   ApplyRig u;
   u.m.joints.erase(u.m.joints.begin() + 4);
   EXPECT_EQ(u.run(u.args()), kExitInput);
@@ -945,7 +629,7 @@ TEST(Apply, RefusesAnInvalidOrIncompleteMeasurementAndABackupThatCannotRestore)
   ApplyRig w;
   w.b.joints.erase(w.b.joints.begin());
   EXPECT_EQ(w.run(w.args()), kExitInput);
-  for (ApplyRig * x : {&t, &u, &v, &w}) {EXPECT_TRUE(x->r.servos.writes().empty());}
+  for (ApplyRig * x : {&t, &n, &u, &v, &w}) {EXPECT_TRUE(x->r.servos.writes().empty());}
 }
 
 TEST(Apply, WritesAllJointsInOrderThenUpdatesTheYamlOnce)
@@ -970,10 +654,11 @@ TEST(Apply, WritesAllJointsInOrderThenUpdatesTheYamlOnce)
   ASSERT_EQ(cal.joints.size(), 6u);
   for (int i = 0; i < 6; ++i) {
     const auto & j = cal.joints[i];
-    EXPECT_EQ(j.raw_min, t.m.joints[i].new_min);
-    EXPECT_EQ(j.raw_max, t.m.joints[i].new_max);
+    const auto lim = written_limits(t.m.joints[i]);
+    EXPECT_EQ(j.raw_min, lim.first);
+    EXPECT_EQ(j.raw_max, lim.second);
     EXPECT_EQ(j.eeprom.homing_offset, t.m.joints[i].new_homing_offset);
-    EXPECT_EQ(j.eeprom.min_limit, t.m.joints[i].new_min);
+    EXPECT_EQ(j.eeprom.min_limit, lim.first);
     if (i < 5) {EXPECT_DOUBLE_EQ(j.center, t.m.joints[i].new_center);}
   }
   EXPECT_EQ(cal.angle_ticks, 4095);
@@ -988,6 +673,37 @@ TEST(Apply, WritesAllJointsInOrderThenUpdatesTheYamlOnce)
   }
 }
 
+TEST(Apply, FiveJointsAreWrittenInsetByTwentyTicksAndTheGripperAsMeasured)
+{
+  ApplyRig t;
+  const MeasureFile measured = t.m;
+  std::string dry;
+  ASSERT_EQ(t.run(t.args(false), &dry), kExitOk) << dry;
+  // dry-run の「書き込む値」の表に、縮めた後の値が出る（shoulder_pan: 測った min 747 → 767）
+  EXPECT_NE(dry.find("shoulder_pan (id 1) Min_Position_Limit: "), std::string::npos) << dry;
+  EXPECT_NE(dry.find("-> " + std::to_string(2047 + kLo[0] + kLimitInsetTicks) + "\n"), std::string::npos) << dry;
+  EXPECT_NE(dry.find("tick 内側"), std::string::npos) << dry;
+  ASSERT_EQ(t.run(t.args()), kExitOk);
+  const auto cal = so_arm101_hardware::load_calibration(t.yaml);
+  for (int i = 0; i < 6; ++i) {
+    const bool inset = i != 5;
+    const int want_min = 2047 + kLo[i] + (inset ? kLimitInsetTicks : 0);
+    const int want_max = 2047 + kHi[i] - (inset ? kLimitInsetTicks : 0);
+    // EEPROM・yaml の min/max・yaml の eeprom.* の 3 つがそろう
+    EXPECT_EQ(t.r.servos.u16(i + 1, 9), want_min) << i;
+    EXPECT_EQ(t.r.servos.u16(i + 1, 11), want_max) << i;
+    EXPECT_EQ(cal.joints[i].raw_min, want_min) << i;
+    EXPECT_EQ(cal.joints[i].raw_max, want_max) << i;
+    EXPECT_EQ(cal.joints[i].eeprom.min_limit, want_min) << i;
+    EXPECT_EQ(cal.joints[i].eeprom.max_limit, want_max) << i;
+    // center と Homing_Offset は測った値のまま
+    EXPECT_EQ(cal.joints[i].eeprom.homing_offset, measured.joints[i].new_homing_offset) << i;
+    if (i < 5) {EXPECT_DOUBLE_EQ(cal.joints[i].center, measured.joints[i].new_center) << i;}
+  }
+  // 測定ファイルの値（apply に渡した MeasureFile）は変わらない
+  EXPECT_EQ(measure_to_json(t.m), measure_to_json(measured));
+}
+
 TEST(Apply, TheYamlThroughASymlinkIsUpdatedAtItsTargetAndTheLinkStays)
 {
   ApplyRig t;
@@ -997,7 +713,7 @@ TEST(Apply, TheYamlThroughASymlinkIsUpdatedAtItsTargetAndTheLinkStays)
   a.yaml_path = link;
   ASSERT_EQ(t.run(a), kExitOk);
   EXPECT_TRUE(fs::is_symlink(link));
-  EXPECT_EQ(so_arm101_hardware::load_calibration(t.yaml).joints[0].raw_min, t.m.joints[0].new_min);
+  EXPECT_EQ(so_arm101_hardware::load_calibration(t.yaml).joints[0].raw_min, t.m.joints[0].new_min + kLimitInsetTicks);
 }
 
 TEST(Apply, AGroupOfJointsIsWrittenWithoutTouchingTheYamlOrTheOthers)

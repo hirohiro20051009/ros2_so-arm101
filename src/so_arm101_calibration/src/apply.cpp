@@ -56,6 +56,12 @@ std::string num(double v)
 }
 }  // namespace
 
+std::pair<int, int> written_limits(const MeasuredJoint & j)
+{
+  if (j.name == kNoInsetJoint) {return {j.new_min, j.new_max};}
+  return {j.new_min + kLimitInsetTicks, j.new_max - kLimitInsetTicks};
+}
+
 std::string render_calibration_yaml(
   const std::string & old_yaml_path, const MeasureFile & m, const std::string & backup_path,
   const std::string & measure_path, const std::string & applied_at)
@@ -84,8 +90,9 @@ std::string render_calibration_yaml(
     if (oj["kind"].as<std::string>() == "angle") {o << ", center: " << num(j.new_center);}
     // zero_offset_deg は書かない（読み込みでは 0 になる）。全関節を apply するときは center が変わるので、
     // 古い center との組だった補正値は持ち越さず 0 に戻す。部分 apply は yaml を更新しないので、この関数を通らない。
-    o << ", min: " << j.new_min << ", max: " << j.new_max << ", eeprom: {homing_offset: " << j.new_homing_offset
-      << ", min_limit: " << j.new_min << ", max_limit: " << j.new_max << "}}\n";
+    const auto lim = written_limits(j);  // gripper 以外は縮めた値。min・max・eeprom.* の 3 つをそろえる
+    o << ", min: " << lim.first << ", max: " << lim.second << ", eeprom: {homing_offset: " << j.new_homing_offset
+      << ", min_limit: " << lim.first << ", max_limit: " << lim.second << "}}\n";
   }
   return o.str();
 }
@@ -186,7 +193,11 @@ static int run_apply_impl(
       out << "ERROR: 測定ファイルまたは yaml に id " << int(id) << " が無い。書かない\n";
       return kExitInput;
     }
+    // 条件（書く値が壊れていないか）は、実際に書く値（縮めた後）にかける。縮めて min >= max になれば、その条件で拒否される
     MeasuredJoint c = *m;
+    const auto lim = written_limits(*m);
+    c.new_min = lim.first;
+    c.new_max = lim.second;
     check_measured_joint(&c);
     if (!c.valid || !m->valid) {
       out << "ERROR: " << m->name << " の測定が検査に通っていない: " << c.problems << "。書かない（測定をやり直す）\n";
@@ -197,8 +208,8 @@ static int run_apply_impl(
       out << "ERROR: " << m->name << " の Homing_Offset " << m->new_homing_offset << " を符号付き 12 bit で表せない。書かない\n";
       return kExitInput;
     }
-    p.neu[1] = static_cast<uint16_t>(m->new_min);
-    p.neu[2] = static_cast<uint16_t>(m->new_max);
+    p.neu[1] = static_cast<uint16_t>(lim.first);
+    p.neu[2] = static_cast<uint16_t>(lim.second);
     for (int i = 0; i < kNumCalibRegs; ++i) {p.old_[i] = b->raw(static_cast<CalibReg>(i));}
     plans.push_back(p);
   }
@@ -245,7 +256,8 @@ static int run_apply_impl(
     }
   }
   // 4. 計画
-  out << "\n== 書き込む値（生の値。Homing_Offset は括弧内が符号付き）\n";
+  out << "\n== 書き込む値（生の値。Homing_Offset は括弧内が符号付き。" << kNoInsetJoint << " 以外の Min/Max_Position_Limit は、測った値から "
+      << kLimitInsetTicks << " tick 内側。縮めた後の値）\n";
   for (const auto & p : plans) {
     for (int i = 0; i < kNumCalibRegs; ++i) {
       const CalibReg r = static_cast<CalibReg>(i);
@@ -328,7 +340,7 @@ static int run_apply_impl(
     }
   }
   // 7. 最終の状態（旧 / 新 / 不明）
-  out << "\n== 書き込み後の状態（旧 = バックアップの値、新 = 測定ファイルの値）\n";
+  out << "\n== 書き込み後の状態（旧 = バックアップの値、新 = apply が書く値）\n";
   bool all_target = true, all_before = true;
   for (const auto & p : plans) {
     const JointRegs now = read_joint_regs_confirmed(bus, p.id, a.opt.retries);
@@ -351,7 +363,7 @@ static int run_apply_impl(
       return s;
     };
   if (!failed && all_target && lock_unconfirmed.empty()) {
-    out << "\nOK: 測定ファイルの値を書き、読み戻しと Lock=1 を確認した\n";
+    out << "\nOK: apply が書く値（gripper 以外の Min/Max は縮めた値）を書き、読み戻しと Lock=1 を確認した\n";
     if (!all_joints) {
       out << "yaml は更新していない（一部の関節だけ）。元に戻すなら: so_arm101_calib restore --backup " << a.backup_path
           << " --joints " << names(sel) << " --write\n";

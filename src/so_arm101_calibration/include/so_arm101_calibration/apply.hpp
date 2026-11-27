@@ -12,6 +12,7 @@
 #include <functional>
 #include <iosfwd>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "so_arm101_calibration/calib_write_bus.hpp"
@@ -25,6 +26,15 @@ namespace so_arm101_calibration
 /// 補正値 zero_offset_deg を持つ関節の center がこの tick 数以上動いたら、apply が警告を出す（約 0.9°）。
 /// 補正値は古い center との組なので、再確認を促す。docs/design/joint_offset_plan.md 2.2・2.3
 constexpr double kCenterShiftWarnTicks = 10.0;
+
+/// gripper 以外の関節は、測った min・max から、この tick 数だけ内側の値を EEPROM と yaml に書く（端に当たり続けないため）。
+/// center は測った min・max の中点のまま（左右を同じだけ縮める）。Homing_Offset も変えない。測定ファイルには測った値が残る。
+constexpr int kLimitInsetTicks = 20;
+/// 縮めない関節（関節名で判断する）。測った値のまま書く。
+constexpr const char * kNoInsetJoint = "gripper";
+
+/// apply が書く Min/Max_Position_Limit（縮めた後。gripper は測った値のまま）。
+std::pair<int, int> written_limits(const MeasuredJoint & j);
 
 struct ApplyArgs
 {
