@@ -438,16 +438,13 @@ def test_r_drift_does_not_compare_when_the_arm_is_not_at_r():
     assert near.comparable and not far.comparable and not far.ok and math.isnan(far.drift_m)
 
 
-def test_height_drift_and_the_verdict():
-    assert jo.height_drift(0.0004, 0.0023)[1] and not jo.height_drift(0.0004, 0.0025)[1]
+def test_the_session_verdict():
     ok = jo.DriftResult(True, 0.0005, True)
     bad = jo.DriftResult(True, 0.003, False)
     skipped = jo.DriftResult(False, math.nan, False, 'not at R')
-    assert jo.session_verdict([ok, ok], True) == []
-    assert jo.session_verdict([ok, bad], True) == ['CAMERA_MOVED']
-    assert jo.session_verdict([ok], False) == ['ID1_MOVED']
-    assert jo.session_verdict([bad], False) == ['CAMERA_MOVED', 'ID1_MOVED']
-    assert jo.session_verdict([skipped], True) == []  # not compared is not camera motion
+    assert jo.session_verdict([ok, ok]) == []
+    assert jo.session_verdict([ok, bad]) == ['CAMERA_MOVED']
+    assert jo.session_verdict([skipped]) == []  # not compared is not camera motion
 
 
 # ----------------------------------------------------------------------------- the tool
@@ -480,18 +477,19 @@ def id0_row(label, q, camera):
     return row_of(label, camera, fk, **q_columns(q))
 
 
-def write_session(tmp_path, w, r_shift=0.0, s2b_shift=0.0, recorded=None, reshot=True):
+def write_session(tmp_path, w, r_shift=0.0, recorded=None, second_r=True):
     rows = [id0_row(o.label, o.q, o.camera) for o in w['id0']]
     q_r = np.array(w['id0'][4].q)
     t, r = w['t'], w['r']
-    rows.append(id0_row('R2', q_r + [0.0, 0.004, -0.003, 0.002, 0.0],
-                        camera_of(q_r + [0.0, 0.004, -0.003, 0.002, 0.0], t, r)))
-    shifted = np.array(camera_of(q_r, t, r)) + [0.0, 0.0, r_shift]
-    rows.append(id0_row('R3', q_r, tuple(shifted)))
+    if second_r:
+        rows.append(id0_row('R2', q_r + [0.0, 0.004, -0.003, 0.002, 0.0],
+                            camera_of(q_r + [0.0, 0.004, -0.003, 0.002, 0.0], t, r)))
+        shifted = np.array(camera_of(q_r, t, r)) + [0.0, 0.0, r_shift]
+        rows.append(id0_row('R3', q_r, tuple(shifted)))
     rows1 = [row_of(s.label, s.camera, (0.0, 0.0, 0.0)) for s in w['id1']]
-    if reshot:
-        again = np.array(w['id1'][1].camera) + r.T @ np.array([0.0, 0.0, s2b_shift])
-        rows1.append(row_of('S2b', tuple(again), (0.0, 0.0, 0.0)))
+    # an S2b row of an old session (2.5 mm higher): it is skipped, not a spot, not a reason
+    again = np.array(w['id1'][1].camera) + r.T @ np.array([0.0, 0.0, 0.0025])
+    rows1.append(row_of('S2b', tuple(again), (0.0, 0.0, 0.0)))
     csv0, csv1 = tmp_path / 'id0.csv', tmp_path / 'id1.csv'
     write_csv(csv0, rows)
     write_csv(csv1, rows1)
@@ -529,19 +527,6 @@ def test_the_tool_refuses_a_session_in_which_the_camera_moved(tmp_path, capsys, 
     out = capsys.readouterr().out
     assert code == 2 and 'session INVALID: CAMERA_MOVED' in out
     assert 'to paste' not in out
-
-
-def test_the_tool_refuses_a_session_in_which_id1_moved(tmp_path, capsys, clean):
-    csv0, csv1 = write_session(tmp_path, clean, s2b_shift=0.0025)
-    code = run_tool(csv0, csv1)
-    out = capsys.readouterr().out
-    assert code == 2 and 'ID1_MOVED' in out and 'to paste' not in out
-
-
-def test_the_tool_needs_the_second_looks(tmp_path, capsys, clean):
-    csv0, csv1 = write_session(tmp_path, clean, reshot=False)
-    assert run_tool(csv0, csv1) == 2
-    assert 'no second look at an ID 1 spot' in capsys.readouterr().out
 
 
 def test_the_tool_refuses_a_meta_file_without_the_recorded_offsets(tmp_path, capsys, clean):
@@ -648,7 +633,7 @@ def test_a_failing_reference_fit_does_not_change_the_result_or_the_exit_code(
 
 def test_the_reference_is_also_shown_below_a_failed_result_and_keeps_the_exit_code(
         tmp_path, capsys, clean):
-    csv0, csv1 = write_session(tmp_path, clean, reshot=False)  # no second look: FAILED
+    csv0, csv1 = write_session(tmp_path, clean, second_r=False)  # no second R: FAILED
     code = run_tool(csv0, csv1)
     main, ref = split_reference(capsys.readouterr().out)
     assert code == 2 and main.rstrip().endswith('result: FAILED (nothing to paste)')

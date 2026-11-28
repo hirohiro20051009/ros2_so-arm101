@@ -175,12 +175,6 @@ def test_rlast_does_not_move_the_arm_and_never_calls_the_gate():
             'row_usable'} <= names
 
 
-def test_the_sheet_line_is_said_at_the_start_and_before_the_way_back_through_t():
-    text = TOOL.read_text(encoding='utf-8')
-    assert text.count('ctx.event(au.SHEET_LINE)') == 2
-    assert "if leg.label == 'home':" in text and 'last_look_failed_lines(' in text
-
-
 # ------------------------------------------------------- the codes of the refusals (stage 2)
 
 STEP_RUNNER = IK_MOVE.parent / 'step_runner.py'

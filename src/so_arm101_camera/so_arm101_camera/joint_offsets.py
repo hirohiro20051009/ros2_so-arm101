@@ -72,7 +72,6 @@ SV_RATIO_MAX = 100.0
 HEIGHT_RESIDUAL_MAX_M = 0.003
 DELTA_WARN_DEG = 5.0
 R_DRIFT_MAX_M = 0.002
-HEIGHT_DRIFT_MAX_M = 0.002
 # "at R" only if every joint is this close to the first reading (decision L': about 5 encoder
 # steps of 2 pi / 4096 rad). With this the apparent drift of a camera that did not move is
 # 0.9 mm at most (test_r_drift_joint_tolerance.py), under half of R_DRIFT_MAX_M.
@@ -506,13 +505,7 @@ def drift_detail(result, rotation_name):
             f'({rotation_name})')
 
 
-def height_drift(first_z, later_z, limit=HEIGHT_DRIFT_MAX_M):
-    """Return (drift [m], ok) of the height of the same ID 1 spot seen twice."""
-    drift = abs(float(later_z) - float(first_z))
-    return drift, drift <= limit
-
-
-def session_verdict(r_results, height_ok):
+def session_verdict(r_results):
     """
     Return the reasons why the session is invalid (an empty list means valid).
 
@@ -522,6 +515,4 @@ def session_verdict(r_results, height_ok):
     reasons = []
     if any(r.comparable and not r.ok for r in r_results):
         reasons.append('CAMERA_MOVED')
-    if not height_ok:
-        reasons.append('ID1_MOVED')
     return reasons

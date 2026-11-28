@@ -266,11 +266,13 @@ python3 -u tools/camera_auto_run.py id1 --session $D 2>&1 | tee -i $D/s5_id1.log
 
 **2 か所目**（同じ実行が続く。**腕に触れない**。台紙を、2 か所目の案内の点へ置き直し、同じように `OK (press Enter)` が出てから Enter）。1 か所目の後で止めたら、**同じコマンドをもう一度**打てば 2 か所目から始まる（段は `state.json` から選ぶ。ログは上書きされないよう、`s5_id1_2.log` のように別名で。`ls` で確かめる）。
 
-`r_drift R2 / R1: … mm (ok)`（2 mm 以下）、`recorded S2 and R2. Next: auto…`、`exit=0`。`session INVALID: CAMERA_MOVED`・`r_drift … 未検査` が出たら、**そこまでのデータをまとめて終える。**
+`r_drift R2 / R1: … mm (ok)`（2 mm 以下）、`recorded S2 and R2. Take the ID 1 sheet off the desk now (the arm can hit it during auto). Next: auto …`、`exit=0`。`session INVALID: CAMERA_MOVED`・`r_drift … 未検査` が出たら、**そこまでのデータをまとめて終える。**
+
+**2 か所目の `recorded S2 and R2.` が出たら、ID 1 の台紙を机から片付ける**（auto で腕が当たることがある。台紙の位置は、もう記録してある）。
 
 ### 5.6 auto（自動撮影。端末 C）
 
-**ID 1 の台紙（2 か所目）は、最後の確認が終わるまで動かさない。**（`ID 1 height drift:` の行が出るまで、台紙に触れない。）腕を支え、AC アダプタの近くに片手。
+**ID 1 の台紙が机に残っていないこと**（5.5 の終わりで片付けた）を確かめてから始める。腕を支え、AC アダプタの近くに片手。
 
 ```bash
 ls $D/s6_auto.log
@@ -279,10 +281,10 @@ python3 -u tools/camera_auto_run.py auto --skip-refused --session $D 2>&1 | tee 
 
 - 承認の画面に `--skip-refused: on` が出ていること。一覧（pick・extra の点、最後は R → T → R）を見てから `y` と Enter。
 - `--skip-refused` は、**`auto` だけ**に付く。点が `ik_move` に拒否された（何も送られていない）とき、**拒否を記録して、その点を飛ばして次へ進む**。飛ばせるのは、`START_REFUSED` の `BRANCH_SWITCH`・`MOVE_TIP_TOO_FAR`・`MOVE_JOINT_TOO_FAR` と、`PLAN_REFUSED` の `PATH_RANGE`・`PATH_FLOOR`・`DURATION` だけ。via・mid・home の拒否と、ほかの拒否は止まる。
-- 終わりの印: `move to P1 (pick)` … `P1: recorded` の行が点ごとに出る。`P1: SHORT … accepted` は正常。最後に R → T → R と動き、`r_drift R3 / R1: … mm (ok)` と `ID 1 height drift: … mm (ok)`。`summary: … stop none`。`done: N points picked. Next: tools/camera_offsets_fit_run.py …`、`exit=0`。**N が 7 以上、粗い点を含めて ID 0 が 11 点以上。**
+- 終わりの印: `move to P1 (pick)` … `P1: recorded` の行が点ごとに出る。`P1: SHORT … accepted` は正常。最後に R → T → R と動き、`r_drift R3 / R1: … mm (ok)`。`summary: … stop none`。`done: N points picked. Next: tools/camera_offsets_fit_run.py …`、`exit=0`。**N が 7 以上、粗い点を含めて ID 0 が 11 点以上。**
 - `P7: REFUSED (skipped): … nothing was sent` と `the tag is not seen (skipped)` は、失敗ではない（数と理由を控える）。
 - **道具の Ctrl-C は、動いている腕を止めない**（送った軌道は最後まで進む）。止めたいときは、0 章の止め方。
-- `STOP at …`（0.06 rad を超える `SHORT`・`PLAN_REFUSED`・`ARM_MOVED`・`NOT_IN_LIST`。`--skip-refused` でも飛ばせない拒否）、`session INVALID: …`、`only N poses can be chosen`・`not enough points`（`exit=3`）、最後の確認が見えなかった（`exit=3`、`state.json` が `aborted`）は、**そこまでのデータをまとめて終える。**
+- `STOP at …`（0.06 rad を超える `SHORT`・`PLAN_REFUSED`・`ARM_MOVED`・`NOT_IN_LIST`。`--skip-refused` でも飛ばせない拒否）、`session INVALID: …`、`only N poses can be chosen`・`not enough points`（`exit=3`）、最後の R3 の確認が見えなかった（`exit=3`、`state.json` が `aborted`）は、**そこまでのデータをまとめて終える。**
 
 ### 5.7 推定（fit。端末 D。ROS は使わない。反映はしない）
 

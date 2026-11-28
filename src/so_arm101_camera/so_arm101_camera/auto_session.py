@@ -75,10 +75,7 @@ SPOT_Y_RANGE_M = (-0.15, 0.15)
 ADVICE_STEP_M = 0.01
 ADVICE_REACH_M = 0.40
 STAGES = ('coarse', 'spot1', 'spot2', 'auto')
-LAST_LOOK_REASON = 'ID 1 or R was not seen at the end'  # state.json reason of a failed last look
-SHEET_LINE = ('Do not touch the ID 1 sheet until the last look (S2b) is done. It is compared with '
-              'the first look at spot 2.')
-HEIGHT_NOT_CHECKED = 'ID 1 の高さ: 未検査（最後の確認の前に台紙を外した）'
+LAST_LOOK_REASON = 'R was not seen at the end'  # state.json reason of a failed last look
 RLAST_MAX_RUNS = 3  # how many times rlast may measure R3 (the rounds are all in state.json)
 # The scatter of the tag in depth (cam_std_z, optical z) of the points of S4. S5 had 2-3 times
 # that, and step 7 does not use a point with more than 1 mm (extrinsics.CAM_STD_MAX_M). The median
@@ -389,8 +386,8 @@ def last_look_state_check(state):
     """
     Raise SessionFileError unless the session stopped at the last look of auto (decision S).
 
-    The last look is the second look at ID 1 spot 2 and the third R. The stage must be 'aborted'
-    with the reason LAST_LOOK_REASON, both places of ID 1 and R1, R2 recorded, no R3, and the
+    The last look is the third R (R3, ID 0 only). The stage must be 'aborted' with the reason
+    LAST_LOOK_REASON, both places of ID 1 and R1, R2 recorded, no R3, and the
     session not invalid. rlast is refused after RLAST_MAX_RUNS runs, and after a round in which
     r_drift R3 / R1 was over the limit (report and wait).
     """
@@ -460,29 +457,22 @@ def last_look_round(state, kind, drift_text, usable, why, written):
             f'written: {"yes" if written else "no"}')
 
 
-def last_look_failed_lines(id1, id0, needed, unusable=None):
+def last_look_failed_lines(id0, needed, unusable=None):
     """
     Return the lines for a failed last look: what was not seen, what was written, what is next.
 
-    id1, id0: (seen, matched frames, wanted frames) of the second look at ID 1 and of R3.
-    needed: the matched frames that make a tag seen (record.MATCH_MIN). unusable: why the fit
-    would not use R3 although it was seen (extrinsics.select_rows), or None.
+    id0: (seen, matched frames, wanted frames) of R3. needed: the matched frames that make a tag
+    seen (record.MATCH_MIN). unusable: why the fit would not use R3 although it was seen
+    (extrinsics.select_rows), or None.
     """
-    def one(name, found, why=None):
-        seen, matched, wanted = found
-        state_text = 'not seen' if not seen else ('seen' if why is None else 'seen, but NOT '
-                                                  f'usable by the fit ({why})')
-        return (f'last look: {name}: {state_text} (matched {matched} of {wanted} frames; '
-                f'{needed} are needed)')
-
-    lines = [one('ID 1 (S2b)', id1), one('ID 0 at R (R3)', id0, unusable),
+    seen, matched, wanted = id0
+    state_text = 'not seen' if not seen else ('seen' if unusable is None else 'seen, but NOT '
+                                              f'usable by the fit ({unusable})')
+    lines = [f'last look: ID 0 at R (R3): {state_text} (matched {matched} of {wanted} frames; '
+             f'{needed} are needed)',
              'written: nothing (id0.csv and id1.csv are as they were; state.json: stage aborted, '
              f'reason "{LAST_LOOK_REASON}")',
              'next: the arm stays at R. Do not move it; report this and wait.']
-    if id0[0] and not id1[0] and unusable is None:
-        lines.append('(only ID 1 was not seen. If the sheet was taken away on purpose, '
-                     '`camera_auto_run.py rlast` looks at R3 with ID 0 only; it moves nothing and '
-                     'the height of ID 1 stays "not checked".)')
     if unusable is not None:
         lines.append('(R3 can be looked at again with `camera_auto_run.py rlast`; it measures R3 '
                      f'with ID 0 only, at most {RLAST_MAX_RUNS} times.)')
@@ -972,28 +962,11 @@ def digest_text(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def height_of(rotation, translation, camera):
-    """Return z in base_link of a point given in the optical frame."""
-    return float((np.asarray(rotation) @ np.asarray(camera) + np.asarray(translation))[2])
-
-
-def verdict_lines(r_results, height_result):
-    """
-    Return (reasons, lines) of the session check: the R comparisons and the height of ID 1.
-
-    height_result is (drift, ok), or None if the height was not checked (the sheet was taken away
-    before the last look): then it is not counted as a reason, and the line says so.
-    """
-    reasons = jo.session_verdict([r for _, _, r in r_results],
-                                 True if height_result is None else height_result[1])
+def verdict_lines(r_results):
+    """Return (reasons, lines) of the session check: the R comparisons."""
+    reasons = jo.session_verdict([r for _, _, r in r_results])
     lines = [drift_lines(label, first, r) for label, first, r in r_results]
-    if height_result is None:
-        lines.append(HEIGHT_NOT_CHECKED)
-    else:
-        lines.append(f'ID 1 height drift: {height_result[0] * 1000:.2f} mm '
-                     f'({"ok" if height_result[1] else "OVER"})')
     if reasons:
-        names = {'CAMERA_MOVED': 'カメラが動いた(R の ID 0 がずれた)',
-                 'ID1_MOVED': 'ID 1 が動いた(2 か所目の高さが変わった)'}
+        names = {'CAMERA_MOVED': 'カメラが動いた(R の ID 0 がずれた)'}
         lines.append('session INVALID: ' + ', '.join(f'{r} = {names[r]}' for r in reasons))
     return reasons, lines

@@ -9,8 +9,8 @@
 
 --csv: ID 0 の記録（C2 の CSV の形式。label は、粗い点が C で始まり、R の観測が R で始まり
 （R1 が当てはめに入り、R2 以降はセッションの検査だけに使う）、それ以外が選んだ点）。
---id1-csv: ID 1 の記録（同じ列。meta の tag_id は 1。label は、置いた場所が S1・S2、2 か所目の
-撮り直しが S2b）。使うのは cam_tag_x・y・z と品質の列だけで、fk_tag の列は空でよい。
+--id1-csv: ID 1 の記録（同じ列。meta の tag_id は 1。label は、置いた場所が S1・S2。
+旧セッションの S2b の行は読み飛ばす）。使うのは cam_tag_x・y・z と品質の列だけで、fk_tag の列は空でよい。
 記録の meta の zero_offset_deg は、記録のときにドライバが補正済みの値。ここで出す値は、その
 増分（記録の値に足して、新しい値にする）。meta に記録が無いもの、2 つの meta が食い違うもの（零点・キャリブの yaml、tags.yaml の
 一辺）は拒否。
@@ -67,7 +67,7 @@ def build_parser():
     ap = Parser(description=__doc__.splitlines()[0])
     ap.add_argument('--csv', required=True, help='ID 0 の記録（C2 の CSV の形式）')
     ap.add_argument('--meta', help='その meta（既定は CSV の名前に .meta.yaml を足したもの）')
-    ap.add_argument('--id1-csv', required=True, help='ID 1 の記録（S1・S2・S2b）')
+    ap.add_argument('--id1-csv', required=True, help='ID 1 の記録（S1・S2）')
     ap.add_argument('--id1-meta', help='その meta（既定は CSV の名前に .meta.yaml を足したもの）')
     ap.add_argument('--exclude', action='append', default=[], metavar='LABEL',
                     help='使わない点の label（ID 0 の CSV。複数可）')
@@ -121,13 +121,15 @@ def read_id0(rows, exclude):
 
 def read_id1(rows):
     """
-    Return (spots, reshots, rejected) of the ID 1 CSV.
+    Return (spots, rejected) of the ID 1 CSV.
 
-    spots: HeightObs of the labels without a trailing b (S1, S2); reshots: {spot label: HeightObs}
-    of the labels with a trailing b (S2b is the second look at S2).
+    spots: HeightObs of the rows (S1, S2). A row whose label ends with b (S2b of an old session,
+    the second look at S2) is skipped: it is not a spot and not rejected.
     """
-    spots, reshots, rejected = [], {}, []
+    spots, rejected = [], []
     for row in rows:
+        if row['label'].endswith('b'):
+            continue
         reasons = []
         if row['tag_seen'] != '1':
             reasons.append('tag_seen is not 1')
@@ -144,12 +146,8 @@ def read_id1(rows):
         if reasons:
             rejected.append((row['label'], '; '.join(reasons)))
             continue
-        label = row['label']
-        if label.endswith('b'):
-            reshots[label[:-1]] = jo.HeightObs(label, camera)
-        else:
-            spots.append(jo.HeightObs(label, camera))
-    return spots, reshots, rejected
+        spots.append(jo.HeightObs(row['label'], camera))
+    return spots, rejected
 
 
 INPUT_KEYS = ('follower_calibration_sha256', 'urdf_sha256', 'tags_yaml_sha256')
@@ -303,7 +301,7 @@ def main(argv=None):
             raise ex.InputError(f'the ID 1 meta file does not say tag_id {ground_id} (the role '
                                 'ground of tags.yaml)')
         observations, r_rows, rejected = read_id0(rows, args.exclude)
-        spots, reshots, rejected1 = read_id1(rows1)
+        spots, rejected1 = read_id1(rows1)
     except ex.InputError as exc:
         print(f'refused: {exc}')
         return EXIT_FAIL
@@ -341,18 +339,7 @@ def main(argv=None):
                   f'({"ok" if d.ok else "OVER"}); {jo.drift_detail(d, "fitted rotation")}')
     else:
         failures.append('no second observation of R: the camera cannot be checked')
-    height_ok = True
-    for spot in spots:
-        if spot.label in reshots:
-            z1 = float((result.rotation @ np.asarray(spot.camera) + result.translation)[2])
-            z2 = float((result.rotation @ np.asarray(reshots[spot.label].camera)
-                        + result.translation)[2])
-            drift, height_ok = jo.height_drift(z1, z2)
-            print(f'ID 1 {spot.label} seen again: height changed by {drift * 1000:.2f} mm '
-                  f'({"ok" if height_ok else "OVER"})')
-    if not reshots:
-        failures.append('no second look at an ID 1 spot: the sheet cannot be checked')
-    reasons = jo.session_verdict(drifts, height_ok)
+    reasons = jo.session_verdict(drifts)
     for line in report_lines(result, observations, spots, failures, undetermined, warnings,
                              recorded):
         print(line)

@@ -26,7 +26,6 @@ import types
 import numpy as np
 import pytest
 from so_arm101_camera import auto_session as au
-from so_arm101_camera import joint_offsets as jo
 from so_arm101_camera import record as rec
 from test_auto_session import _tool
 from test_joint_offsets import CHAIN, OFFSET
@@ -75,7 +74,7 @@ TAG_LINE = 'apriltag node (read from the node, same as tags.yaml): a fake line'
 
 
 class Ctx:
-    def __init__(self, paths, matched=40, shift=0.0, joints_shift=0.0, id1_matched=40, **row):
+    def __init__(self, paths, matched=40, shift=0.0, joints_shift=0.0, **row):
         q = np.radians(R_DEG)
         self.paths, self.events, self.written = paths, [], []
         self.chain, self.extra = CHAIN, None
@@ -93,7 +92,6 @@ class Ctx:
                                          q_mean=q, window=types.SimpleNamespace(position=position))
 
         self.r3 = found(matched, [CAMERA[0] + shift, CAMERA[1], CAMERA[2]])
-        self.s2b = found(id1_matched, [0.0, 0.0, 0.8])
 
     def event(self, text):
         self.events.append(text)
@@ -102,7 +100,7 @@ class Ctx:
         return self.q_now
 
     def measure(self, tag_id, frames):
-        return self.r3 if tag_id == 0 else self.s2b
+        return self.r3
 
     def seen(self, found, tag_id=None):
         return found is not None and len(found.match.matched) >= 8
@@ -121,22 +119,21 @@ def _state_of(paths):
     return json.loads(paths['state'].read_text(encoding='utf-8'))
 
 
-def test_rlast_records_r3_with_id0_only_and_says_the_height_is_not_checked(tmp_path, capsys):
+def test_rlast_records_r3_with_id0_only(tmp_path, capsys):
     tool = _tool()
     paths = _state(tmp_path)
     old_sums = paths['sums'].read_text(encoding='utf-8')
     ctx = Ctx(paths)
     assert tool.cmd_rlast(ctx, None) == tool.EXIT_OK
-    assert ctx.written == [('id0', 'R3')]  # no ID 1 row, no S2b
+    assert ctx.written == [('id0', 'R3')]  # no ID 1 row
     state = _state_of(paths)
     assert state['stage'] == 'auto' and [o['label'] for o in state['r_obs']] == ['R1', 'R2', 'R3']
-    assert state['id1_height'].startswith('not_checked') and not state['invalid']
+    assert not state['invalid'] and 'id1_height' not in state
     assert any(line.startswith('r_drift R3 / R1: ') and '(ok)' in line for line in ctx.events)
-    assert au.HEIGHT_NOT_CHECKED in ctx.events
-    assert not any('ID 1 height drift' in line for line in ctx.events)
+    assert not any('height' in line for line in ctx.events)
     assert (tmp_path / 'SHA256SUMS_before_rlast.txt').read_text(encoding='utf-8') == old_sums
     out = capsys.readouterr().out
-    assert 'FAILED' in out and 'do not touch the arm or the desk' in out
+    assert 'FAILED' not in out and 'do not touch the arm or the desk' in out
     assert state['rlast_runs'] == 1 and state['last_looks'][0]['written'] is True
 
 
@@ -272,14 +269,14 @@ def _auto_state(tmp_path, **changes):
     return paths, _state_of(paths)
 
 
-def test_auto_with_everything_usable_writes_s2b_and_r3_and_logs_the_round(tmp_path):
+def test_auto_with_everything_usable_writes_r3_only_and_logs_the_round(tmp_path):
     tool = _tool()
     paths, state = _auto_state(tmp_path)
     ctx = Ctx(paths)
     code = tool.auto_last_look(ctx, state, np.array(S5_ROTATION), np.array([0.4232, 0.3138, 0.65]),
                                state['picks'])
     assert code == tool.EXIT_OK
-    assert ctx.written == [('id1', 'S2b'), ('id0', 'R3')]
+    assert ctx.written == [('id0', 'R3')]
     assert _state_of(paths)['stage'] == 'auto'
     assert any(line.startswith('last look round 1 (auto)') and line.endswith('written: yes')
                for line in ctx.events)
@@ -292,7 +289,7 @@ def test_auto_with_an_unusable_r3_writes_nothing_stops_aborted_and_rlast_may_fol
     code = tool.auto_last_look(ctx, state, np.array(S5_ROTATION), np.array([0.4232, 0.3138, 0.65]),
                                state['picks'])
     assert code == tool.EXIT_NOT_SEEN
-    assert ctx.written == []  # neither R3 nor S2b
+    assert ctx.written == []
     saved = _state_of(paths)
     assert saved['stage'] == 'aborted' and saved['reason'] == au.LAST_LOOK_REASON
     assert [o['label'] for o in saved['r_obs']] == ['R1', 'R2']
@@ -316,34 +313,11 @@ def test_auto_with_a_round_over_2_mm_and_an_unusable_r3_blocks_rlast(tmp_path):
         au.last_look_state_check(saved)
 
 
-def test_auto_with_only_id1_missing_keeps_the_old_lines_and_the_rlast_hint(tmp_path):
-    tool = _tool()
-    paths, state = _auto_state(tmp_path)
-    ctx = Ctx(paths, id1_matched=0)
-    assert tool.auto_last_look(ctx, state, np.array(S5_ROTATION),
-                               np.array([0.4232, 0.3138, 0.65]), state['picks']) == 3
-    text = '\n'.join(ctx.events)
-    assert 'ID 1 (S2b): not seen (matched 0 of 40 frames; 8 are needed)' in text
-    assert 'ID 0 at R (R3): seen (matched 40 of 40' in text and 'only ID 1 was not seen' in text
-    assert ctx.written == []
-
-
 def test_the_lines_of_a_failed_last_look_say_what_was_not_seen_written_and_next():
-    lines = au.last_look_failed_lines((False, 0, 40), (True, 40, 40), 8)
-    assert lines[0] == 'last look: ID 1 (S2b): not seen (matched 0 of 40 frames; 8 are needed)'
-    assert lines[1].startswith('last look: ID 0 at R (R3): seen (matched 40 of 40')
-    assert lines[2].startswith('written: nothing') and au.LAST_LOOK_REASON in lines[2]
-    assert lines[3].startswith('next: the arm stays at R. Do not move it; report')
-    assert 'rlast' in lines[4] and 'not checked' in lines[4]
-    both = au.last_look_failed_lines((False, 0, 40), (False, 2, 40), 8)
-    assert len(both) == 4 and 'rlast' not in ' '.join(both)  # R3 failed too: no hint
-
-
-def test_the_verdict_without_the_height_does_not_count_it_and_says_so():
-    ok = jo.DriftResult(True, 0.0005, True)
-    reasons, lines = au.verdict_lines([('R3', 'R1', ok)], None)
-    assert reasons == [] and lines[-1] == au.HEIGHT_NOT_CHECKED
-    reasons, lines = au.verdict_lines([('R3', 'R1', ok)], (0.001, True))
-    assert lines[-1] == 'ID 1 height drift: 1.00 mm (ok)'
-    reasons, _ = au.verdict_lines([('R3', 'R1', ok)], (0.003, False))
-    assert reasons == ['ID1_MOVED']
+    lines = au.last_look_failed_lines((True, 40, 40), 8, 'stable is 0')
+    assert lines[0].startswith('last look: ID 0 at R (R3): seen, but NOT usable by the fit')
+    assert lines[1].startswith('written: nothing') and au.LAST_LOOK_REASON in lines[1]
+    assert lines[2].startswith('next: the arm stays at R. Do not move it; report')
+    assert 'rlast' in lines[3] and 'ID 1' not in ' '.join(lines)
+    not_seen = au.last_look_failed_lines((False, 2, 40), 8)
+    assert len(not_seen) == 3 and 'rlast' not in ' '.join(not_seen)  # not seen: no hint

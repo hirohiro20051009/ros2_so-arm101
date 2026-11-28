@@ -531,17 +531,13 @@ def test_an_unchecked_r_drift_is_said_plainly():
     assert line.startswith('r_drift R3 / R1: 未検査(R に着いていない、q の差 a joint differs')
 
 
-def test_the_verdict_names_which_one_made_the_session_invalid():
-    reasons, lines = au.verdict_lines([('R2', 'R1', drift(True, False, 3.0))], (0.001, True))
+def test_the_verdict_names_why_the_session_is_invalid():
+    reasons, lines = au.verdict_lines([('R2', 'R1', drift(True, False, 3.0))])
     assert reasons == ['CAMERA_MOVED'] and 'CAMERA_MOVED = カメラが動いた' in lines[-1]
-    reasons, lines = au.verdict_lines([('R2', 'R1', drift())], (0.004, False))
-    assert reasons == ['ID1_MOVED'] and 'ID1_MOVED = ID 1 が動いた' in lines[-1]
-    both, _ = au.verdict_lines([('R2', 'R1', drift(True, False, 3.0))], (0.004, False))
-    assert both == ['CAMERA_MOVED', 'ID1_MOVED']
 
 
 def test_an_unchecked_r_does_not_invalidate_the_session():
-    reasons, lines = au.verdict_lines([('R3', 'R1', drift(False, False, note='x'))], (0.001, True))
+    reasons, lines = au.verdict_lines([('R3', 'R1', drift(False, False, note='x'))])
     assert reasons == [] and any('未検査' in line for line in lines)
 
 
