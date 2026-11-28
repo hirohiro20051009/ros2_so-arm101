@@ -130,5 +130,5 @@
 1. **VR 追従は、実際の VR 機器の入力では確かめていない。** 偽入力（Joy と PoseStamped を作るスクリプト）で、モックと実機（2026-11-17）を確かめただけ（`docs/manual/vr_follow_quickstart.md`、`docs/records/p6_real_check.md` の 3 章）。値は暫定。`vr_follow` を Ctrl-C で止めると、終了コードは 0（`exit_codes.md`）。
 2. **腕の到達精度の、実測の結果の記録は無い。** 7 章の基準（10 mm・0.06 rad）は基準で、性能の値ではない。
 3. **決定 P（`scale` が 1 ± 0.005 を反映の条件にする）を実装した定数は、まだ無い**（`inventory.md`）。
-4. **`camera_extrinsics.yaml` に反映したのは、1 回のセッションの値だけ**（5 章。meta の `created`）。**`zero_offset_deg` は 2026-11-28 の値**（`elbow_flex` = −5.1。全関節 `apply` が書いた既定値）。
+4. **`camera_extrinsics.yaml` に反映したのは、1 回のセッションの値だけ**（5 章。meta の `created`）。その TF は、`zero_offset_deg` の `elbow_flex` = −6.3（2026-11-17、`wrist_roll` のねじの修理前。`camera_extrinsics.yaml.meta.yaml` の `joint_offsets`）で求めたもので、今の校正（2026-11-28、`elbow_flex` = −5.1）とは別の世代。求め直すなら `docs/manual/venue_quickstart.md` の 8 章。
 5. S5 の警告の未確認は、`docs/reference/warnings.md`（※の行）を見る。会場の手順を実機で通していない点は、`docs/manual/venue_quickstart.md` の冒頭の「状態」と `docs/inventory.md` の「未確認のまま」を見る。
