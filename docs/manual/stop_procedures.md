@@ -137,7 +137,8 @@ Claude Code の決まり: CLAUDE.md の「起動したものを止めた後は�
 
 - **Servo の止め方（`servo_real_check.md` の「止め方の表」 の S1〜S4）**: Servo は削除済みで、今の系の道具が使わない（`camera_c2_real_check.md` の「止め方」）。`pause_servo`・JTC への手動の切り替え・`servo_node_main` の kill は、この文書に入れない。
 - `servo_real_check.md` の 「R3. 停止の確認」・「W2」・「W4. 停止の試験」・「W5」、終了時の segfault の調査（「停止したあとの確認」）: Servo 固有。
-- `camera_c4_s5_real_check.md`（削除済み。c674765 から取り出せる） の「3. 止まったときの表」 の「止まったときの表」、`camera_c4_relative_real_check.md` の「3. 止める条件」 の「止める条件（まとめ）」: 段ごとの次にすること。段に固有なので、元の手順書に残す。
+- `camera_c4_s5_real_check.md`（削除済み。c674765 から取り出せる）の「3. 止まったときの表」にあたる、段ごとの次にすることは、`venue_quickstart.md` の 6 章の表に引き継いだ。
+- `camera_c4_relative_real_check.md` の「3. 止める条件」の「止める条件（まとめ）」: 段ごとの次にすること。段に固有なので、元の手順書に残す。
 - `p6_real_check.md` の「共通の止める条件」 の `HOLD_RANGE`・`BLOCKED`・`BUSY`・偽入力の ±30 mm: p6 の段に固有。
 - 終了コード一覧: 後で作る `docs/reference/` へ。
 

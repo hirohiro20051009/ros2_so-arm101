@@ -89,4 +89,4 @@
 - `camera_verify_run` の 3 の文言（4 章）。
 - 道具ごとの 3 章の「返す値」は、定数を `return` している箇所の読み取り。経路ごとの実行は、していない。
 
-**定数を変えたら、これを流す**: `python3 -B docs/reference/check_exit_codes.py`（表の定数 25 件を、コードの定義と照合する。食い違いがあれば終了コード 1）。
+**定数を変えたら、これを流す**: `python3 -B docs/reference/check_exit_codes.py`（表の定数 25 件を、コードの定義と照合する。ほかに `camera_auto_run` の 2 つの検査があり、出力の `constants checked` は 27。食い違いがあれば終了コード 1）。
