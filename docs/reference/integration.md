@@ -36,7 +36,7 @@
 
 | 引数 | 既定 | 意味 | 使っている manual |
 |---|---|---|---|
-| `mock` | `true` | `true` = mock、`false` = 実機（STS3215 を直接制御） | 5 本（`large_move_real_check.md`・`camera_c4_s5_real_check.md` など） |
+| `mock` | `true` | `true` = mock、`false` = 実機（STS3215 を直接制御） | 5 本（`large_move_real_check.md`・`venue_quickstart.md` など） |
 | `serial_port` | `/dev/ttyACM0` | 実機のシリアルポート | `calibration_new_arm_remote.md`・`vr_follow_quickstart.md` |
 | `calibration_file` | パッケージの `follower_calibration.yaml` | その腕の校正 yaml。**絶対パスか `$HOME`**（`:=` の後ろの `~` は展開されない） | 同上 |
 | `read_only` | `true` | `true` = 読み取り専用（腕が動かない）。**`false` を明示したときだけ書き込み（トルク ON。腕が動く）** | 5 本 |
@@ -54,7 +54,7 @@
 
 ### 3.2 `camera.launch.py`
 
-`use_apriltag`（既定 `false`。`true` で `apriltag_node` も起動）、`extrinsics_file`（既定は `so_arm101_camera` の `config/camera_extrinsics.yaml`。**ファイルがあるときだけ TF を出す**）。`publish_extrinsics_tf`（既定 `true`。`false` にすると、`base_link` → `camera_link` の TF を出さず、`extrinsics_file` も読まない。別の腕・別の場所で、家のカメラの位置を出さないために使う。起動のログに `publish_extrinsics_tf:=false: the TF base_link to camera_link is not published (extrinsics_file is not read)` の 1 行が出る）。使い方は `docs/manual/camera_c4_s5_real_check.md`。
+`use_apriltag`（既定 `false`。`true` で `apriltag_node` も起動）、`extrinsics_file`（既定は `so_arm101_camera` の `config/camera_extrinsics.yaml`。**ファイルがあるときだけ TF を出す**）。`publish_extrinsics_tf`（既定 `true`。`false` にすると、`base_link` → `camera_link` の TF を出さず、`extrinsics_file` も読まない。別の腕・別の場所で、家のカメラの位置を出さないために使う。起動のログに `publish_extrinsics_tf:=false: the TF base_link to camera_link is not published (extrinsics_file is not read)` の 1 行が出る）。使い方は `docs/manual/venue_quickstart.md` の 4 章。
 
 ### 3.3 `vr_follow.launch.py`（暫定）
 
@@ -84,7 +84,7 @@
 | `so_arm101_hardware/config/follower_calibration.yaml` | 外（腕ごとの校正） | `so_arm101_calib`（`docs/manual/calibration_new_arm_remote.md`） | **変えると、記録の identity（meta の `follower_calibration_sha256`）が変わる。** `zero_offset_deg`（`elbow_flex` = −6.3°）は**暫定**。決定は 7 章。根拠は、カメラ C2 の当てはめと、出発点の物差し。**2026-11-16〜17 の値で、`wrist_roll` のねじの修理前**。記録は `docs/records/zero_offset_apply_real_check.md`（段 b）、コメントは yaml の `zero_offset_deg` の行 |
 | `so_arm101_camera/config/camera_extrinsics.yaml`（と `.meta.yaml`） | 外 | `tools/camera_extrinsics_run.py` | **手で編集しない**（ファイルの先頭に書いてある）。**家のカメラの位置。別の腕・別の場所では `publish_extrinsics_tf:=false` で TF を切る**。**どのセッションの値かは、meta で確かめる**: `sha256sum camera_extrinsics.yaml` の値が meta の `extrinsics_sha256` と一致するか。一致すれば、meta の `created`・`tool`・`input`（CSV の sha256）・`joint_offsets.applied_deg`・`result` が、その値の記録。C2 の記録は `docs/records/camera_c2_real_check.md`。C4（S4・S5）の fit は反映していない（`docs/records/camera_c4_s5_results.md`） |
 | `so_arm101_camera/config/tags.yaml` | 外 | 手（印刷した一辺） | **一辺は `tags.yaml` だけに書く**（`apriltag.yaml` には一辺も ID も無い） |
-| `so_arm101_camera/config/tag_mount.yaml` | 外 | 手（測定値） | `docs/manual/camera_c4_s5_real_check.md` |
+| `so_arm101_camera/config/tag_mount.yaml` | 外 | 手（測定値） | `docs/manual/venue_quickstart.md` |
 | `so_arm101_bringup/config/controllers.yaml` | 外（コントローラの設定。上流の値との差は `open_loop_control: true` の 1 項目） | 手 | `THIRD_PARTY_NOTICES.md` |
 | `so_arm101_ik/config/vr_follow.yaml` | **暫定**（値はすべて暫定。ヘッダに書いてある） | 手 | 実行中に変えられるのは `scale` だけ |
 | `moveit_config/config/`（`kinematics.yaml`・`joint_limits.yaml` など） | 外から変えない | | 7 章 |
@@ -98,8 +98,8 @@
 | `ik_move_run.py` | 解析 IK で目標を出し、MoveIt に計画だけさせ、検査した軌道を実行する（大きな移動）。**守ること（7 章）はここに実装されている** | `docs/manual/large_move_real_check.md` |
 | `send_joint_delta.py` | 1 関節だけを、今の位置から delta [rad] だけ動かす | `docs/manual/feetech_write_check.md` |
 | `pose_margin.py` | 姿勢が関節リミットまでどれだけ余裕があるかを表示する（腕は動かさない） | `docs/manual/feetech_write_check.md` |
-| `camera_auto_run.py` | C4 の自動撮影（`coarse`・`id1`・`rstill`・`plan`・`auto`・`rlast`。腕が動く）。`auto` だけに `--skip-refused`（pick・extra の点が `ik_move` に拒否されたとき、腕を動かさずにその点を飛ばす。既定は付けない = どの拒否でも止まる） | `docs/manual/camera_c4_s5_real_check.md` |
-| `camera_offsets_fit_run.py` | ID 0 と ID 1 の記録から、外部パラメータと `zero_offset_deg` の増分を出す（表示だけ） | `docs/manual/camera_c4_s5_real_check.md` |
+| `camera_auto_run.py` | C4 の自動撮影（`coarse`・`id1`・`rstill`・`plan`・`auto`・`rlast`。腕が動く）。`auto` だけに `--skip-refused`（pick・extra の点が `ik_move` に拒否されたとき、腕を動かさずにその点を飛ばす。既定は付けない = どの拒否でも止まる） | `docs/manual/venue_quickstart.md` |
+| `camera_offsets_fit_run.py` | ID 0 と ID 1 の記録から、外部パラメータと `zero_offset_deg` の増分を出す（表示だけ） | `docs/manual/venue_quickstart.md` |
 | `camera_record_run.py` | C2 の 1 点を記録する（読み取り専用） | 開発の確認用（当時の手順は `docs/records/camera_c2_real_check.md`） |
 | `camera_extrinsics_run.py` | C2 の CSV から `camera_extrinsics.yaml` を作る | 開発の確認用 |
 | `camera_verify_run.py` | C4 の独立した確認 | 開発の確認用 |
@@ -131,4 +131,4 @@
 2. **腕の到達精度の、実測の結果の記録は無い。** 7 章の基準（10 mm・0.06 rad）は基準で、性能の値ではない。
 3. **決定 P（`scale` が 1 ± 0.005 を反映の条件にする）を実装した定数は、まだ無い**（`inventory.md`）。
 4. **`camera_extrinsics.yaml` に反映したのは、1 回のセッションの値だけ**（5 章。meta の `created`）。**`zero_offset_deg` は修理前の値**で、修理後の再測定は、していない。
-5. S5 の手順と警告の未確認は、`docs/manual/camera_c4_s5_real_check.md` の冒頭と `docs/reference/warnings.md`（※の行）を見る。
+5. S5 の警告の未確認は、`docs/reference/warnings.md`（※の行）を見る。会場の手順を実機で通していない点は、`docs/manual/venue_quickstart.md` の冒頭の「状態」と `docs/inventory.md` の「未確認のまま」を見る。

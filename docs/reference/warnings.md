@@ -1,6 +1,6 @@
 # 警告の意味（S5 の手順書で、端末とログに出る WARNING・ERROR）
 
-`docs/manual/camera_c4_s5_real_check.md`（以下「S5 手順書」）の手順で、第三者が端末やログで目にする WARNING・ERROR の文言の一覧。
+`docs/manual/camera_c4_s5_real_check.md`（以下「S5 手順書」。**削除済み。コミット c674765 から取り出せる**）の手順で、第三者が端末やログで目にする WARNING・ERROR の文言の一覧。
 **行番号は置かない**（出典は定数の名前・関数の名前。凍結した実機のログ `~/so_arm101_check/c4_s5_20261125/` だけは、行で引く）。
 終了コードは `exit_codes.md` を見る（内容は写さない）。止め方は `docs/manual/stop_procedures.md` の「2. launch を止める」と「1. 道具の Ctrl-C と、確認の画面」。
 

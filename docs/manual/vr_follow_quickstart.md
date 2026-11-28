@@ -96,7 +96,7 @@ python3 -u tools/ik_move_run.py --joints-deg 0 -22 30 83 0
 ```
 
   結果は `REACHED`（終了コード 0）。実行のたびに、軌道の確認（`[y/N]`。`y` と Enter）を聞かれる。**dry-run が拒否したら（折りたたみの出発点の z が 0.045 m 未満の `START_FLOOR_MEASURED` など）、実行しない。**
-- **RViz**（bringup が起動する RViz の Joints タブで、同じ関節値へ動かす。実績あり。手順は `docs/records/zero_offset_apply_real_check.md` の段 c）。**elbow は +91° より上にしない。**
+- **RViz**（bringup が起動する RViz の MotionPlanning で、名前付き姿勢 `initial`（= T）へ動かす）: Planning タブの Start State は `<current>` のまま（変えない）。Goal State で `initial` を選ぶ。Plan → アニメーションを見る → Execute。動いている間は、片手を 12 V の電源の近くに置き、もう片手で腕を支える。
 - 折りたたみへ戻すときは、ik_move が `GOAL_FLOOR`（先端 z が 0.048 m 未満）で拒否することがある。そのときは RViz で戻す。
 
 ### 実際の VR を接続するとき（2026-11-20 の遠隔の実機の結果。**リポジトリでは未確認の部分あり**）

@@ -57,7 +57,7 @@ Claude Code の決まり: CLAUDE.md の「実機（サーボ）を動かすコ�
 
 **終了時の `move_group`・`rviz2` の exit code -11 は既知**（無視してよい）。`ros2_control_node` が -11 で終わった場合は、3 の 2 行が出ているかで判断する（出ていれば、ハードウェアの `deactivate` は終わっている。`docs/records/servo_real_check.md` の「停止したあとの確認」 のモックの調査）。
 
-**出典**: `docs/manual/vr_follow_quickstart.md` の「7. 停止の手順」（7 章の 1〜3）、`docs/manual/camera_c4_s5_real_check.md` の「段 8. 停止」（段 8 の 1〜4）、`docs/manual/feetech_write_check.md` の「共通の約束」の項目 1、`docs/records/gripper_stage1_real_check.md` の「7. 止め方」、共通の止める条件（`read failed`・`step limit`・`clamp: '`・異音）は `docs/records/zero_offset_apply_real_check.md` の「共通の止める条件」・`docs/records/camera_c4_real_check.md` の「共通の止める条件」・`docs/records/p6_real_check.md` の「共通の止める条件」。
+**出典**: `docs/manual/vr_follow_quickstart.md` の「7. 停止の手順」（7 章の 1〜3）、`docs/manual/camera_c4_s5_real_check.md`（削除済み。c674765 から取り出せる） の「段 8. 停止」（段 8 の 1〜4）、`docs/manual/feetech_write_check.md` の「共通の約束」の項目 1、`docs/records/gripper_stage1_real_check.md` の「7. 止め方」、共通の止める条件（`read failed`・`step limit`・`clamp: '`・異音）は `docs/records/zero_offset_apply_real_check.md` の「共通の止める条件」・`docs/records/camera_c4_real_check.md` の「共通の止める条件」・`docs/records/p6_real_check.md` の「共通の止める条件」。
 
 Claude Code の決まり: CLAUDE.md の「起動したものを止めた後は…」「名前・パターンでプロセスを止めない」に従う。
 
@@ -98,7 +98,7 @@ ros2 node list --no-daemon
 - `kill -9`: 終了時の処理（トルク OFF の確認）が走らず、トルクが ON のまま残る。端末を閉じる・PC の電源を切るも同じ。
 - 止めてよいのは、**自分で起動したプロセスを、控えた PID で `kill -INT` する**ことだけ。
 
-**出典**: `docs/manual/vr_follow_quickstart.md` の「7. 停止の手順」（7 章の 4。kill の理由は 205）、`docs/manual/camera_c4_s5_real_check.md` の「段 8. 停止」の項目 4、`docs/manual/feetech_write_check.md` の「共通の約束」の項目 2・「共通の約束」の項目 8、`docs/manual/calibration_new_arm_remote.md` の「8. 読み取り専用で起動 → [diag] の確認 → 停止」。
+**出典**: `docs/manual/vr_follow_quickstart.md` の「7. 停止の手順」（7 章の 4。kill の理由は 205）、`docs/manual/camera_c4_s5_real_check.md`（削除済み。c674765 から取り出せる） の「段 8. 停止」の項目 4、`docs/manual/feetech_write_check.md` の「共通の約束」の項目 2・「共通の約束」の項目 8、`docs/manual/calibration_new_arm_remote.md` の「8. 読み取り専用で起動 → [diag] の確認 → 停止」。
 
 Claude Code の決まり: CLAUDE.md の「起動したものを止めた後は、ps と ros2 node list --no-daemon」「名前・パターンでプロセスを止めない」に従う。
 
@@ -110,7 +110,7 @@ Claude Code の決まり: CLAUDE.md の「起動したものを止めた後は�
 
 | 道具 | 自動で戻る動作 | 出典 |
 |---|---|---|
-| `tools/ik_move_run.py` | 無し。`--goal`・`--offset`・`--joints-deg` で指定した 1 回の移動だけ。折りたたみ姿勢からは `START_FLOOR_MEASURED` で拒否される（`camera_c4_s5_real_check.md` の「1.2 そのほか」の項目 2） | `ik_move_run.py`（終了時の処理） |
+| `tools/ik_move_run.py` | 無し。`--goal`・`--offset`・`--joints-deg` で指定した 1 回の移動だけ。折りたたみ姿勢からは `START_FLOOR_MEASURED` で拒否される（`camera_c4_s5_real_check.md`（削除済み。c674765 から取り出せる） の「1.2 そのほか」の項目 2） | `ik_move_run.py`（終了時の処理） |
 | `tools/diff_mode_run.py` | 無し | `diff_mode_run.py`（終了時の処理） |
 | `tools/send_joint_delta.py` | 無し（1 関節の差分だけ） | `send_joint_delta.py`（引数の上限） |
 | `vr_follow`（ノード） | 無し。クラッチを離すと止まり、JTC が最後の点を保持する | `vr_follow_quickstart.md` の「6. 状態と止まる条件、再開」 |
@@ -127,17 +127,17 @@ Claude Code の決まり: CLAUDE.md の「起動したものを止めた後は�
 
 | 項目 | 食い違い | 決め方 | 理由・出典 |
 |---|---|---|---|
-| 1. 2 回目の Ctrl-C | `camera_real_check.md` の「止め方」（腕が無い時期）は「10 秒待っても止まらないときだけ」。`camera_c2_real_check.md` の「止め方」・`camera_c4_s5_real_check.md` の「段 8. 停止」の項目 4 は「10 秒待って止まらなければ報告」 | **打たない。12 V を切るかは、時間ではなく `[deactivate]` の行の有無で決める**（行が無ければ、腕を支えたまま 12 V を切る） | 3 章（ソースで確かめた事実と、未確認の事項） |
+| 1. 2 回目の Ctrl-C | `camera_real_check.md` の「止め方」（腕が無い時期）は「10 秒待っても止まらないときだけ」。`camera_c2_real_check.md` の「止め方」・`camera_c4_s5_real_check.md`（削除済み。c674765 から取り出せる） の「段 8. 停止」の項目 4 は「10 秒待って止まらなければ報告」 | **打たない。12 V を切るかは、時間ではなく `[deactivate]` の行の有無で決める**（行が無ければ、腕を支えたまま 12 V を切る） | 3 章（ソースで確かめた事実と、未確認の事項） |
 | 2. 12 V を切る（AC アダプタを抜く）条件 | `servo_real_check.md` の「止め方の表」 の (a)〜(d) は「S1〜S4 が効かないとき」が前提。`gripper_stage1_real_check.md` の「7. 止め方」 は「FAULT のとき切る」 | **どの行も同じ順**（0 章）: 腕を支えて launch を Ctrl-C。launch が応じないとき、または止めても腕が固いまま（トルクが抜けない）なら、AC アダプタを抜く（`COMMUNICATION LOST`・異音・床や体に向かう動き・`[deactivate]` の 2 行が無いときも同じ。腕は非力で、手で押さえ込める）。`FAULT: commands were invalid`・保護エラー・電源断のリセットは、支えて Ctrl-C を 1 回 | `servo_real_check.md` の「止め方の表」、`feetech_write_check.md` の「共通の約束」の項目 3・「ログの読み方」。通信が切れると、ソフトからトルクを OFF にできない |
-| 3. node list にだけ残る | `servo_real_check.md` の「共通の約束」の項目 8（「daemon の古い一覧（既知）」）、`feetech_write_check.md` の「共通の約束」の項目 8（`ros2 daemon stop; start`）、`vr_follow_quickstart.md` の「7. 停止の手順」・`camera_c4_s5_real_check.md` の「段 8. 停止」（数秒待って再確認） | **ps を正とする。** ps が空なら次の launch を起動してよい。起動後に node list で同名の重複が無いことを確かめる（4 章） | CLAUDE.md の「起動したものを止めた後は…」（ros2 daemon には触らない）。`feetech_write_check.md` の「共通の約束」の項目 8 の `daemon stop; start` は、CLAUDE.md の「ros2 daemon には触らない」と衝突する。直す案は inventory に書いた |
+| 3. node list にだけ残る | `servo_real_check.md` の「共通の約束」の項目 8（「daemon の古い一覧（既知）」）、`feetech_write_check.md` の「共通の約束」の項目 8（`ros2 daemon stop; start`）、`vr_follow_quickstart.md` の「7. 停止の手順」・`camera_c4_s5_real_check.md`（削除済み。c674765 から取り出せる） の「段 8. 停止」（数秒待って再確認） | **ps を正とする。** ps が空なら次の launch を起動してよい。起動後に node list で同名の重複が無いことを確かめる（4 章） | CLAUDE.md の「起動したものを止めた後は…」（ros2 daemon には触らない）。`feetech_write_check.md` の「共通の約束」の項目 8 の `daemon stop; start` は、CLAUDE.md の「ros2 daemon には触らない」と衝突する。直す案は inventory に書いた |
 | 4. kill を使わない理由 | `vr_follow_quickstart.md` の「7. 停止の手順」 にだけ、理由がある | 4 章に、理由を 1 か所に集めた | CLAUDE.md の「名前・パターンでプロセスを止めない」 |
-| 5. ps の式 | 手順書ごとにプロセス名が違う | 4 章の 1 本の式 | `vr_follow_quickstart.md` の「7. 停止の手順」、`camera_c4_s5_real_check.md` の「段 8. 停止」、`servo_real_check.md` の「共通の約束」の項目 8、`feetech_write_check.md` の「共通の約束」の項目 8、`calibration_new_arm_remote.md` の「8. 読み取り専用で起動 → [diag] の確認 → 停止」（全部の和から `servo_node_main` を除く） |
+| 5. ps の式 | 手順書ごとにプロセス名が違う | 4 章の 1 本の式 | `vr_follow_quickstart.md` の「7. 停止の手順」、`camera_c4_s5_real_check.md`（削除済み。c674765 から取り出せる） の「段 8. 停止」、`servo_real_check.md` の「共通の約束」の項目 8、`feetech_write_check.md` の「共通の約束」の項目 8、`calibration_new_arm_remote.md` の「8. 読み取り専用で起動 → [diag] の確認 → 停止」（全部の和から `servo_node_main` を除く） |
 
 ### 6.2 集めなかったもの
 
 - **Servo の止め方（`servo_real_check.md` の「止め方の表」 の S1〜S4）**: Servo は削除済みで、今の系の道具が使わない（`camera_c2_real_check.md` の「止め方」）。`pause_servo`・JTC への手動の切り替え・`servo_node_main` の kill は、この文書に入れない。
 - `servo_real_check.md` の 「R3. 停止の確認」・「W2」・「W4. 停止の試験」・「W5」、終了時の segfault の調査（「停止したあとの確認」）: Servo 固有。
-- `camera_c4_s5_real_check.md` の「3. 止まったときの表」 の「止まったときの表」、`camera_c4_relative_real_check.md` の「3. 止める条件」 の「止める条件（まとめ）」: 段ごとの次にすること。段に固有なので、元の手順書に残す。
+- `camera_c4_s5_real_check.md`（削除済み。c674765 から取り出せる） の「3. 止まったときの表」 の「止まったときの表」、`camera_c4_relative_real_check.md` の「3. 止める条件」 の「止める条件（まとめ）」: 段ごとの次にすること。段に固有なので、元の手順書に残す。
 - `p6_real_check.md` の「共通の止める条件」 の `HOLD_RANGE`・`BLOCKED`・`BUSY`・偽入力の ±30 mm: p6 の段に固有。
 - 終了コード一覧: 後で作る `docs/reference/` へ。
 
@@ -153,7 +153,7 @@ Claude Code の決まり: CLAUDE.md の「起動したものを止めた後は�
 | `tools/ik_move_run.py` の冒頭のコメントの「止め方 S5・S6」 | | 2 章・0 章 |
 | `tools/diff_mode_run.py` の冒頭のコメントの「止め方 S1〜S6」 | | 2 章・0 章（S1〜S4 は無い） |
 
-注意: `camera_c4_s5_real_check.md` の「S5」は、止め方の番号ではなく、2026-11-25 のセッションの名前。
+注意: `camera_c4_s5_real_check.md`（削除済み。c674765 から取り出せる） の「S5」は、止め方の番号ではなく、2026-11-25 のセッションの名前。
 
 ### 6.4 未確認
 

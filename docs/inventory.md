@@ -4970,3 +4970,4 @@ push、画像の置き場所（`reference/` か `records/`）、クイックマ�
 - **`static_transform_publisher` と `ps` の式**: A の launch は `world` → `base_link` の `static_transform_publisher`（PID 205217）を起動する。**A が動いている間は、この名前の `ps` は空にならない。** `docs/manual/` と `docs/reference/` の `ps` の式は、どれも**止めた後**に打つもので、「launch が動いている間に空」とは書いていない（grep した）。直す記述は無かった。カメラの extrinsics の TF が出ていないことの確かめは、`ros2 node list --no-daemon` に `/base_to_camera_link_tf` が無いこと、で見る（`ps` では見ない）。
 - **未確認のまま**: 実機の spawner の `ps` の行（確かめる段を省いた。モックでは確認済み）、R からの `arm_to_t_run.py`、途中の姿勢からの出発、止まった後の腕が動き続けないことの 2 回読み。
 - **文書の直し**: `stop_procedures.md`（0 章の行と 1 章）と `venue_quickstart.md`（5.1）の「モックで確認、実機は未確認」を「実機で確認済み」に直した。
+- **削除（2026-11-28）**: `docs/manual/camera_c4_s5_real_check.md`（S5 の手順書。会場の手順は `docs/manual/venue_quickstart.md` に移った）を `git rm` した。削除の直前のコミット c674765 から取り出せる（`git show c674765:docs/manual/camera_c4_s5_real_check.md`）。

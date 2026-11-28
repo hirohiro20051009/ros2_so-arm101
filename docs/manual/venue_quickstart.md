@@ -4,6 +4,8 @@
 
 状態: 2026-11-27 に書いた。各コマンドの出所は、節の終わりに書いた（手順書の節の名前）。**実機で最初から最後まで通したことは、まだ無い**（`docs/inventory.md` の「未確認のまま」）。想定外の表示が出たら、**そこまでのデータをまとめて終える**（7 章）。
 
+各コマンドの元の手順書（S5）は、コミット c674765 の `docs/manual/camera_c4_s5_real_check.md` から取り出せる。
+
 ## 0. 冒頭の約束（先に読む）
 
 | 約束 | 内容 |
@@ -19,8 +21,6 @@
 | 向きの言葉 | 台座から腕の前を向いて: 前 = +x（腕の先の向き）、後ろ = −x、**左 = +y、右 = −y** |
 | 想定外のとき | 想定外の表示が出たら、腕を動かす操作を止めて、**そこまでのデータをまとめて終える**（7 章）。「報告して指示を待つ」は、すべてこれに置き換える |
 | daemon | `ros2 daemon` には触らない（stop も start もしない）。`ros2 node list` には `--no-daemon` を付ける |
-
-出所: `camera_c4_s5_real_check.md` の 0 章、`calibration_new_arm_remote.md` の 0 章、`session_pc_setup.md` の 8 章、`stop_procedures.md` の 0 章。
 
 ## 1. 準備と事前確認（preflight）
 
@@ -80,8 +80,6 @@ git status --short
 - **グリッパーのタグ（ID 0）の取り付け**は、`src/so_arm101_camera/config/tag_mount.yaml`（値と軸の説明: `docs/reference/tag_mount/README.md`）。リポジトリの値は、今の取り付けのもの。**同じ取り付けなら、変えない。**
 - **タグの大きさが違う、取り付けが違うとき**は、この章の最後の「別のサイズのタグ」を見る。
 - **3 セッションの途中で、`tags.yaml`・`tag_mount.yaml` を変えない。**
-
-出所: `camera_c4_s5_real_check.md` の 1.3 節（「会場でタグを印刷し直したとき」の 1〜2）、`tags.yaml` のヘッダ。
 
 ### 別のサイズのタグ
 
@@ -155,8 +153,6 @@ ros2 launch so_arm101_camera camera.launch.py use_apriltag:=true publish_extrins
 
 **launch を立て直したとき**も、必ず `tee` で `$D` に残す（名前は `a_arm_launch_2.log`・`b_camera_launch_2.log` など。書く前に `ls`）。
 
-出所: `camera_c4_s5_real_check.md` の「端末の準備」「端末の割り当て」「A と B の起動」と 1.3 節、`bringup.launch.py`・`camera.launch.py` の引数（`publish_extrinsics_tf`）。
-
 ## 5. セッション（3 回。1 回ごとに、同じ手順）
 
 **セッションごとに、新しいディレクトリ**（`_s1`・`_s2`・`_s3`）を使う。**カメラも、`tags.yaml` も、校正の yaml も、3 セッションの間は動かさない・変えない。** ID 1 の台紙は、セッションごとに置く。
@@ -197,8 +193,6 @@ python3 -u tools/ik_move_run.py --joints-deg 0 -22 30 83 0 --csv $D/c_to_t_move.
 
 `REACHED` と `exit=0`。`ARRIVAL SHORT`（`exit=4`）でも、表示の `q_meas - q_goal [rad]` の 5 つの値がすべて ±0.06 以内なら正常。`STOP ALREADY_AT_GOAL`（`exit=2`）も失敗ではない。拒否されたら、1 回目と同じ RViz の手順（`initial`）で T へ。
 
-出所: `camera_c4_s5_real_check.md` の 1.2 節の項目 2、段 6 の「同じ `--session` で auto をやり直す」の項目 1、実機の初回ログ（`docs/inventory.md`）。
-
 ### 5.2 coarse（粗い点。端末 C）
 
 ```bash
@@ -221,8 +215,6 @@ grep follower_calibration_sha256 $D/id0.csv.meta.yaml
 
 - **1 回目のセッション**: 上の 2 行の値が同じであること（道具が保証する。違えば、coarse の途中で yaml が変わった。**そこまでのデータをまとめて終える**）。**その値を、端末の出力に残して控える**（3 セッションの基準）。
 - **2・3 回目のセッション**: 同じ 2 行を打ち、**1 回目と同じ値か**を見る。**違えば、校正を取り直した、または yaml を書き換えた。そこまでのデータをまとめて終える。**
-
-出所: `camera_c4_s5_real_check.md` の段 2-c（コマンド 2 行）。基準の置き方（第三者の 1 回目の値）は、この文書での変更。
 
 ### 5.4 R へ移し、R で ID 0 が見えることを確かめる（段 3）
 
@@ -251,8 +243,6 @@ python3 -u tools/camera_auto_run.py id1 --r-check-only --session $D 2>&1 | tee -
 
 `R: the ID 0 is seen` と `R is fine. …`、`exit=0`。`R candidate N does not show the ID 0`（`exit=3`）なら、**T へ戻してから**（5.1 の `ik_move_run.py` の T への 2 本のコマンド。ログの名前は `s3_back_t*.log`、`--csv $D/s3_back_t.csv`）、次の候補の `run:` の値で 5.4a からやり直す。`no candidate of R shows the ID 0` は、**そこまでのデータをまとめて終える**。
 
-出所: `camera_c4_s5_real_check.md` の段 3（3a・3b）。
-
 ### 5.5 ID 1 の台紙（段 5）
 
 **台紙の位置を測らない。印に合わせない。** 道具が出す案内に従って置くだけ（腕には触れない）。
@@ -271,13 +261,11 @@ ls $D/s5_id1.log
 python3 -u tools/camera_auto_run.py id1 --session $D 2>&1 | tee -i $D/s5_id1.log; rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia $D/s5_id1.log
 ```
 
-その下の 1 行が 5 Hz で書き換わる（`now x … y …  forward 3.2 cm, left 1.5 cm`。台紙を動かす向きと量）。**3 cm 以内に入って `OK (press Enter)` が出てから Enter。** 1 か所目の終わりの印: `recorded S1 and R1. Move the sheet to the second place (do not touch the arm).`（続けて 2 か所目の案内に進む。`exit=0` はまだ出ない）。警告（`NEAR_R`・`IN_SHADOW`・`SPOTS_CLOSE`・`DEPTH_DIFF_SMALL`・`TOO_NEAR_BASE`。何も書かれない。`exit=2`）が出たら、**示された向きと量で置き直して、同じコマンドをもう一度**（回数と警告の名前を控える）。`ID 1 is not seen …`（`exit=3`）は、置き直して同じコマンドをもう一度。**続けて 3 回出たら、そこまでのデータをまとめて終える。**
+その下の 1 行が 5 Hz で書き換わる（`now x … y …  forward 3.2 cm, left 1.5 cm`。台紙を動かす向きと量）。**3 cm 以内に入って `OK (press Enter)` が出てから Enter。** 1 か所目の終わりの印: `recorded S1 and R1. Move the sheet to the second place (do not touch the arm).`（続けて 2 か所目の案内に進む。`exit=0` はまだ出ない）。警告（`NEAR_R`・`IN_SHADOW`・`SPOTS_CLOSE`・`DEPTH_DIFF_SMALL`・`TOO_NEAR_BASE`。何も書かれない。`exit=2`）が出たら、**示された向きと量で置き直して、同じコマンドを、ログ名を変えてもう一度**（`s5_id1_2.log`・`s5_id1_3.log` のように、まだ無い名前にする。`ls` で確かめる。同じ名前だと、`tee` が前のログを上書きする。回数と警告の名前を控える）。`ID 1 is not seen …`（`exit=3`）は、置き直して、同じように別のログ名で同じコマンドをもう一度。**続けて 3 回出たら、そこまでのデータをまとめて終える。**
 
-**2 か所目**（同じ実行が続く。**腕に触れない**。台紙を、2 か所目の案内の点へ置き直し、同じように `OK (press Enter)` が出てから Enter）。1 か所目の後で止めたら、**同じコマンドをもう一度**打てば 2 か所目から始まる（段は `state.json` から選ぶ。ログは上書きされないよう、`s5_id1_2.log` のように別名で。`ls` で確かめる）:
+**2 か所目**（同じ実行が続く。**腕に触れない**。台紙を、2 か所目の案内の点へ置き直し、同じように `OK (press Enter)` が出てから Enter）。1 か所目の後で止めたら、**同じコマンドをもう一度**打てば 2 か所目から始まる（段は `state.json` から選ぶ。ログは上書きされないよう、`s5_id1_2.log` のように別名で。`ls` で確かめる）。
 
 `r_drift R2 / R1: … mm (ok)`（2 mm 以下）、`recorded S2 and R2. Next: auto…`、`exit=0`。`session INVALID: CAMERA_MOVED`・`r_drift … 未検査` が出たら、**そこまでのデータをまとめて終える。**
-
-出所: `camera_c4_s5_real_check.md` の段 5（5-0、5a、5b）。
 
 ### 5.6 auto（自動撮影。端末 C）
 
@@ -295,8 +283,6 @@ python3 -u tools/camera_auto_run.py auto --skip-refused --session $D 2>&1 | tee 
 - **道具の Ctrl-C は、動いている腕を止めない**（送った軌道は最後まで進む）。止めたいときは、0 章の止め方。
 - `STOP at …`（0.06 rad を超える `SHORT`・`PLAN_REFUSED`・`ARM_MOVED`・`NOT_IN_LIST`。`--skip-refused` でも飛ばせない拒否）、`session INVALID: …`、`only N poses can be chosen`・`not enough points`（`exit=3`）、最後の確認が見えなかった（`exit=3`、`state.json` が `aborted`）は、**そこまでのデータをまとめて終える。**
 
-出所: `camera_c4_s5_real_check.md` の段 6（コマンド、`--skip-refused` の説明、終わりの印、まとめの行）、`camera_auto_run.py` の `auto` の引数の説明。
-
 ### 5.7 推定（fit。端末 D。ROS は使わない。反映はしない）
 
 ```bash
@@ -305,8 +291,6 @@ python3 -u tools/camera_offsets_fit_run.py --csv $D/id0.csv --id1-csv $D/id1.csv
 ```
 
 `result: accepted` と `exit=0` が期待。`result: FAILED`（`exit=2`）は、失敗の記録として、そのまま残す（**やり直さない。ファイルには何も書かれない**）。**値は、校正 yaml に反映しない。** 参考の行（`reference (not used for the result): …`）も、そのまま残す。 `result: accepted` のときは、貼る行の直前に出る識別子のブロック（`--- inputs of this fit`。校正 yaml・URDF・tags.yaml の sha256、記録のときの `zero_offset_deg`、4 つの入力ファイルの名前と sha256。表示だけ）も、同じログに残る。
-
-出所: `camera_c4_s5_real_check.md` の段 7。
 
 ### 5.8 次のセッションへ
 
@@ -343,8 +327,6 @@ python3 -u tools/camera_offsets_fit_run.py --csv $D/id0.csv --id1-csv $D/id1.csv
 | 5.7 | `result: FAILED`、`session INVALID: …` | そのまま残して、次のセッションへ（または**まとめて終える**） |
 | どの段でも | 道具の Ctrl-C（`exit=130`） | どの道具も、送った後の腕は止まらない。腕が止まったのを見てから、再開 |
 
-出所: `camera_c4_s5_real_check.md` の 3 章の表（「報告して指示を待つ」を「まとめて終える」に置き換えた）、1.1 節・1.2 節・1.3 節（画角と校正の突き合わせの `refused:`）、`exit_codes.md`。
-
 ## 7. データをまとめて終える
 
 **終えるときは、腕を支えて、A の launch で Ctrl-C を 1 回**（0 章）。そのあと、B の launch を Ctrl-C で止める。
@@ -380,5 +362,3 @@ ls $D/SHA256SUMS_all.txt
    - 校正のログ（`~/so_arm101_check/calib_new_*.log` と、`calibration_new_arm_remote.md` の「終わった後の連絡事項」の 6 項目）
    - 気づいたこと（表示の見にくさ、想定外の表示、置き直しの回数と出た警告、カメラの置き方）。**文章は `$D` には書かず、別のファイルか、メッセージに書く。**
 5. **`~/so_arm101_check` は、渡すまで消さない。**
-
-出所: `camera_c4_s5_real_check.md` の段 8 と 4 章、`stop_procedures.md` の 4 章（`ps` の式。`controller_manager/spawner` に絞った）、`calibration_new_arm_remote.md`（終わった後の連絡事項）。`SHA256SUMS_all.txt` の行は、S5 手順書の段 8 の項目 6 と同じ。
