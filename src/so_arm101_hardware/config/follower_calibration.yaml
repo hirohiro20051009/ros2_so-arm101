@@ -1,21 +1,22 @@
 # so_arm101 サーボキャリブレーション（フォロワー）。スキーマと意味は docs/inventory.md「段階2b-1」。
 # 段階2c の apply（so_arm101_calib）が生成。eeprom.* は変換に使わず、起動時診断用（書き込みモードは EEPROM と
 # 違うと起動を拒否する）。
+# zero_offset_deg は オフセットキャリブ（zero-offset calibration。docs/design/zero_offset_calib_plan.md）の値。
+# center・min・max・eeprom などは センターキャリブ（so_arm101_calib measure・apply）の値。
 schema_version: 1
 source:
   kind: ros_calibrated
-  measure_file: calibration_records/2026-11-11/measure_C1c_1.json
-  backup_file: calibration_records/2026-11-11/eeprom_backup_20261111-163729.json
-  applied_at: 2026-11-11T19:43:04
+  measure_file: /home/hirok/so_arm101_check/measure_new.json
+  backup_file: /home/hirok/so_arm101_check/eeprom_backup_lerobot_orig.json
+  applied_at: 2026-11-28T10:14:40
   applied_by: so_arm101_calib 0.2.0
 bus: {baudrate: 1000000, protocol: 0}
 # 基準の実装（LeRobot 0.4.2）と同じ（分母 4095）。物理的には 4096 の可能性があり、変える場合は別途決める。
 conversion: {angle_ticks: 4095}
 joints:
-  shoulder_pan: {id: 1, kind: angle, direction: 1, center: 2089, min: 724, max: 3454, eeprom: {homing_offset: 144, min_limit: 724, max_limit: 3454}}
-  shoulder_lift: {id: 2, kind: angle, direction: 1, center: 2023.5, min: 836, max: 3211, eeprom: {homing_offset: 117, min_limit: 836, max_limit: 3211}}
-  # zero_offset_deg: elbow_flex = -6.3 deg（暫定。2026-11-17 の決定。F6）。根拠: カメラ C2 の当てはめ -6.31 ± 0.38 と、R1 の物差し（出発点の机との間隔 29 ± 3 mm。予測 31.3 mm）。どちらも wrist_roll のねじが緩んだ状態（修理前）のデータ。オフセットキャリブ（床当て）は 2026-11-17 に不合格で保留（緩んだ状態のデータなので使わない）。C4 で机の ID 1 を使って決着させる。lift・wrist_flex は未測定なので書かない（既定 0）。詳細は docs/f6_plan.md と docs/inventory.md の F6。
-  elbow_flex: {id: 3, kind: angle, direction: 1, center: 1969.5, zero_offset_deg: -6.3, min: 849, max: 3090, eeprom: {homing_offset: 119, min_limit: 849, max_limit: 3090}}
-  wrist_flex: {id: 4, kind: angle, direction: 1, center: 1991, min: 808, max: 3174, eeprom: {homing_offset: 143, min_limit: 808, max_limit: 3174}}
-  wrist_roll: {id: 5, kind: angle, direction: 1, center: 2021.5, min: 100, max: 3943, eeprom: {homing_offset: 1196, min_limit: 100, max_limit: 3943}}
-  gripper: {id: 6, kind: linear_percent, direction: 1, min: 1454, max: 2944, eeprom: {homing_offset: 547, min_limit: 1454, max_limit: 2944}}
+  shoulder_pan: {id: 1, kind: angle, direction: 1, center: 2095.5, min: 755, max: 3436, eeprom: {homing_offset: 128, min_limit: 755, max_limit: 3436}}
+  shoulder_lift: {id: 2, kind: angle, direction: 1, center: 2050, min: 883, max: 3217, eeprom: {homing_offset: 90, min_limit: 883, max_limit: 3217}}
+  elbow_flex: {id: 3, kind: angle, direction: 1, center: 2001, zero_offset_deg: -5.1, min: 903, max: 3099, eeprom: {homing_offset: 87, min_limit: 903, max_limit: 3099}}
+  wrist_flex: {id: 4, kind: angle, direction: 1, center: 1983, min: 818, max: 3148, eeprom: {homing_offset: 148, min_limit: 818, max_limit: 3148}}
+  wrist_roll: {id: 5, kind: angle, direction: 1, center: 2043, min: 146, max: 3940, eeprom: {homing_offset: 1173, min_limit: 146, max_limit: 3940}}
+  gripper: {id: 6, kind: linear_percent, direction: 1, min: 2040, max: 3517, eeprom: {homing_offset: -28, min_limit: 2040, max_limit: 3517}}
