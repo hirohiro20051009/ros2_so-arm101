@@ -49,8 +49,6 @@ if(BUILD_TESTING)
   target_include_directories(test_calibration PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../so_arm101_hardware/test)
   target_compile_definitions(test_calibration PRIVATE
     PACKAGE_XML="${CMAKE_CURRENT_SOURCE_DIR}/package.xml"
-    PRODUCTION_YAML="${CMAKE_CURRENT_SOURCE_DIR}/../so_arm101_hardware/config/follower_calibration.yaml"
-    EEPROM_AFTER_C3_JSON="${CMAKE_CURRENT_SOURCE_DIR}/../../calibration_records/2026-11-11/eeprom_after_C3.json"
     CALIBRATION_YAML="${CMAKE_CURRENT_SOURCE_DIR}/../so_arm101_hardware/test/data/follower_calibration_fixture_20260907.yaml")
 
   # Python: only flake8 and pep257 (not ament_lint_auto: the C++ files do not have the standard copyright header).

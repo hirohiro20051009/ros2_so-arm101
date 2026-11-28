@@ -4971,3 +4971,8 @@ push、画像の置き場所（`reference/` か `records/`）、クイックマ�
 - **未確認のまま**: 実機の spawner の `ps` の行（確かめる段を省いた。モックでは確認済み）、R からの `arm_to_t_run.py`、途中の姿勢からの出発、止まった後の腕が動き続けないことの 2 回読み。
 - **文書の直し**: `stop_procedures.md`（0 章の行と 1 章）と `venue_quickstart.md`（5.1）の「モックで確認、実機は未確認」を「実機で確認済み」に直した。
 - **削除（2026-11-28）**: `docs/manual/camera_c4_s5_real_check.md`（S5 の手順書。会場の手順は `docs/manual/venue_quickstart.md` に移った）を `git rm` した。削除の直前のコミット c674765 から取り出せる（`git show c674765:docs/manual/camera_c4_s5_real_check.md`）。
+- **削除（2026-11-28）: 本番の校正 yaml の値に縛られた試験 2 件**（ファイルの削除ではなく、試験の関数の削除）。校正 yaml は各自が自分の腕の値に書き換える（apply が書く）ので、値を特定の記録・帯と比べる試験は、第三者が校正すると必ず落ちる。削除の直前のコミット 83128d4 から取り出せる（`git show 83128d4:src/so_arm101_calibration/test/test_calibration.cpp`、`git show 83128d4:src/so_arm101_hardware/test/test_conversion.cpp`）。
+  - `ProductionYaml.MatchesTheEepromReadAfterC3`（calibration。本番 yaml の `eeprom.*` を `calibration_records/2026-11-11/eeprom_after_C3.json` と比べる）。あわせて `so_arm101_calibration/CMakeLists.txt` の `PRODUCTION_YAML`・`EEPROM_AFTER_C3_JSON` の定義を削除した。`eeprom_after_C3.json` は記録として残す。
+  - `ProductionYaml.OffsetsAreZeroExceptAnElbowInTheDecidedBand`（hardware。`zero_offset_deg` を elbow の帯 [−7.0, −5.5] と比べる）。
+  - 残した形式の試験: `ProductionYaml.LoadsAndIsStructurallyConsistent`（hardware）、および本番 yaml を読んで補正値を 0 に戻して比べる `ZeroOffset.DefaultIsBitIdenticalToTheOldFormula`・`ClampTolerance.IsExactlyTheBaseWhenTheOffsetIsZero`。
+  - 件数: xunit 2051 → 2049（calibration 231 → 230、hardware 149 → 148）、`colcon test-result` 2128（失敗 4）→ 2126（失敗 0）。差 77 は変わらない。
