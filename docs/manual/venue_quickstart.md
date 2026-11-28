@@ -16,7 +16,7 @@
 | オフセット | **会場では、オフセットを自分では反映しない**（`zero_offset_deg` は、apply が書いた値のまま。`elbow_flex` は既定値 −5.1、ほかは 0）。3 セッションの途中で、校正を取り直さない |
 | タグの設定 | `tags.yaml` と `tag_mount.yaml` は、**1 回目のセッションの前に決め、3 セッションの途中で変えない**（`tags.yaml` のハッシュが記録の identity に入り、別の一辺のセッションは同じものとして数えられない） |
 | 持ち物 | **タグ 2 枚**（どちらも印刷して、一辺を測っておく。3 章）: **ID 0**（グリッパーに付ける）と、**ID 1 の台紙**（机に置く。白い余白を含む外形が 70 mm 角以内。5.5 で使う） |
-| 使わない道具 | `camera_extrinsics_run.py` は使わない |
+| 道具 | `camera_extrinsics_run.py` は、5 章では使わない（8 章でだけ使う） |
 | 腕 | 腕を動かす間は、**腕を支え、片手を AC アダプタ（12 V）の近くに置く** |
 | 止め方 | **腕を支えて、launch の端末で Ctrl-C を 1 回。** launch が応じない、または止めても腕が固いまま（トルクが抜けない）なら、AC アダプタを抜く（最後の手段）。腕は非力で、手で押さえ込める。**2 回目の Ctrl-C は打たない。** `kill -9`・`pkill`・`killall`・端末を閉じる・PC の電源を切るは使わない。詳細は `docs/manual/stop_procedures.md` |
 | 向きの言葉 | 台座から腕の前を向いて: 前 = +x（腕の先の向き）、後ろ = −x、**左 = +y、右 = −y** |
@@ -42,6 +42,8 @@ python3 scripts/so_arm101_preflight.py 2>&1 | tee ~/preflight_$(date +%Y%m%d-%H%
 出所: `session_pc_setup.md` の 9〜11 章（9 章は `source` の行、11 章は preflight の行と表）。
 
 ## 2. センターキャリブレーション
+
+**カメラだけが動いたときは、この章を飛ばして 8 章へ。**
 
 ### 2.1 始める前に
 
@@ -365,3 +367,66 @@ ls $D/SHA256SUMS_all.txt
    - 校正のログ（`~/so_arm101_check/calib_new_*.log` と、`calibration_new_arm_remote.md` の「終わった後の連絡事項」の 6 項目）
    - 気づいたこと（表示の見にくさ、想定外の表示、置き直しの回数と出た警告、カメラの置き方）。**文章は `$D` には書かず、別のファイルか、メッセージに書く。**
 5. **`~/so_arm101_check` は、渡すまで消さない。**
+
+## 8. カメラだけが動いたとき（センターキャリブレーションを飛ばして、TF だけ求め直す）
+
+0 章の「毎回まっさらから」は、3 セッションの測定のための約束で、変えない。**この章は、同じ腕・同じ PC・同じ校正 yaml のまま、カメラだけが動いたとき**に、2 章を飛ばして、`base_link` から `camera_link` への TF だけを求め直す手順。
+
+状態: 2026-11-28 に書いた。`camera_extrinsics_run.py` に、同じ日の `venue_20261128_s1/id0.csv` を渡して、合格することは、ファイルの上で確かめた（20 点、RMS 1.89 mm、最大の LOO 4.47 mm、scale 0.9960。何も書いていない）。**この章の手順を、実機で最初から最後まで通したことは、まだ無い。**
+
+### 8.1 使える条件（全部満たすこと）
+
+次の 1 つでも満たさなければ、この章は使わない（2 章からやる）:
+
+- **同じ腕、同じ PC、同じ校正 yaml。** 腕を組み直した、サーボを外した、別の腕にした、校正をやり直したときは使わない。
+- `cd ~/ros2_so-arm101; git status --short` の出力が空。
+- 校正 yaml の sha256 が、**前のセッションの `id0.csv.meta.yaml` の `follower_calibration_sha256` と同じ**:
+
+```bash
+source ~/ros2_so-arm101/scripts/so_arm101_env.sh
+cd ~/ros2_so-arm101
+sha256sum src/so_arm101_hardware/config/follower_calibration.yaml
+grep follower_calibration_sha256 <前のセッションの $D>/id0.csv.meta.yaml
+```
+
+- 4 章の A の launch が、起動を拒否しない（EEPROM と yaml が食い違うと、`MISMATCH … refusing to start in write mode` で起動しない）。
+
+### 8.2 手順
+
+1. **2 章を飛ばし、4 章から。3 章は、タグとその取り付けを前から変えていなければ飛ばす（変えたなら 3 章をやる）。**
+2. **5 章（5.1〜5.7）は、全部通す。** ID 1 の台紙も、5.5 のとおり置く。`D` は新しい `_s1`（前の記録とは別のディレクトリ）。**7 章も同じ。**
+3. **5.7 の後に、TF を書く**（端末 D。ROS は使わない）。まず、書かずに見る:
+
+```bash
+ls $D/s8_extrinsics.log
+python3 -u tools/camera_extrinsics_run.py $D/id0.csv 2>&1 | tee -i $D/s8_extrinsics.log; rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia $D/s8_extrinsics.log
+```
+
+   - `result: accepted`、`exit=0` が合格。`--joint-offset` は付けない（meta に記録された補正を、二重に数える）。`exit=2` は何も書かれない。
+   - `rows used` が 6 以上、`RMS` が 5 mm 以下、`largest leave-out error` が 8 mm 以下、`scale` が 0.95〜1.05、`smallest` の広がりが 25 mm 以上。
+4. 合格したら、書く。リポジトリにある古いファイルを置き換えるので、`--force` が要る:
+
+```bash
+python3 -u tools/camera_extrinsics_run.py $D/id0.csv --write --force 2>&1 | tee -ia $D/s8_extrinsics.log
+```
+
+   `written: …/camera_extrinsics.yaml and …/camera_extrinsics.yaml.meta.yaml` が出る。**`git status --short` に、`M src/so_arm101_camera/config/camera_extrinsics.yaml` と `M …meta.yaml` が出る。** 次に 2.1 を使う前に、この変更を `git stash` か commit で片付ける。
+5. **使うとき**は、B の launch を止め（0 章の止め方）、`publish_extrinsics_tf:=true`（既定）で起動し直す:
+
+```bash
+ls $D/b_camera_launch_tf.log
+ros2 launch so_arm101_camera camera.launch.py use_apriltag:=true 2>&1 | tee -i $D/b_camera_launch_tf.log
+```
+
+   確かめ（別の端末）:
+
+```bash
+timeout 10 ros2 run tf2_ros tf2_echo base_link camera_link 2>&1 | head -20
+```
+
+   `Translation` が、書いた値（`$D/s8_extrinsics.log` の `translation_m`）と同じになる。
+
+### 8.3 この章でやらないこと
+
+- `zero_offset_deg` の変更・反映（0 章のとおり、会場では反映しない）。
+- 5.7 の fit の値の反映（`--joint-offset` で、あとから補正を足すことも）。
