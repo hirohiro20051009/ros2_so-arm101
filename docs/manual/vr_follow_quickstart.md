@@ -27,7 +27,7 @@ source install/setup.bash
 
 校正の結果は `src/so_arm101_hardware/config/follower_calibration.yaml` に入る（bringup の `calibration_file:=` で別のファイルも指定できる）。リポジトリにある yaml は、**この開発用の腕のもの**（起動時に、EEPROM と yaml が違うと、書き込みモードは起動を拒否する）。場合を分ける。
 
-- **同じこの腕を、別のマシンにつなぐ場合**: リポジトリの `follower_calibration.yaml` を**そのまま使う**。腕の EEPROM と一致しているので、**校正のやり直しは不要（EEPROM は書き直さない）**。変えるのは `zero_offset_deg` だけ: 0 にする（行ごと消してもよい。下の項）。
+- **同じこの腕を、別のマシンにつなぐ場合**: リポジトリの `follower_calibration.yaml` を**そのまま使う**。腕の EEPROM と一致しているので、**校正のやり直しは不要（EEPROM は書き直さない）**。`zero_offset_deg` も変えない（`elbow_flex` = −5.1 のまま。下の項）。EEPROM と yaml の一致は、起動のたびにドライバが確かめる。
 - **別の腕の場合**: リポジトリの yaml は使えない。**その腕で校正をやり直す**（下の手順）。全関節の `apply` が、`zero_offset_deg` に `elbow_flex` の既定値 −5.1 を書く（ほかは 0）。
   - `src` の yaml を書き換えず、コピーで校正する方法（遠隔の作業者向けのコマンド一覧）: `docs/manual/calibration_new_arm_remote.md`。
 
@@ -41,8 +41,8 @@ source install/setup.bash
 ### zero_offset_deg（0 のずれの補正）
 
 - yaml の関節ごとの項目 `zero_offset_deg`。意味: **関節ごとの、角度の 0 のずれの補正。真の角度 = 測定した角度 + δ**（δ が zero_offset_deg）。単位は**度**。書かない関節は 0。
-- **別のマシンでは、校正をやり直し、全関節の `apply` が書いた値のまま使う**（同じ腕でも別の腕でも）。全関節を書く `apply` は、yaml の `zero_offset_deg` を持ち越さず、`elbow_flex` に既定値 −5.1 を書き、ほかの関節は 0 にする（キーを書かない。部分 apply は yaml を更新しない）。`apply` の後は、手で変えない。リポジトリの yaml の `elbow_flex` = −6.3 は、この開発用の腕の暫定の値で、次の `apply` で書き換わる。
-- 値の測り方と決め方は**後で対応**（8 章）。0 のままでも動く（精度が下がる）。
+- **同じこの腕を別のマシンにつなぐときは、リポジトリの yaml のまま使い、`zero_offset_deg` も変えない。別の腕のときだけ、その腕で校正をやり直し、全関節の `apply` が書いた値のまま使う。**全関節を書く `apply` は、yaml の `zero_offset_deg` を持ち越さず、`elbow_flex` に既定値 −5.1 を書き、ほかの関節は 0 にする（キーを書かない。部分 apply は yaml を更新しない）。`apply` の後は、手で変えない。リポジトリの yaml の `elbow_flex` = −5.1 は、この開発用の腕の 2026-11-28 の `apply` が書いた値で、同じ日の家の腕の当てはめ（−5.1 に対する増分 +0.11°、sd 0.33）を見て、**この腕では確定**とした（**別の個体では未確認**）。
+- 値の確かめ方は、カメラの当てはめ（`docs/manual/venue_quickstart.md` の 5.7 の fit）。床当て（`docs/design/zero_offset_calib_plan.md`）は使わない（最終段階で削除する予定）。8 章の 6 番も同じ。
 
 ## 3. 起動の手順
 
@@ -230,7 +230,7 @@ ros2 node list --no-daemon
 3. **`update_rate` 25 Hz と、10 Hz 送信**。JTC は 20 Hz だと reference が 0.1 rad ずつ飛ぶため、10 Hz 送信・`point_time_s` 0.08 s にした（`docs/design/p6_plan.md` 7 章）。`update_rate` を上げる案は、`controllers.yaml` とドライバの試験に関わるので、行っていない。
 4. **1 周期（100 ms）より短いボタンの押しの取りこぼし**（クラッチもグリッパーも）。VR のボタンの出し方（保持する、長めに出す）か、ノードの受け方（立ち上がりの保持）の改善。
 5. **lift・elbow の追従の残り**: 追従中、lift と elbow は指令に少し追いつかない（`windup` に出る。T で 0.032 rad 程度）。補正の要否を見る。
-6. **`zero_offset_deg` の測り方と決め方**: **後で対応。** 計画は `docs/design/zero_offset_calib_plan.md`（床当ての方法。この腕の実機では不合格で保留）。別の方法（カメラの当てはめ、`docs/design/camera_stage_plan.md`）もある。決まるまでは 0 のままにする。
+6. **`zero_offset_deg` の測り方と決め方**: 全関節の `apply` が、`elbow_flex` に既定値 −5.1 を書く（ほかは 0）。2026-11-28 の家の腕の当てはめで、−5.1 に対する増分は +0.11°（sd 0.33）だったので、**この腕では確定**（**別の個体では未確認**）。確かめ方は、カメラの当てはめ（`docs/manual/venue_quickstart.md` の 5.7 の fit）。床当て（`docs/design/zero_offset_calib_plan.md`）は使わない（この腕の実機では不合格で、最終段階で削除する予定）。
 7. **書き込みモードの BLOCKED の後の動き**（腕が追いつけないまま・障害物が外れたときの動き）は、実機で未確認（6 章）。
 8. **HOLD 中の IK の比べ方の修正**（f34a6c2）は、実機・モックで未確認。次に jump を行うときに、再開の瞬間の `ik_jump` が小さいことを見る。
 9. **手の yaw は腕に伝わらない**（5 関節。設計上の制約）。

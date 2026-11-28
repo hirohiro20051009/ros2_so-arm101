@@ -116,7 +116,7 @@ ros2 run so_arm101_calibration so_arm101_calib measure --port $PORT --calibratio
 この章は廃止した（番号をそろえるために見出しだけ残している）。以前は 2 回目の測定と比較の章だった。今は 3 章の measure を 1 回行い、そのまま 5 章へ進む。
 
 ## 5. コピーの zero_offset_deg は apply が書き直す（この章の操作は無い）
-全関節を 1 回で書く `apply`（6 章）は、yaml の `zero_offset_deg` を**持ち越さない**。**`elbow_flex` には既定値 −5.1 を書き、ほかの関節は 0 にする**（キーを書かない。読み込みでは 0）。既定値の出所は、2026-11-27 の家の腕の当てはめ（−5.11°）。center が変わると、古い center との組だった補正値は意味を失うため。**yaml（`$YAML`）を手で編集する必要は無い。** 6 章の dry-run に `elbow_flex: zero_offset_deg -6.3 -> -5.1` の行が出る（今の値が 0 やキー無しでも `elbow_flex: zero_offset_deg 0 -> -5.1` と出る）。ほかの関節は、今の値が 0 でなければ `<関節>: zero_offset_deg <値> -> 0` が出る。
+全関節を 1 回で書く `apply`（6 章）は、yaml の `zero_offset_deg` を**持ち越さない**。**`elbow_flex` には既定値 −5.1 を書き、ほかの関節は 0 にする**（キーを書かない。読み込みでは 0）。既定値の出所は、2026-11-27 の家の腕の当てはめ（−5.11°）。center が変わると、古い center との組だった補正値は意味を失うため。**yaml（`$YAML`）を手で編集する必要は無い。** 6 章の dry-run に `elbow_flex: zero_offset_deg <今の値> -> -5.1` の行が出る（今の値が 0 やキー無しでも `0 -> -5.1`、今のリポジトリの yaml のままなら `-5.1 -> -5.1` と、今の値と同じでも行は出る）。ほかの関節は、今の値が 0 でなければ `<関節>: zero_offset_deg <値> -> 0` が出る。
 - `--joints` を付けた部分 apply は yaml を更新しないので、補正値はそのまま（既定値にも 0 にも書き直さない）。この手順では `--joints` を付けない。
 - 書き換わるのは `--calibration` で渡した `$YAML`（= `src/` の yaml）。
 - 省略した関節は 0 として読まれる（`docs/manual/vr_follow_quickstart.md` の「zero_offset_deg」）。

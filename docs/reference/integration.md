@@ -81,7 +81,7 @@
 
 | ファイル | 外か | 書く道具・手順 | 注意 |
 |---|---|---|---|
-| `so_arm101_hardware/config/follower_calibration.yaml` | 外（腕ごとの校正） | `so_arm101_calib`（`docs/manual/calibration_new_arm_remote.md`） | **変えると、記録の identity（meta の `follower_calibration_sha256`）が変わる。** `zero_offset_deg`（`elbow_flex` = −6.3°）は**暫定**。決定は 7 章。根拠は、カメラ C2 の当てはめと、出発点の物差し。**2026-11-16〜17 の値で、`wrist_roll` のねじの修理前**。記録は `docs/records/zero_offset_apply_real_check.md`（段 b）、コメントは yaml の `zero_offset_deg` の行 |
+| `so_arm101_hardware/config/follower_calibration.yaml` | 外（腕ごとの校正） | `so_arm101_calib`（`docs/manual/calibration_new_arm_remote.md`） | **変えると、記録の identity（meta の `follower_calibration_sha256`）が変わる。** `zero_offset_deg`（`elbow_flex` = −5.1°）は、2026-11-28 の全関節 `apply` が書いた既定値で、家の腕の当てはめ（増分 +0.11°、sd 0.33）を見て、この開発用の腕では確定とした（別の個体では未確認。515f4be）。記録の古い値（−6.3°。2026-11-16〜17、`wrist_roll` のねじの修理前）は `docs/records/zero_offset_apply_real_check.md` に残る |
 | `so_arm101_camera/config/camera_extrinsics.yaml`（と `.meta.yaml`） | 外 | `tools/camera_extrinsics_run.py` | **手で編集しない**（ファイルの先頭に書いてある）。**家のカメラの位置。別の腕・別の場所では `publish_extrinsics_tf:=false` で TF を切る**。**どのセッションの値かは、meta で確かめる**: `sha256sum camera_extrinsics.yaml` の値が meta の `extrinsics_sha256` と一致するか。一致すれば、meta の `created`・`tool`・`input`（CSV の sha256）・`joint_offsets.applied_deg`・`result` が、その値の記録。C2 の記録は `docs/records/camera_c2_real_check.md`。C4（S4・S5）の fit は反映していない（`docs/records/camera_c4_s5_results.md`） |
 | `so_arm101_camera/config/tags.yaml` | 外 | 手（印刷した一辺） | **一辺は `tags.yaml` だけに書く**（`apriltag.yaml` には一辺も ID も無い） |
 | `so_arm101_camera/config/tag_mount.yaml` | 外 | 手（測定値） | `docs/manual/venue_quickstart.md` |
@@ -116,7 +116,7 @@
 - **`/arm_controller/joint_trajectory` や `follow_joint_trajectory` へ外から直接送ると、この検査を通らない。** 検査は、道具の `MoveLoop` の中で、送る前に行うだけで、コントローラとドライバにはない。ドライバにあるのは、1 周期の関節の動きの上限（`max_joint_speed`・`limit_window_s`。`sts3215_system.cpp`）だけで、床の検査は無い。`vr_follow`（`floor_z`）と `diff_mode_run` は、それぞれ自前の床の検査を持つ。**直接送るなら、読み手が同じ検査をする。**
 - **MoveIt の設定（URDF・関節リミット・`planning_frame`・IK solver）は、外から変えない**（`CLAUDE.md` の「ルール」）。
 - **キャリブの道具は、ros2_control を止めてから使う**（シリアルポートを占有する。`so_arm101_calibration` の説明）。
-- **`follower_calibration.yaml` の `zero_offset_deg`（`elbow_flex` = −6.3°）は暫定。** 決定は `docs/design/joint_offset_plan.md` の 5.4（2026-11-16。−6.3° で始め、補正後の物差しが予測の ±3 mm 以内なら確定）と 9.1、yaml の変更は `docs/design/f6_plan.md` の 1 章、道具は yaml を書かない（`docs/design/zero_offset_calib_plan.md` の 6.1。yaml は手で直す）。
+- **`follower_calibration.yaml` の `zero_offset_deg`（`elbow_flex` = −5.1°）は、この開発用の腕では確定（別の個体では未確認）。** 全関節の `apply` が既定値 −5.1 を書く（a886c84）。2026-11-28 の家の腕の当てはめで、−5.1 に対する増分は +0.11°（sd 0.33）だった。確かめ方は `docs/manual/venue_quickstart.md` の 5.7 の fit。床当て（`docs/design/zero_offset_calib_plan.md`）は使わない。−6.3° の決め方の経緯は `docs/design/joint_offset_plan.md` の 5.4 と `docs/design/f6_plan.md`（履歴）。
 - **到着の基準**: `REACHED` = 先端の誤差 10 mm 以内（`docs/manual/large_move_real_check.md`）。`SHORT` でも、各関節が目標から 0.06 rad 以内なら着いたとして扱う（決定 M。`docs/design/camera_c4_relative_plan.md` の 8.1 節）。これは基準で、実測の性能ではない。
 - **カメラ**: 置き方・R の条件・`scale` の基準は `docs/design/camera_c4_relative_plan.md` の 8 章（決定 P の反映の実装は無い。9 章）。
 - **VR 追従のレート**: `docs/design/p6_plan.md` の 7 章（`vr_follow.yaml` の `rate_hz`）。
@@ -130,5 +130,5 @@
 1. **VR 追従は、実際の VR 機器の入力では確かめていない。** 偽入力（Joy と PoseStamped を作るスクリプト）で、モックと実機（2026-11-17）を確かめただけ（`docs/manual/vr_follow_quickstart.md`、`docs/records/p6_real_check.md` の 3 章）。値は暫定。`vr_follow` を Ctrl-C で止めると、終了コードは 0（`exit_codes.md`）。
 2. **腕の到達精度の、実測の結果の記録は無い。** 7 章の基準（10 mm・0.06 rad）は基準で、性能の値ではない。
 3. **決定 P（`scale` が 1 ± 0.005 を反映の条件にする）を実装した定数は、まだ無い**（`inventory.md`）。
-4. **`camera_extrinsics.yaml` に反映したのは、1 回のセッションの値だけ**（5 章。meta の `created`）。**`zero_offset_deg` は修理前の値**で、修理後の再測定は、していない。
+4. **`camera_extrinsics.yaml` に反映したのは、1 回のセッションの値だけ**（5 章。meta の `created`）。**`zero_offset_deg` は 2026-11-28 の値**（`elbow_flex` = −5.1。全関節 `apply` が書いた既定値）。
 5. S5 の警告の未確認は、`docs/reference/warnings.md`（※の行）を見る。会場の手順を実機で通していない点は、`docs/manual/venue_quickstart.md` の冒頭の「状態」と `docs/inventory.md` の「未確認のまま」を見る。
