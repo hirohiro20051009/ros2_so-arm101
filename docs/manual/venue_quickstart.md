@@ -15,6 +15,7 @@
 | 先に | `docs/manual/session_pc_setup.md`（準備）と preflight を済ませる。preflight の出力は `tee` で保存する（1 章） |
 | オフセット | **会場では、オフセットを自分では反映しない**（`zero_offset_deg` は、apply が書いた値のまま。`elbow_flex` は既定値 −5.1、ほかは 0）。3 セッションの途中で、校正を取り直さない |
 | タグの設定 | `tags.yaml` と `tag_mount.yaml` は、**1 回目のセッションの前に決め、3 セッションの途中で変えない**（`tags.yaml` のハッシュが記録の identity に入り、別の一辺のセッションは同じものとして数えられない） |
+| 持ち物 | **タグ 2 枚**（どちらも印刷して、一辺を測っておく。3 章）: **ID 0**（グリッパーに付ける）と、**ID 1 の台紙**（机に置く。白い余白を含む外形が 70 mm 角以内。5.5 で使う） |
 | 使わない道具 | `camera_extrinsics_run.py` は使わない |
 | 腕 | 腕を動かす間は、**腕を支え、片手を AC アダプタ（12 V）の近くに置く** |
 | 止め方 | **腕を支えて、launch の端末で Ctrl-C を 1 回。** launch が応じない、または止めても腕が固いまま（トルクが抜けない）なら、AC アダプタを抜く（最後の手段）。腕は非力で、手で押さえ込める。**2 回目の Ctrl-C は打たない。** `kill -9`・`pkill`・`killall`・端末を閉じる・PC の電源を切るは使わない。詳細は `docs/manual/stop_procedures.md` |
@@ -119,7 +120,7 @@ echo "ROS_DOMAIN_ID=[${ROS_DOMAIN_ID-unset}]"
 
 最後の行の出方で決める: **`ROS_DOMAIN_ID=[unset]` か `[0]` なら、続ける。それ以外（`[87]` など）なら、その端末を閉じて、新しい端末を開き、この「どの端末でも、最初に」からやり直す**（87 はモック用。ほかの値が残っていると、A・B の launch と道具が別のネットワークになり、互いに見えない）。校正 yaml は、`src/so_arm101_hardware/config/follower_calibration.yaml`（2 章で書き換えたもの）。**`SO_ARM101_CALIBRATION_FILE` は設定しない**（設定してあると、`so_arm101_env.sh` の最後の行にパスが出る。出たら `unset SO_ARM101_CALIBRATION_FILE`）。
 
-**1 つ目のセッションのディレクトリを作る**（端末 A・C・D で同じ値にする。`<日付>` は実行する日。例 `20261127`）:
+**1 つ目のセッションのディレクトリを作る**（端末 A・B・C・D で同じ値にする。`<日付>` は実行する日。例 `20261127`）:
 
 ```bash
 D=$HOME/so_arm101_check/venue_<日付>_s1
@@ -160,7 +161,7 @@ ros2 launch so_arm101_camera camera.launch.py use_apriltag:=true publish_extrins
 **2・3 回目の始まり**は、次のようにする:
 1. 端末 C・D で、`D=$HOME/so_arm101_check/venue_<日付>_s2`（3 回目は `_s3`）にして、`ls -d $D`、`mkdir -p $D`。
 2. **腕は、前のセッションの `auto` の後、R にいる。** coarse は T から始まるので、**5.1 の「R から T へ」を先にやる。**
-3. A と B の launch は、そのまま動かしておく。2・3 回目は、端末 C の道具が **`WARNING calibration: …`**（`$D` に A の launch のログが無い、の意味）を出して続けることがある。**これは正常で、止める理由ではない**（道具は続ける。校正の突き合わせは、5.3 の 2-c が代わりにする）。
+3. A と B の launch は、そのまま動かしておく。2・3 回目は、端末 C の道具が **`WARNING calibration: …`**（`$D` に A の launch のログが無い、の意味）を出して続けることがある。A と B のログは、1 回目の `_s1` に書き続けるので、`_s2`・`_s3` には `a_arm_launch*.log` も `b_camera_launch.log` も無い。**これは正常で、止める理由ではない**（道具は続ける。校正の突き合わせは、5.3 の 2-c が代わりにする）。
 
 道具のコマンドはすべて、`2>&1 | tee -i … ; rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia …` の形（`exit=` の値が、道具の終了コード。意味は 6 章）。**書く前に、同名が無いこと（`ls`）。**
 
