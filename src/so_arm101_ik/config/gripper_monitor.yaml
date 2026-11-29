@@ -1,0 +1,11 @@
+# gripper_monitor ノードのパラメータ。open_rad・closed_rad 以外は、すべて仮の値（実機で決める）。
+# 起動し直すと反映される。
+gripper_monitor:
+  ros__parameters:
+    open_rad: 1.0            # /gripper/command = 0（全開）の関節の値 [rad]。SRDF の group_state open の gripper
+    closed_rad: 0.0          # /gripper/command = 1（全閉）の値 [rad]。SRDF の group_state close の gripper
+    current_threshold: 100.0 # 仮。holding にする current_raw（未換算のレジスタ値）の下限
+    stop_speed: 0.05         # 仮。これ以下の速さ [rad/s] を「止まった」とする
+    speed_window_s: 0.2      # 仮。速さを見る窓 [s]
+    hold_margin: 0.05        # 仮。holding は、全閉よりこれ [rad] 以上開いているとき
+    empty_margin: 0.03       # 仮。empty は、全閉からこれ [rad] 以内で止まっているとき

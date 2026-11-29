@@ -62,9 +62,14 @@ constexpr Register kAcceleration{41, 1};         // SRAM
 constexpr Register kGoalVelocity{46, 2};         // SRAM, 符号付き: sign-magnitude, bit15
 constexpr Register kTorqueLimit{48, 2};          // SRAM
 constexpr Register kLock{55, 1};                 // SRAM
+// tables.py:85-90。Present_Load（60）〜Present_Current（69-70）は連続していて、1 回の READ（60 から 11 バイト）で読める。
+// 符号・単位は未確認（tables.py の符号付きの表に載っていない）。ドライバは換算しない。
+constexpr Register kPresentLoad{60, 2};
 constexpr Register kPresentVoltage{62, 1};       // 0.1 V
 constexpr Register kPresentTemperature{63, 1};   // ℃
 constexpr Register kStatus{65, 1};
+constexpr Register kPresentCurrent{69, 2};
+constexpr Register kPresentLoadToCurrent{60, 11};  // Present_Load .. Present_Current（60..70）を 1 回で
 constexpr Register kMaximumAcceleration{85, 1};  // Factory 表（区分は不明）
 }  // namespace reg
 constexpr int kHomingOffsetSignBit = 11;

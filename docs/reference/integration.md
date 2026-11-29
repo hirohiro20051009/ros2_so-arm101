@@ -15,14 +15,14 @@
 | `so_arm101_bringup` | `bringup.launch.py`（mock と実機の入口）と `controllers.yaml` |
 | `so_arm101_calibration` | サーボの校正の道具（`so_arm101_calib`。ros2_control を止めて使う） |
 | `so_arm101_camera` | RealSense・AprilTag の launch、`base_link` → `camera_link` の TF、カメラの校正の部品 |
-| `so_arm101_ik` | 解析 IK・差分 IK、大きな移動の道具の部品、VR 追従ノード（暫定） |
+| `so_arm101_ik` | 解析 IK・差分 IK、大きな移動の道具の部品、VR 追従ノード（暫定）、グリッパーのモニタ（`gripper_monitor`） |
 
 ## 2. この文書の外の口と内部の線引き
 
 | 種類 | 外（読み手が使ってよい） | 内（使わない。変わる） | 根拠 |
 |---|---|---|---|
-| launch | `so_arm101_bringup bringup.launch.py`、`so_arm101_camera camera.launch.py`、`so_arm101_ik vr_follow.launch.py`（暫定） | `move_group`・`spawn_controllers`・`moveit_rviz`・`warehouse_db`（moveit_config の launch。bringup が起動する）、`static_virtual_joint_tfs`・`setup_assistant`（moveit_config の launch。bringup は起動しない。使わない） | `bringup.launch.py` の `include(...)` |
-| トピック・アクション | 4 章の 5 つ | `/vr_follow/*`（暫定）、`/robot_state_publisher/get_parameters` などの内部の問い合わせ | `vr_follow_node.py` の定数 |
+| launch | `so_arm101_bringup bringup.launch.py`、`so_arm101_camera camera.launch.py`、`so_arm101_ik vr_follow.launch.py`（暫定）、`so_arm101_ik gripper_monitor.launch.py` | `move_group`・`spawn_controllers`・`moveit_rviz`・`warehouse_db`（moveit_config の launch。bringup が起動する）、`static_virtual_joint_tfs`・`setup_assistant`（moveit_config の launch。bringup は起動しない。使わない） | `bringup.launch.py` の `include(...)` |
+| トピック・アクション | 4 章の表（腕の 5 つと `/gripper/*`） | `/vr_follow/*`（暫定）、`/robot_state_publisher/get_parameters` などの内部の問い合わせ | `vr_follow_node.py` の定数 |
 | 設定ファイル | 5 章の表の「外」 | `state.json`（セッションの内部）、`moveit_config/config/ros2_controllers.yaml`（生成物。実行時に使われない） | `controllers.yaml` のヘッダ、`auto_session.py` |
 | 道具 | 6 章の表（人が手順書に従って打つもの。外と内に分けない） | | |
 
@@ -60,7 +60,11 @@
 
 `params_file` と、パラメータを上書きする引数（空なら `vr_follow.yaml` の値）。**暫定。** 使い方は `docs/manual/vr_follow_quickstart.md`。
 
-### 3.4 止め方
+### 3.4 `gripper_monitor.launch.py`
+
+`params_file`（既定は `so_arm101_ik` の `config/gripper_monitor.yaml`）。`bringup.launch.py` の後に起動する。`gripper_torque_controller` の spawner と `gripper_monitor` ノードだけを起動する。使い方は `docs/manual/gripper_monitor.md`。
+
+### 3.5 止め方
 
 `docs/manual/stop_procedures.md`。launch の止め方は Ctrl-C の 1 回（トルクが切れて、腕が落ちる。腕を支える）。**`pkill`・`killall` は使わない。**
 
@@ -74,7 +78,17 @@
 | `/arm_controller/follow_joint_trajectory` | `FollowJointTrajectory`（アクション） | `tools/ik_move_run.py` の `JTC_ACTION` |
 | `/gripper_controller/gripper_cmd` | `GripperCommand`（アクション） | `vr_follow_node.py` の `GRIPPER_ACTION` |
 
-- コントローラは `arm_controller`（5 関節: `shoulder_pan`・`shoulder_lift`・`elbow_flex`・`wrist_flex`・`wrist_roll`、position の指令）と、`gripper_controller`、`joint_state_broadcaster`（`controllers.yaml`）。
+- コントローラは `arm_controller`（5 関節: `shoulder_pan`・`shoulder_lift`・`elbow_flex`・`wrist_flex`・`wrist_roll`、position の指令）と、`gripper_controller`、`joint_state_broadcaster`（`controllers.yaml`）。`gripper_torque_controller`（`ForwardCommandController`、gripper の `torque_limit` の指令）も `controllers.yaml` にあるが、`bringup.launch.py` は起動せず、`gripper_monitor.launch.py` が起動する。
+- gripper の interface（`gripper` 関節だけ）: state は `position`・`velocity` に加えて `load_raw`・`current_raw`（Present_Load・Present_Current のレジスタの 2 バイトを符号なしのまま。**換算していない**）・`voltage`（V）・`temperature`（℃）。command は `position` に加えて `torque_limit`（0〜1。サーボの SRAM の Torque_Limit に反映。EEPROM には書かない）。**グリッパーの値の読み取りは、サーボの通信を 1 周期に 1 往復増やす。**
+
+`gripper_monitor` のトピック（`so_arm101_ik/gripper_monitor_node.py`。使い方・単位は `docs/manual/gripper_monitor.md`）:
+
+| 名前 | 型（向き） | 根拠 |
+|---|---|---|
+| `/gripper/command` | `Float64`（送る。0＝全開〜1＝全閉） | `gripper_monitor_node.py` |
+| `/gripper/torque_limit` | `Float64`（送る。0〜1） | 同 |
+| `/gripper/load_raw`・`/gripper/current_raw`・`/gripper/voltage`・`/gripper/temperature`・`/gripper/position` | `Float64`（読む） | 同 |
+| `/gripper/state` | `String`（読む。holding・empty・moving・idle） | 同 |
 - **`/arm_controller/joint_trajectory` と `follow_joint_trajectory` へ外から直接送ると、7 章の検査を通らない。**
 
 ## 5. 設定ファイル
@@ -86,6 +100,8 @@
 | `so_arm101_camera/config/tags.yaml` | 外 | 手（印刷した一辺） | **一辺は `tags.yaml` だけに書く**（`apriltag.yaml` には一辺も ID も無い） |
 | `so_arm101_camera/config/tag_mount.yaml` | 外 | 手（測定値） | `docs/manual/venue_quickstart.md` |
 | `so_arm101_bringup/config/controllers.yaml` | 外（コントローラの設定。上流の値との差は `open_loop_control: true` の 1 項目） | 手 | `THIRD_PARTY_NOTICES.md` |
+| `so_arm101_ik/config/gripper_monitor.yaml` | **暫定**（`open_rad`・`closed_rad` 以外は仮の値） | 手 | 起動し直すと反映 |
+| `so_arm101_ik/config/gripper_plotjuggler.xml` | 外（PlotJuggler のレイアウト。PlotJuggler では未確認） | 手 | `docs/manual/gripper_monitor.md` |
 | `so_arm101_ik/config/vr_follow.yaml` | **暫定**（値はすべて暫定。ヘッダに書いてある） | 手 | 実行中に変えられるのは `scale` だけ |
 | `moveit_config/config/`（`kinematics.yaml`・`joint_limits.yaml` など） | 外から変えない | | 7 章 |
 

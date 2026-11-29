@@ -8,8 +8,10 @@ find_package(ament_cmake_python REQUIRED)
 # vr_follow_node.py (the VR follow node, P6) uses ROS.
 ament_python_install_package(${PROJECT_NAME})
 
+# The gripper monitor node (docs/manual/gripper_monitor.md) is installed in the same way.
 # The VR follow node, its launch file and parameters (P6; docs/design/p6_plan.md).
 install(PROGRAMS scripts/vr_follow DESTINATION lib/${PROJECT_NAME})
+install(PROGRAMS scripts/gripper_monitor DESTINATION lib/${PROJECT_NAME})
 install(DIRECTORY launch config DESTINATION share/${PROJECT_NAME})
 
 if(BUILD_TESTING)
@@ -27,7 +29,8 @@ if(BUILD_TESTING)
           test_diff_mode test_diff_mode_safety
           test_step_runner test_step_loop test_diff_mode_run_static
           test_ik_move test_ik_move_loop test_ik_move_run_static
-          test_follow_calc test_follow_machine test_follow_static test_vr_fake_input)
+          test_follow_calc test_follow_machine test_follow_static test_vr_fake_input
+          test_gripper_calc)
     ament_add_pytest_test(${test_name} test/${test_name}.py
                           ENV PYTEST_DISABLE_PLUGIN_AUTOLOAD=1)
   endforeach()

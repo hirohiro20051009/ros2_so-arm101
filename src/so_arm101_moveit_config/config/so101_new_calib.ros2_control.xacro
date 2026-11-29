@@ -64,6 +64,13 @@
                   <param name="initial_value">${initial_positions['gripper']}</param>
                 </state_interface>
                 <state_interface name="velocity"/>
+                <!-- gripper だけの追加。load_raw・current_raw は未換算（レジスタの 2 バイトを符号なしのまま）、
+                     voltage は V、temperature は ℃。torque_limit は 0〜1（SRAM の Torque_Limit に反映） -->
+                <command_interface name="torque_limit"/>
+                <state_interface name="load_raw"/>
+                <state_interface name="current_raw"/>
+                <state_interface name="voltage"/>
+                <state_interface name="temperature"/>
             </joint>
 
         </ros2_control>

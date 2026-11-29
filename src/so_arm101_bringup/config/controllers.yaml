@@ -24,6 +24,10 @@ controller_manager:
     joint_state_broadcaster:
       type: joint_state_broadcaster/JointStateBroadcaster
 
+    # gripper_monitor.launch.py が spawn する（bringup では spawn しない）
+    gripper_torque_controller:
+      type: forward_command_controller/ForwardCommandController
+
 arm_controller:
   ros__parameters:
     update_rate: 25
@@ -57,3 +61,10 @@ gripper_controller:
   ros__parameters:
     type: position_controllers/GripperActionController
     joint: gripper
+
+# gripper の把持力の上限（0〜1）。/gripper_torque_controller/commands（Float64MultiArray）で受ける
+gripper_torque_controller:
+  ros__parameters:
+    joints:
+      - gripper
+    interface_name: torque_limit

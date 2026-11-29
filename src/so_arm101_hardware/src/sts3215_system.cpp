@@ -98,6 +98,7 @@ hardware_interface::CallbackReturn Sts3215System::on_init(const hardware_interfa
       RCLCPP_ERROR(logger(), "joint '%s' is not in the calibration file", joint.name.c_str());
       return hardware_interface::CallbackReturn::ERROR;
     }
+    if (c->kind == JointKind::LinearPercent && gripper_idx_ < 0) {gripper_idx_ = static_cast<int>(cal_.size());}
     cal_.push_back(c);
     ids_.push_back(c->id);
     const ClampTolerance tol = clamp_tolerance_ticks(*c, calibration_.angle_ticks, kClampToleranceTicks);
@@ -109,6 +110,8 @@ hardware_interface::CallbackReturn Sts3215System::on_init(const hardware_interfa
   hw_commands_.assign(n, nan);
   hw_positions_.assign(n, nan);
   hw_velocities_.assign(n, nan);
+  gripper_load_raw_ = gripper_current_raw_ = gripper_voltage_ = gripper_temperature_ = nan;
+  gripper_torque_limit_cmd_ = nan;
   RCLCPP_INFO(
     logger(), "initialized: port=%s calibration=%s [%s] timeout=%dms max_consecutive_failures=%d",
     serial_port_.c_str(), calibration_file_.c_str(), calibration_.source.c_str(), timeout_ms_,
@@ -131,6 +134,13 @@ std::vector<hardware_interface::StateInterface> Sts3215System::export_state_inte
     v.emplace_back(info_.joints[i].name, hardware_interface::HW_IF_POSITION, &hw_positions_[i]);
     v.emplace_back(info_.joints[i].name, hardware_interface::HW_IF_VELOCITY, &hw_velocities_[i]);
   }
+  if (gripper_idx_ >= 0) {
+    const std::string & g = info_.joints[gripper_idx_].name;
+    v.emplace_back(g, "load_raw", &gripper_load_raw_);          // レジスタの 2 バイトを符号なしのまま（換算しない）
+    v.emplace_back(g, "current_raw", &gripper_current_raw_);    // 同上
+    v.emplace_back(g, "voltage", &gripper_voltage_);            // V（レジスタ / 10）
+    v.emplace_back(g, "temperature", &gripper_temperature_);    // ℃
+  }
   return v;
 }
 
@@ -139,6 +149,9 @@ std::vector<hardware_interface::CommandInterface> Sts3215System::export_command_
   std::vector<hardware_interface::CommandInterface> v;
   for (size_t i = 0; i < info_.joints.size(); ++i) {
     v.emplace_back(info_.joints[i].name, hardware_interface::HW_IF_POSITION, &hw_commands_[i]);
+  }
+  if (gripper_idx_ >= 0) {
+    v.emplace_back(info_.joints[gripper_idx_].name, "torque_limit", &gripper_torque_limit_cmd_);  // 0〜1
   }
   return v;
 }
@@ -372,6 +385,10 @@ hardware_interface::CallbackReturn Sts3215System::on_activate(const rclcpp_lifec
   consecutive_failures_ = 0;
   reads_ = retried_ = failed_cycles_ = 0;
   warned_discard_ = false;
+  gripper_torque_limit_cmd_ = std::numeric_limits<double>::quiet_NaN();
+  gripper_torque_limit_written_ = -1;
+  extra_failures_ = extra_failures_warned_ = extra_reads_ = tl_write_failures_ = 0;
+  have_extra_warn_time_ = false;
   if (!read_only_) {
     if (err_latched_) {
       RCLCPP_ERROR(
@@ -408,6 +425,7 @@ void Sts3215System::invalidate_state()
   std::fill(hw_positions_.begin(), hw_positions_.end(), nan);
   std::fill(hw_velocities_.begin(), hw_velocities_.end(), nan);
   std::fill(hw_commands_.begin(), hw_commands_.end(), nan);
+  gripper_load_raw_ = gripper_current_raw_ = gripper_voltage_ = gripper_temperature_ = nan;
   have_last_ = false;
 }
 
@@ -571,6 +589,7 @@ hardware_interface::return_type Sts3215System::read(const rclcpp::Time & time, c
   }
   have_last_ = true;
   last_time_s_ = time.seconds();
+  read_gripper_extra(time);
   if (!read_only_) {monitor_servos(time);}  // 1 Hz の監視は同じ周期処理の中（別スレッドにしない）
   return hardware_interface::return_type::OK;
 }
@@ -578,7 +597,11 @@ hardware_interface::return_type Sts3215System::read(const rclcpp::Time & time, c
 hardware_interface::return_type Sts3215System::write(const rclcpp::Time & time, const rclcpp::Duration &)
 {
   std::lock_guard<std::mutex> lock(mu_);
-  if (!read_only_) {return write_goal_positions(time);}
+  if (!read_only_) {
+    const auto ret = write_goal_positions(time);
+    write_gripper_torque_limit(time);
+    return ret;
+  }
   // 読み取り専用: command は送らない。最初に実際の指令差を見たときだけ 1 回警告する。
   if (!warned_discard_) {
     for (size_t i = 0; i < hw_commands_.size(); ++i) {
@@ -762,6 +785,7 @@ bool Sts3215System::activate_write_mode()
     // gripper は常に 500 以下。
     const bool heavy = c.name == "shoulder_lift" || c.name == "elbow_flex" || c.name == "wrist_flex";
     if (c.kind == JointKind::LinearPercent) {
+      gripper_max_torque_limit_ = settings[i].max_torque_limit;  // 実行中の torque_limit 指令（0〜1）の 1.0 に当たる値
       desired_torque_limit_[i] = std::min(torque_limit_, kGripperTorqueLimit);
     } else {
       desired_torque_limit_[i] = heavy ? kDefaultTorqueLimit : torque_limit_;
@@ -1007,6 +1031,72 @@ void Sts3215System::monitor_servos(const rclcpp::Time & time)
       set_fault(os.str(), false);
       return;
     }
+  }
+}
+
+bool torque_limit_command_to_raw(double command, int max_limit, int * raw)
+{
+  if (!std::isfinite(command) || max_limit < 0) {return false;}
+  const double c = std::min(std::max(command, 0.0), 1.0);
+  *raw = static_cast<int>(std::lround(c * max_limit));
+  return true;
+}
+
+void Sts3215System::read_gripper_extra(const rclcpp::Time & time)
+{
+  if (gripper_idx_ < 0) {return;}
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double t = time.seconds();
+  if (!have_extra_warn_time_) {
+    last_extra_warn_s_ = t;
+    have_extra_warn_time_ = true;
+  }
+  ++extra_reads_;
+  // 位置の SYNC_READ の後の単独 READ（60 から 11 バイト）。失敗してもやり直さず、周期は失敗にしない。
+  // ERR 0x28（gripper の保護）の応答は、バスの層が許容していて、データは位置と同じ扱いで使う。
+  std::vector<uint8_t> d;
+  const Status s = bus_->read(cal_[gripper_idx_]->id, reg::kPresentLoadToCurrent, &d);
+  if (s == Status::Ok && d.size() == static_cast<size_t>(reg::kPresentLoadToCurrent.length)) {
+    // 60..70: Load(60,61) Voltage(62) Temperature(63) ... Current(69,70)
+    gripper_load_raw_ = static_cast<double>(d[0] | (d[1] << 8));
+    gripper_voltage_ = d[2] / 10.0;
+    gripper_temperature_ = static_cast<double>(d[3]);
+    gripper_current_raw_ = static_cast<double>(d[9] | (d[10] << 8));
+  } else {
+    gripper_load_raw_ = gripper_current_raw_ = gripper_voltage_ = gripper_temperature_ = nan;
+    ++extra_failures_;
+  }
+  if (t - last_extra_warn_s_ >= monitor_period_s_) {
+    if (extra_failures_ > extra_failures_warned_) {
+      RCLCPP_WARN(
+        logger(), "gripper Load/Current read failed %lu times in the last %.1f s (%lu of %lu reads so far; last: %s); "
+        "the values are NaN for those cycles. Position reads are not affected", extra_failures_ - extra_failures_warned_,
+        t - last_extra_warn_s_, extra_failures_, extra_reads_, bus_->last_error().c_str());
+      extra_failures_warned_ = extra_failures_;
+    }
+    last_extra_warn_s_ = t;
+  }
+}
+
+void Sts3215System::write_gripper_torque_limit(const rclcpp::Time & time)
+{
+  if (gripper_idx_ < 0 || read_only_ || !armed_ || fault_ || !write_bus_) {return;}
+  int raw = 0;
+  if (!torque_limit_command_to_raw(gripper_torque_limit_cmd_, gripper_max_torque_limit_, &raw)) {return;}
+  if (raw == gripper_torque_limit_written_) {return;}
+  const JointCalibration & c = *cal_[gripper_idx_];
+  const Status s = write_bus_->write_torque_limit(c.id, raw);  // SRAM（EEPROM には書かない）
+  if (s == Status::Ok) {
+    gripper_torque_limit_written_ = raw;
+    return;
+  }
+  ++tl_write_failures_;
+  if (time.seconds() - last_tl_warn_s_ >= 5.0) {
+    last_tl_warn_s_ = time.seconds();
+    RCLCPP_WARN(
+      logger(), "gripper Torque_Limit write (%d) failed (%s: %s); %lu failures so far. The cycle continues; "
+      "the write is tried again while the command differs from the last written value", raw, to_string(s),
+      bus_->last_error().c_str(), tl_write_failures_);
   }
 }
 

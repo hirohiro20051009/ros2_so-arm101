@@ -44,6 +44,10 @@ constexpr int kDefaultAnomalyCycles = 50;      // 異常な指令が続いたら
 // 縮んだ分を広げる（clamp_tolerance_ticks）。補正の無い関節は常にこの値。
 constexpr int kClampToleranceTicks = 50;
 
+/// gripper の torque_limit 指令（0〜1）→ SRAM の Torque_Limit。有限でなければ false（書かない）。
+/// 0〜1 にクランプし、max_limit（起動時に読んだ Max_Torque_Limit）を掛けて四捨五入する。
+bool torque_limit_command_to_raw(double command, int max_limit, int * raw);
+
 class Sts3215System : public hardware_interface::SystemInterface
 {
 public:
@@ -84,6 +88,8 @@ private:
     std::vector<ConfigDiff> diffs;
   };
 
+  void read_gripper_extra(const rclcpp::Time & time);  ///< gripper の Load〜Current の READ（失敗しても周期は失敗にしない）
+  void write_gripper_torque_limit(const rclcpp::Time & time);
   bool read_raw_positions(std::vector<int> * raw, std::string * why, Status * status = nullptr);
   bool run_diagnostics();
   bool run_servo_config_diagnostics();
@@ -131,6 +137,17 @@ private:
   std::vector<Diag> diag_;
 
   std::vector<double> hw_commands_, hw_positions_, hw_velocities_;
+  // gripper（kind が LinearPercent の関節）だけの追加の interface。gripper_idx_ < 0 なら無い。
+  int gripper_idx_{-1};
+  double gripper_load_raw_{0.0}, gripper_current_raw_{0.0}, gripper_voltage_{0.0}, gripper_temperature_{0.0};
+  double gripper_torque_limit_cmd_{0.0};      ///< command interface torque_limit（0〜1、NaN は書かない）
+  int gripper_max_torque_limit_{-1};          ///< 起動時に読んだ Max_Torque_Limit（書き込みモードの起動手順で設定）
+  int gripper_torque_limit_written_{-1};      ///< 最後に SRAM へ書いた Torque_Limit の値
+  unsigned long extra_failures_{0}, extra_failures_warned_{0}, extra_reads_{0};
+  double last_extra_warn_s_{0.0};
+  bool have_extra_warn_time_{false};
+  unsigned long tl_write_failures_{0};
+  double last_tl_warn_s_{-1e9};
   bool have_last_{false};
   double last_time_s_{0.0};
 

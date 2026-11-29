@@ -29,6 +29,7 @@ docs を「今も正しいように保守する文書」と「書いた時点の
 | [large_move_real_check.md](manual/large_move_real_check.md) | 実機確認手順: 大きな移動の道具（`tools/ik_move_run.py`） | 大きな移動の道具（ik_move_run.py）。「止め方（先に読む）」を他の手順書が参照している。 |
 | [stop_procedures.md](manual/stop_procedures.md) | 止め方の手順（実機。腕のある launch と、動かす道具） | 散らばっていた止め方を 1 か所に集めた要約（出典つき）。緊急時の表、launch を止める、12 V を切る、止めた後の確認。node list にだけ残るときの扱いは確認中。 |
 | [vr_follow_quickstart.md](manual/vr_follow_quickstart.md) | VR 追従（vr_follow）簡易説明書 P6d | VR 追従。実際の VR での確認は未了の部分がある（本文の「状態」を見る）。 |
+| [gripper_monitor.md](manual/gripper_monitor.md) | グリッパーのモニタと把持力の上限（`gripper_monitor`。トピック・単位・PlotJuggler・記録） | 実機での確認は未了。しきい値は仮の値。 |
 
 ## reference（定義・出典）
 

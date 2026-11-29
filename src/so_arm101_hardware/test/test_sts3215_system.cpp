@@ -716,7 +716,9 @@ TEST(BusFixCycleImpact, FailureWaitDoesNotBreakTheCycleBudgetBeyondTheExistingTi
     if (sc == 1) {  // 競合: A・B ありなら、毎回の再試行が成功して周期を失わない
       EXPECT_EQ(on.failed_cycles, 0);
       EXPECT_EQ(on.over_20ms, 0);
-      EXPECT_LT(on.max_ms, 10.0);
+      // 上限は 12 ms（以前は 10 ms）: gripper の追加 READ が毎周期 1 往復増え、この場面の 1.5 ms の遅れが乗るため。
+      // 20 ms の周期は超えない（over_20ms が 0）。
+      EXPECT_LT(on.max_ms, 12.0);
     }
     if (sc == 2) {EXPECT_EQ(on.failed_cycles, 0);}
     if (sc == 4) {  // 本物のタイムアウト: 待ちを足さない（従来と同じ所要時間）
@@ -1189,4 +1191,27 @@ TEST(GripperTolerance, DeactivatedLineCarriesTheToleratedErrCount)
   EXPECT_TRUE(log.has_text("deactivated. reads="));
   EXPECT_TRUE(log.has_text("tolerated_err="));
   EXPECT_FALSE(log.has_text("tolerated_err=0"));
+}
+
+// gripper の torque_limit 指令（0〜1）→ SRAM の Torque_Limit（計算だけ）
+TEST(GripperTorqueLimitCommand, ScalesClampsRoundsAndSkipsNaN)
+{
+  int raw = -1;
+  EXPECT_TRUE(so_arm101_hardware::torque_limit_command_to_raw(1.0, 500, &raw));
+  EXPECT_EQ(raw, 500);
+  EXPECT_TRUE(so_arm101_hardware::torque_limit_command_to_raw(0.0, 500, &raw));
+  EXPECT_EQ(raw, 0);
+  EXPECT_TRUE(so_arm101_hardware::torque_limit_command_to_raw(0.5, 500, &raw));
+  EXPECT_EQ(raw, 250);
+  EXPECT_TRUE(so_arm101_hardware::torque_limit_command_to_raw(0.3333, 500, &raw));
+  EXPECT_EQ(raw, 167);  // 166.65 を四捨五入
+  EXPECT_TRUE(so_arm101_hardware::torque_limit_command_to_raw(2.0, 500, &raw));
+  EXPECT_EQ(raw, 500);  // クランプ
+  EXPECT_TRUE(so_arm101_hardware::torque_limit_command_to_raw(-1.0, 500, &raw));
+  EXPECT_EQ(raw, 0);
+  raw = -7;
+  EXPECT_FALSE(so_arm101_hardware::torque_limit_command_to_raw(std::nan(""), 500, &raw));
+  EXPECT_FALSE(so_arm101_hardware::torque_limit_command_to_raw(INFINITY, 500, &raw));
+  EXPECT_EQ(raw, -7);  // 書かない
+  EXPECT_FALSE(so_arm101_hardware::torque_limit_command_to_raw(0.5, -1, &raw));  // Max_Torque_Limit が未取得
 }
