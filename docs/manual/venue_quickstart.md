@@ -250,14 +250,7 @@ python3 -u tools/camera_auto_run.py id1 --r-check-only --session $D 2>&1 | tee -
 
 **台紙の位置を測らない。印に合わせない。** 道具が出す案内に従って置くだけ（腕には触れない）。
 
-```bash
-ls $D/s5_plan.log
-python3 -u tools/camera_auto_run.py plan --session $D 2>&1 | tee -i $D/s5_plan.log; rc=${PIPESTATUS[0]}; echo "exit=$rc" | tee -ia $D/s5_plan.log
-```
-
-`place ID 1 at x … y … (1/2), anywhere within 3 cm …` と `(2/2)` の 2 行、`exit=0`。`no place for ID 1 …`・`no 2 places can be chosen …`（`exit=2`）なら、**そこまでのデータをまとめて終える**。
-
-**1 か所目と 2 か所目**（1 回の実行で続ける。まず、台紙を、1 か所目の案内された点の近くに置く）:
+**1 か所目と 2 か所目**（1 回の実行で続ける。`id1` を打つと、最初に 1 か所目の案内（`place ID 1 at x … y … (1/2), anywhere within 3 cm; the line below follows the sheet, press Enter when it says OK`）が出る。台紙をその点の近くに置いてから Enter。2 か所目の案内は、1 か所目を保存した後（`Move the sheet to the second place`）に出る）:
 
 ```bash
 ls $D/s5_id1.log
@@ -265,6 +258,8 @@ python3 -u tools/camera_auto_run.py id1 --session $D 2>&1 | tee -i $D/s5_id1.log
 ```
 
 その下の 1 行が 5 Hz で書き換わる（`now x … y …  forward 3.2 cm, left 1.5 cm`。台紙を動かす向きと量）。**3 cm 以内に入って `OK (press Enter)` が出てから Enter。** 1 か所目の終わりの印: `recorded S1 and R1. Move the sheet to the second place (do not touch the arm).`（続けて 2 か所目の案内に進む。`exit=0` はまだ出ない）。警告（`NEAR_R`・`IN_SHADOW`・`SPOTS_CLOSE`・`DEPTH_DIFF_SMALL`・`TOO_NEAR_BASE`。何も書かれない。`exit=2`）が出たら、**示された向きと量で置き直して、同じコマンドを、ログ名を変えてもう一度**（`s5_id1_2.log`・`s5_id1_3.log` のように、まだ無い名前にする。`ls` で確かめる。同じ名前だと、`tee` が前のログを上書きする。回数と警告の名前を控える）。`ID 1 is not seen …`（`exit=3`）は、置き直して、同じように別のログ名で同じコマンドをもう一度。**続けて 3 回出たら、そこまでのデータをまとめて終える。**
+
+`no place for ID 1 …`・`no 2 places can be chosen …` は、`id1` の最初の案内の代わりに出る（`exit=2`）。**そこまでのデータをまとめて終える。**
 
 **2 か所目**（同じ実行が続く。**腕に触れない**。台紙を、2 か所目の案内の点へ置き直し、同じように `OK (press Enter)` が出てから Enter）。1 か所目の後で止めたら、**同じコマンドをもう一度**打てば 2 か所目から始まる（段は `state.json` から選ぶ。ログは上書きされないよう、`s5_id1_2.log` のように別名で。`ls` で確かめる）。
 
@@ -322,7 +317,7 @@ python3 -u tools/camera_offsets_fit_run.py --csv $D/id0.csv --id1-csv $D/id1.csv
 | 5.4 | `R candidate N does not show the ID 0` | 再開: T へ戻して、次の候補で 5.4a から |
 | 5.4 | `REFUSED: the arm is not at R` | 再開: 5.4a から |
 | 5.4 | `no candidate of R shows the ID 0`、`ARM_MOVED`・`NOT_CONFIRMED`・`PLAN_REFUSED`・0.06 rad を超える `SHORT` | **まとめて終える** |
-| 5.5 | `no place for ID 1 …`、`no 2 places can be chosen …` | **まとめて終える** |
+| 5.5 | `no place for ID 1 …`、`no 2 places can be chosen …`（`id1` の最初の案内の代わりに出る。`exit=2`） | **まとめて終える** |
 | 5.5 | `ID 1 is not seen at Enter`（`exit=3`）、ID 1 の警告（`exit=2`） | 再開: 置き直して、同じコマンドをもう一度。続けて 3 回なら、**まとめて終える** |
 | 5.5 | `the input ended before Enter`（`exit=2`） | 再開: パイプやリダイレクトを付けずに、同じコマンドをもう一度 |
 | 5.5 | `session INVALID: CAMERA_MOVED`、`r_drift … 未検査` | **まとめて終える** |
