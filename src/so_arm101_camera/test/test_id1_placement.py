@@ -273,30 +273,6 @@ def _state_file(tmp_path, camera_translation=S4_TRANSLATION):
     return paths
 
 
-def test_plan_prints_the_places_without_the_arm(tmp_path):
-    tool = _tool()
-    ctx = Ctx(_state_file(tmp_path))
-    assert tool.cmd_plan(ctx, None) == tool.EXIT_OK
-    assert len(ctx.events) == 2
-    assert ctx.events[0].startswith('place ID 1 at x ') and '(1/2)' in ctx.events[0]
-    assert ctx.events[1].startswith('place ID 1 at x ') and '(2/2)' in ctx.events[1]
-    assert 'anywhere within 3 cm' in ctx.events[0]
-
-
-def test_plan_with_no_place_stops_with_the_exit_of_a_refusal_and_one_line(tmp_path):
-    tool = _tool()
-    ctx = Ctx(_state_file(tmp_path, [0.4, 0.3, 4.0]))
-    assert tool.cmd_plan(ctx, None) == tool.EXIT_STOP == 2
-    assert len(ctx.events) == 1 and ctx.events[0].startswith('no place for ID 1: every one of')
-
-
-def test_plan_needs_a_session_with_the_coarse_result(tmp_path, capsys):
-    tool = _tool()
-    ctx = Ctx(au.session_paths(tmp_path))
-    assert tool.cmd_plan(ctx, None) == tool.EXIT_STOP
-    assert 'refused' in capsys.readouterr().out
-
-
 def test_the_tool_never_sends_the_live_line_to_the_event_log():
     tool = _tool()
     import inspect
@@ -319,17 +295,6 @@ def test_the_enter_reader_does_not_wait_and_sees_the_end_of_the_input(monkeypatc
     assert reader() is True
     __import__('os').close(w)
     assert reader() is None  # the end of the input
-
-
-def test_plan_without_r_index_is_one_line_and_exit_2_not_a_traceback(tmp_path, capsys):
-    tool = _tool()
-    paths = _state_file(tmp_path)
-    state = au.load_state(paths)
-    del state['r_index']
-    au.save_state(paths, state)
-    assert tool.cmd_plan(Ctx(paths), None) == tool.EXIT_STOP
-    out = capsys.readouterr().out
-    assert out.startswith('refused: choose R first') and out.count('\n') == 1
 
 
 # ------------------------------------------------------------------------------ cmd_id1 end to end

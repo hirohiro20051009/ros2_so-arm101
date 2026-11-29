@@ -98,7 +98,7 @@
 | `ik_move_run.py` | 解析 IK で目標を出し、MoveIt に計画だけさせ、検査した軌道を実行する（大きな移動）。**守ること（7 章）はここに実装されている** | `docs/manual/large_move_real_check.md` |
 | `send_joint_delta.py` | 1 関節だけを、今の位置から delta [rad] だけ動かす | `docs/manual/feetech_write_check.md` |
 | `pose_margin.py` | 姿勢が関節リミットまでどれだけ余裕があるかを表示する（腕は動かさない） | `docs/manual/feetech_write_check.md` |
-| `camera_auto_run.py` | C4 の自動撮影（`coarse`・`id1`・`rstill`・`plan`・`auto`・`rlast`。腕が動く）。`auto` だけに `--skip-refused`（pick・extra の点が `ik_move` に拒否されたとき、腕を動かさずにその点を飛ばす。既定は付けない = どの拒否でも止まる） | `docs/manual/venue_quickstart.md` |
+| `camera_auto_run.py` | C4 の自動撮影（`coarse`・`id1`・`rstill`・`auto`・`rlast`。腕が動く）。`auto` だけに `--skip-refused`（pick・extra の点が `ik_move` に拒否されたとき、腕を動かさずにその点を飛ばす。既定は付けない = どの拒否でも止まる） | `docs/manual/venue_quickstart.md` |
 | `camera_offsets_fit_run.py` | ID 0 と ID 1 の記録から、外部パラメータと `zero_offset_deg` の増分を出す（表示だけ） | `docs/manual/venue_quickstart.md` |
 | `camera_record_run.py` | C2 の 1 点を記録する（読み取り専用） | 開発の確認用（当時の手順は `docs/records/camera_c2_real_check.md`） |
 | `camera_extrinsics_run.py` | C2 の CSV から `camera_extrinsics.yaml` を作る | 開発の確認用 |

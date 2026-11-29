@@ -131,18 +131,8 @@ def test_rstill_does_not_move_the_arm():
     assert {'measure', 'write', 'require_at'} <= names
     main = _function(_tree(TOOL), 'main')
     text = ast.get_source_segment(TOOL.read_text(encoding='utf-8'), main)
-    assert "None if args.command in ('rstill', 'plan', 'rechoose', 'rlast')" in text.replace(
+    assert "None if args.command in ('rstill', 'rechoose', 'rlast')" in text.replace(
         '\n                 ', ' ')
-
-
-def test_plan_does_not_move_the_arm_and_writes_nothing():
-    func = _function(_tree(TOOL), 'cmd_plan')
-    names = _names(func)
-    moving = {'MoveLoop', 'move_legs', 'approve', 'MoveItSender', 'ConfirmGate', 'RunNode',
-              'mnode', 'gate', 'sender', 'begin', 'run', 'send', 'confirm', 'ik_move',
-              'ik_move_run', 'legs', 'make_route', 'measure', 'write', 'save_state'}
-    assert not (names & moving), names & moving
-    assert not (names & FORBIDDEN_TOOL), names & FORBIDDEN_TOOL
 
 
 def test_the_checks_of_ik_move_are_still_in_its_loop():

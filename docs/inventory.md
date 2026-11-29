@@ -4976,3 +4976,13 @@ push、画像の置き場所（`reference/` か `records/`）、クイックマ�
   - `ProductionYaml.OffsetsAreZeroExceptAnElbowInTheDecidedBand`（hardware。`zero_offset_deg` を elbow の帯 [−7.0, −5.5] と比べる）。
   - 残した形式の試験: `ProductionYaml.LoadsAndIsStructurallyConsistent`（hardware）、および本番 yaml を読んで補正値を 0 に戻して比べる `ZeroOffset.DefaultIsBitIdenticalToTheOldFormula`・`ClampTolerance.IsExactlyTheBaseWhenTheOffsetIsZero`。
   - 件数: xunit 2051 → 2049（calibration 231 → 230、hardware 149 → 148）、`colcon test-result` 2128（失敗 4）→ 2126（失敗 0）。差 77 は変わらない。
+
+## 削除（2026-11-29）: `tools/camera_auto_run.py` のサブコマンド `plan`（HEAD 48e0775 の作業ツリー。コードと docs/reference だけ）
+- **理由**: `venue_quickstart.md` の 5.5 から plan の段を外した（`cef0fbc`）。`id1` が同じ `place_plan` を同じ入力で呼び、同じ 2 か所を案内するため、不要になった。
+- **戻し方**: 削除の直前のコミット 48e0775 から取り出せる（`git show 48e0775:tools/camera_auto_run.py`。`cmd_plan`、`plan` のサブパーサと `--spots`、`COMMANDS` の `'plan'`、`mnode` の組の `'plan'`）。
+- **削除したもの**（関数の削除で、ファイルの削除ではない）:
+  - `camera_auto_run.py`: `cmd_plan`、`sub.add_parser('plan', …)` と `--spots`、`args.command == 'plan' and args.spots < 1` の検査、`COMMANDS` の `'plan'`、`mnode` の組の `'plan'`、冒頭の使い方の 1 行、コメント 2 か所の語。
+  - 試験 5 件: `test_auto_session_static.py` の `test_plan_does_not_move_the_arm_and_writes_nothing`、`test_id1_placement.py` の `test_plan_prints_the_places_without_the_arm`・`test_plan_with_no_place_stops_with_the_exit_of_a_refusal_and_one_line`・`test_plan_needs_a_session_with_the_coarse_result`・`test_plan_without_r_index_is_one_line_and_exit_2_not_a_traceback`。
+  - 書き換え: `test_rstill_does_not_move_the_arm` の文字列の検査（`'plan'` を除いた）、`integration.md` の道具の行の列挙。
+- **残したもの**: `place_plan`（`cmd_id1` が使う。引数 `n` もそのまま）、`plan_spots` と `id1_placement.py` の関数、補助の `Ctx`・`_state_file`。
+- **件数**: xunit 2049 → 2044（camera 905 → 900）、`colcon test-result` 2126 → 2121。照合 3 本の件数は変わらない。

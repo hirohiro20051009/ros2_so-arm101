@@ -3,7 +3,6 @@
 
   python3 tools/camera_auto_run.py coarse --session DIR           # 粗い点（T から回り、T へ戻る）
   python3 tools/camera_auto_run.py rstill --session DIR           # R にいる。腕は動かさない。静止のばらつき
-  python3 tools/camera_auto_run.py plan --session DIR             # ID 1 を置く点だけを出す（腕は動かさない）
   python3 tools/camera_auto_run.py id1 --session DIR              # R にいる。ID 1 の 1 か所目、続けて 2 か所目
   python3 tools/camera_auto_run.py rechoose --session DIR         # R の候補を選び直す（腕は動かさない）
   python3 tools/camera_auto_run.py rlast --session DIR            # 最後の確認が失敗した後、R3 を ID 0 だけで見る
@@ -591,32 +590,6 @@ class EnterReader:
         return False
 
 
-def cmd_plan(ctx, mnode):
-    """Show the places of ID 1 without moving the arm (before the sheet is put down)."""
-    try:
-        state = au.load_state(ctx.paths)
-    except au.SessionFileError as exc:
-        print(f'refused: {exc}')
-        return EXIT_STOP
-    if 'rough' not in state or not state.get('r_candidates') or 'r_index' not in state:
-        print('refused: choose R first (run coarse: this session has no rough camera pose or no '
-              'candidate of R)')
-        return EXIT_STOP
-    ctx.extra = ctx.cam.fetch_camera_extra(EXTRA_TIMEOUT)
-    if ctx.extra is None:
-        print('no camera_info or no camera_link TF: nothing was done')
-        return EXIT_NO_INPUT
-    placed, _ = place_plan(ctx, state, ctx.args.spots)
-    if not placed.points:
-        ctx.event(placed.reason or 'no place for ID 1')
-        return EXIT_STOP
-    for k, (x, y) in enumerate(placed.points, 1):
-        ctx.event(f'place ID 1 at x {x:.3f} y {y:.3f} ({k}/{len(placed.points)}), anywhere within '
-                  f'{ip.CIRCLE_RADIUS_M * 100:.0f} cm (the nominal R {state["r_index"] + 1} of '
-                  f'{len(state["r_candidates"])}; the arm is not moved)')
-    return EXIT_OK
-
-
 def id1_spot(paths, r_check_only):
     """Return the spot to do: 2 if the stage is spot1, else 1 (load_state refuses the others)."""
     if r_check_only:
@@ -1202,9 +1175,6 @@ def parse_args(argv):
     p2.add_argument('--count', type=int, default=au.RSTILL_COUNT, help='撮る回数（既定 10）')
     p2.add_argument('--interval', type=float, default=au.RSTILL_INTERVAL_S,
                     help='回と回の間の秒数（既定 5.0）')
-    pp = sub.add_parser('plan', parents=[common],
-                        help='ID 1 を置く点だけを出す（腕は動かさない。coarse の後）')
-    pp.add_argument('--spots', type=int, default=2, help='か所の数（既定 2）')
     sub.add_parser('rechoose', parents=[common],
                    help='R の候補を選び直す（腕は動かさない。coarse の後、ID 1 の前だけ）')
     sub.add_parser('rlast', parents=[common],
@@ -1224,19 +1194,17 @@ def parse_args(argv):
                 'follower_calibration.yaml'))
     except ValueError as exc:
         ap.error(str(exc))
-    if args.command == 'plan' and args.spots < 1:
-        ap.error('--spots must be 1 or more')
     if args.command == 'rstill' and (args.count < au.RSTILL_MIN_SEEN or args.interval < 0.0):
         ap.error(f'--count must be {au.RSTILL_MIN_SEEN} or more and --interval 0 or more')
     return args
 
 
-COMMANDS = {'coarse': cmd_coarse, 'id1': cmd_id1_both, 'rstill': cmd_rstill, 'plan': cmd_plan,
+COMMANDS = {'coarse': cmd_coarse, 'id1': cmd_id1_both, 'rstill': cmd_rstill,
             'rechoose': cmd_rechoose, 'rlast': cmd_rlast, 'auto': cmd_auto}
 
 
 # The commands that write the identity of the follower calibration yaml (sha256, zero_offset_deg)
-# into a record or read the arm. plan and rechoose write no record and do not touch the arm.
+# into a record or read the arm. rechoose writes no record and does not touch the arm.
 CALIBRATION_COMMANDS = ('coarse', 'id1', 'rstill', 'auto', 'rlast')
 
 
@@ -1261,8 +1229,8 @@ def main(argv):
         csv_file, writer = open_moves_csv(ctx.paths)
         if calibration_line:
             au.log_event(ctx.paths, calibration_line, ctx.stamp())
-        # rstill, plan, rechoose and rlast never move the arm: no node that talks to MoveIt
-        mnode = (None if args.command in ('rstill', 'plan', 'rechoose', 'rlast')
+        # rstill, rechoose and rlast never move the arm: no node that talks to MoveIt
+        mnode = (None if args.command in ('rstill', 'rechoose', 'rlast')
                  else ik_move_run.RunNode(writer, csv_file))
         try:
             code = COMMANDS[args.command](ctx, mnode)
