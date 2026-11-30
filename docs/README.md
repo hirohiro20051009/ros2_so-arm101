@@ -28,7 +28,7 @@ docs を「今も正しいように保守する文書」と「書いた時点の
 | [stop_procedures.md](manual/stop_procedures.md) | 止め方の手順（実機。腕のある launch と、動かす道具） | 散らばっていた止め方を 1 か所に集めた要約。緊急時の表、launch を止める、12 V を切る、止めた後の確認、サーボの保護が入ったときの見え方と戻し方（5.5 章）。node list にだけ残るときの扱いは確認中。 |
 | [vr_follow_quickstart.md](manual/vr_follow_quickstart.md) | VR 追従（vr_follow）簡易説明書 P6d | VR 追従。実際の VR での確認は未了の部分がある（本文の「状態」を見る）。 |
 | [gripper_monitor.md](manual/gripper_monitor.md) | グリッパーのモニタと把持力の上限（`gripper_monitor`。トピック・単位・PlotJuggler・記録） | 実機で確認済み（2026-11-30）: 握りの記録（load・保持中の load・EEPROM の保護）と PlotJuggler の位置の波形。未了: RViz のオーバーレイの実機での表示、PlotJuggler の load・current_raw の波形。しきい値は仮の値。 |
-| [isaac_lab.md](manual/isaac_lab.md) | Isaac Lab との接続（実機の関節角をシミュレーターの SO-101 に写す。見た目の連動だけ） | 構造と注意点の説明。仕組み本体は別リポジトリ so101_isaac_sync。実機での確認は 2026-11-30。 |
+| [isaac_lab.md](manual/isaac_lab.md) | Isaac Lab との接続（実機の関節角をシミュレーターの SO-101 に写す。見た目の連動だけ） | 構造と注意点の説明。仕組み本体は直下の isaac_sync/（ROS のパッケージではない）。実機での確認は 2026-11-30。 |
 
 ## reference（定義・出典）
 

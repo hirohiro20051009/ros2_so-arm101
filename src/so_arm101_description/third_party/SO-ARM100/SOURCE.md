@@ -39,7 +39,7 @@ the closed jaw as about 0.0118 rad, so RViz now shows the jaw closed when the re
 calibration and the controllers are **not** changed (the driver's gripper value is a 0..100 % opening read as degrees). The joint limit
 (-0.174533 .. 1.74533) is not changed either; the driver's range 0 .. 1.745 rad stays inside it (the old-model equivalent is -0.21 .. 1.535). An XML comment before the `gripper` joint in the generated file says the same, in short. The sha256 of the upstream file is unchanged
 (the change is made only in the generated file). The simulator side applies the opposite offset
-(`so101_isaac_sync`, `isaac/joint_map.py`), because NVIDIA's USD keeps the upstream zero.
+(`isaac_sync/isaac/joint_map.py`), because NVIDIA's USD keeps the upstream zero.
 
 `cmake/gen_urdf.cmake` stops the build if the sha256 of this file differs from `SHA256SUMS` or if the number of
 `assets/` references is not 34. The `<transmission>` elements of the upstream file are kept (ros2_control ignores

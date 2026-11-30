@@ -44,3 +44,7 @@ git show 9609c35:docs/inventory.md
 
 - 追跡外の `setup_so101.sh`（`.gitignore` の対象）。
 - `src/so_arm101_hardware/config/follower_calibration.yaml` のコメント（削除した文書を指す）。コメントを変えると sha256 が変わり、記録の identity（`follower_calibration_sha256`）が合わなくなるため。
+
+## 2026-12-01 isaac_sync の統合
+
+- `~/work/so101_isaac_sync`（remote なし・未公開）は統合後に削除。履歴は残していない。元の HEAD は cb3c5d2（追跡ファイルは `isaac_sync/` に写した）。

@@ -31,6 +31,8 @@ colcon build --symlink-install
 | `so_arm101_camera` | RealSense と AprilTag の launch、外部パラメータ・関節の 0 点の補正 |
 | `so_arm101_ik` | 解析 IK・差分モード・大きな移動、VR 追従、グリッパーのモニタ |
 
+`isaac_sync/`: Isaac Lab との連動（ROS のパッケージではない。colcon の対象外）。[docs/manual/isaac_lab.md](docs/manual/isaac_lab.md) を見る。
+
 ## 最初に読む手順書
 
 1. [docs/manual/session_pc_setup.md](docs/manual/session_pc_setup.md): PC の準備（ROS 2・rosdep・dialout・udev・build・preflight）
