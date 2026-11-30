@@ -101,7 +101,7 @@
 | `so_arm101_camera/config/tag_mount.yaml` | 外 | 手（測定値） | `docs/manual/venue_quickstart.md` |
 | `so_arm101_bringup/config/controllers.yaml` | 外（コントローラの設定。上流の値との差は `open_loop_control: true` の 1 項目） | 手 | `THIRD_PARTY_NOTICES.md` |
 | `so_arm101_ik/config/gripper_monitor.yaml` | **暫定**（`open_rad`・`closed_rad` 以外は仮の値） | 手 | 起動し直すと反映 |
-| `so_arm101_ik/config/gripper_plotjuggler.xml` | 外（PlotJuggler のレイアウト。PlotJuggler では未確認） | 手 | `docs/manual/gripper_monitor.md` |
+| `so_arm101_ik/config/gripper_plotjuggler.xml` | 外（PlotJuggler のレイアウト。2026-11-30 に実機の PlotJuggler で保存し直した） | 手 | `docs/manual/gripper_monitor.md` |
 | `so_arm101_ik/config/vr_follow.yaml` | **暫定**（値はすべて暫定。ヘッダに書いてある） | 手 | 実行中に変えられるのは `scale` だけ |
 | `moveit_config/config/`（`kinematics.yaml`・`joint_limits.yaml` など） | 外から変えない | | 7 章 |
 

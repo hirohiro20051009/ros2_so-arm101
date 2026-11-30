@@ -62,12 +62,15 @@ ros2 topic pub --once /gripper/torque_limit std_msgs/msg/Float64 "{data: 0.4}"  
 
 ## PlotJuggler
 
-レイアウトは `src/so_arm101_ik/config/gripper_plotjuggler.xml`（`/gripper/current_raw`・`/gripper/load`・`position`・`torque_limit` の 4 つの波形）。
+レイアウトは `src/so_arm101_ik/config/gripper_plotjuggler.xml`（`/gripper/current_raw`・`/gripper/load`・`/gripper/position` の 3 つの波形。torque_limit の波形は無い）。
 起動の例: `ros2 run plotjuggler plotjuggler -l <レイアウトのパス>`（`-l, --layout` は、`plotjuggler --help` に載っている。版は plotjuggler 3.17.2、plotjuggler-ros 2.3.1）。
+起動したら、左の Streaming で **ROS2 Topic Subscriber** を選んで **Start** し、トピック（`/gripper/current_raw`・`/gripper/load`・`/gripper/position`）を選ぶ。曲線が出ないときは、左のツリーから欄へトピックをドラッグする。
 
-確かめたことと、確かめていないこと:
-- 確かめた: XML として正しい。タグ・属性の名前（`tabbed_widget`・`Tab`・`tab_name`・`containers`・`DockSplitter`・`DockArea`・`plot`・`mode`・`style`・`limitY`・`curve`・`range`・`currentTabIndex` など）が、インストールされた PlotJuggler の実行ファイルの文字列に含まれている。
-- **確かめていない**: 実際に読み込めること、4 つの波形が出ること（GUI の操作はしていない）。レイアウトの構造（入れ子・属性の値）が、この版の形式と合っているか。読み込めないときは、PlotJuggler の画面でトピックから波形を作り、レイアウトを保存し直す。
+確かめたこと（2026-11-30、実機の PlotJuggler 3.17.2）:
+- このレイアウトは、実機の PlotJuggler で保存し直したファイル。読み取り専用の起動で、`/gripper/position` の波形が、手の動きに応じて流れた。
+- 前のレイアウト（手で書いたもの）は、読み込めたが曲線が出ず、Start のあとにツリーから欄へドラッグすると波形が流れた。
+- ファイルには、ROS2 Topic Subscriber の選択済みトピック（上の 3 つ）と、前回使った Streamer の名前が入っている。これで Start のときにトピックが選ばれた状態になるかは、確かめていない。
+- **確かめていない**: `/gripper/current_raw` と `/gripper/load` の波形の表示（書き込みモードでの握りの記録中に、PlotJuggler で見ていない）。
 
 ## 記録（rosbag2 / mcap）
 
