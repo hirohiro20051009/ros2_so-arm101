@@ -52,7 +52,7 @@ ros2 topic pub --once /gripper/torque_limit std_msgs/msg/Float64 "{data: 0.4}"  
 ## 記録（rosbag2 / mcap）
 
 ```
-ros2 bag record -s mcap -o gripper_<名前> /gripper/command /gripper/torque_limit /gripper/load_raw /gripper/current_raw /gripper/voltage /gripper/temperature /gripper/position /gripper/state /joint_states /dynamic_joint_states /gripper_controller/gripper_cmd/_action/status
+ros2 bag record --include-hidden-topics -s mcap -o gripper_<名前> /gripper/command /gripper/torque_limit /gripper/load_raw /gripper/current_raw /gripper/voltage /gripper/temperature /gripper/position /gripper/state /joint_states /dynamic_joint_states /gripper_controller/gripper_cmd/_action/status
 ```
 
 `/gripper_controller/gripper_cmd/_action/status` は、`ros2 topic list --include-hidden-topics` でだけ見える（モックで、名前を確かめた）。
