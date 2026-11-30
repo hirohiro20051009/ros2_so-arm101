@@ -1,11 +1,11 @@
 # so_arm101_ik moveit_fk fixture v1
 # urdf_file: share/so_arm101_description/urdf/so101_new_calib.urdf (installed)
-# urdf_sha256: e515876da5a7aec2e7a7797051ec238babac410c473b6bfec349062143b37ae2
+# urdf_sha256: 94706e56e2a91094984cd56b3e5c8b000688e7e07d10af0f3e060144600e5573
 # moveit_version: ros-humble-moveit-core 2.5.10-1jammy.20261110.124105
 # ros_distro: humble
-# recorded_utc: 2026-11-30T12:07:20Z
-# git_commit: 6813e640630df645a69b1eea3edc87fd4138d81e
-# git_dirty: true
+# recorded_utc: 2026-11-30T13:58:03Z
+# git_commit: 9609c35be367316ce632b18433df0933ff58757c
+# git_dirty: unknown
 # tool_sha256: 74af5dd148a57ff4c5a700623f27b77151464c8bb4df18ed58aa1c43f54738af
 # seed: 20261113
 # frame_id: base_link
