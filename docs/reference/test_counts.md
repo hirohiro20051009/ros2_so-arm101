@@ -1,6 +1,6 @@
 # 試験の件数の数え方
 
-件数の基準と、`colcon test-result` の表示がなぜ多いかの説明。**件数は試験を足すと変わる。** 下の数値はすべて「今は」の値（読んだ日: 2026-12-01、リリース向けの絞り込み（9609c35 からの削除。calibration −154・camera −119・hardware −1・ik −2）の後の作業ツリーから。その前の値（2026-11-30、xunit 2063・`colcon test-result` 2141）は、読んだ日: 2026-11-30、HEAD 6d78606 の作業ツリーから。gripper のモニタの試験などで ik が 649 から 667 になった。その前の値（読んだ日: 2026-11-29、HEAD 48e0775 に、`camera_auto_run.py` のサブコマンド `plan` と、それだけを試す 5 件（`test_auto_session_static.py` の `test_plan_does_not_move_the_arm_and_writes_nothing` と、`test_id1_placement.py` の `test_plan_*` 4 件）を削除した作業ツリーから。この変更で camera −5 件。その前の値（2026-11-28、HEAD 83128d4 に、本番の校正 yaml の値に縛られた試験 2 件（`ProductionYaml.MatchesTheEepromReadAfterC3`・`ProductionYaml.OffsetsAreZeroExceptAnElbowInTheDecidedBand`）を削除した作業ツリーから。この変更で calibration −1・hardware −1 の計 −2 件。直前の 83128d4 の値は xunit 2051、`colcon test-result` 2128））。
+件数の基準と、`colcon test-result` の表示がなぜ多いかの説明。**件数は試験を足すと変わる。** 下の数値はすべて「今は」の値（読んだ日: 2026-12-01、HEAD 8078499 の作業ツリーから、全体の `colcon test` で）。過去の値は git の履歴で読める。
 
 ## 基準（xunit）
 

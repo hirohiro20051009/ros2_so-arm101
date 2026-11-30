@@ -52,11 +52,11 @@
 4. 保存先を作る（`<日付>` は実行する日。例: `large_20261116_M`）:
 
    ```bash
-   mkdir -p ~/so_arm101_check/large_<日付>_M
+   mkdir -p ~/ros2_so-arm101_data/large_<日付>_M
    cd ~/ros2_so-arm101
    ```
 
-ログ・CSV・bag は `~/so_arm101_check/large_<日付>_M/` に置く。**各ファイルは、書く前に `ls` で同名が無いことを確かめる**（`No such file or directory` が出るのが期待どおり）。bag は `ros2 bag record -o ~/so_arm101_check/large_<日付>_M/bag_M /joint_states /arm_controller/controller_state`（M1 の launch の後から、最後まで 1 本）。
+ログ・CSV・bag は `~/ros2_so-arm101_data/large_<日付>_M/` に置く。**各ファイルは、書く前に `ls` で同名が無いことを確かめる**（`No such file or directory` が出るのが期待どおり）。bag は `ros2 bag record -o ~/ros2_so-arm101_data/large_<日付>_M/bag_M /joint_states /arm_controller/controller_state`（M1 の launch の後から、最後まで 1 本）。
 
 ## 止め方（先に読む）
 
@@ -79,7 +79,7 @@
 | 4 | `SHORT`（先端の誤差が 10 mm 超） | 失敗ではない（手前止まり）。記録して報告。続けるかは下の各段 |
 | 130 | Ctrl-C | CSV に 1 行（`stage`・`goal_sent`・`goal_in_flight`・`goal_cancelled` = False） |
 
-見る値（各段の道具の出力と CSV。`~/so_arm101_check/large_<日付>_M/` の CSV の列）:
+見る値（各段の道具の出力と CSV。`~/ros2_so-arm101_data/large_<日付>_M/` の CSV の列）:
 
 - **到達の表**（`ARRIVAL`）: 関節ごとの `q_meas − q_goal`（CSV `joint_error`）、先端の `FK(q_meas) − 目標`（CSV `tip_error_vec_mm`、大きさ `tip_error_mm`）、`FK(desired) − 目標`（`ref_error_mm`）。
 - **手前止まり**: `desired − q_meas`（CSV `stuck`。関節ごと）。T の elbow は 0.034 rad だった（V7）。
@@ -91,16 +91,16 @@
 出発点（折りたたみ姿勢、先端 z ≈ 0.033 m）に腕を置いたまま、読み取り専用で起動する（トルク OFF。書き込まない）。
 
 ```bash
-ls ~/so_arm101_check/large_<日付>_M/M0_launch.log ~/so_arm101_check/large_<日付>_M/M0_dry.log
+ls ~/ros2_so-arm101_data/large_<日付>_M/M0_launch.log ~/ros2_so-arm101_data/large_<日付>_M/M0_dry.log
 ros2 launch so_arm101_bringup bringup.launch.py mock:=false read_only:=true use_rviz:=false 2>&1 \
-  | tee -i ~/so_arm101_check/large_<日付>_M/M0_launch.log; echo "exit=${PIPESTATUS[0]}"
+  | tee -i ~/ros2_so-arm101_data/large_<日付>_M/M0_launch.log; echo "exit=${PIPESTATUS[0]}"
 ```
 
 操作用の端末で:
 
 ```bash
 python3 -u tools/ik_move_run.py --dry-run --goal 0.200 0.000 0.060 --pitch-deg -91.0 --roll-deg 0 2>&1 \
-  | tee -i ~/so_arm101_check/large_<日付>_M/M0_dry.log; echo "exit=${PIPESTATUS[0]}"
+  | tee -i ~/ros2_so-arm101_data/large_<日付>_M/M0_dry.log; echo "exit=${PIPESTATUS[0]}"
 ```
 
 - **見込み（モックの結果。16.6 の e）**: `STOP START_REFUSED: START_FLOOR_MEASURED: the measured tip is at z = 0.03… m (minimum 0.045 m)`、`exit=3`。**他の理由も一緒に出ることがある**（`MOVE_JOINT_TOO_FAR`: 出発点から T の付近への lift・elbow の移動は約 1.1 rad で 1.0 rad を超える）。
@@ -112,16 +112,16 @@ python3 -u tools/ik_move_run.py --dry-run --goal 0.200 0.000 0.060 --pitch-deg -
 **ここからトルク ON・書き込みモード。** 腕を折りたたみ姿勢にして、前腕の下を支える（共通の約束）。
 
 ```bash
-ls ~/so_arm101_check/large_<日付>_M/M1_launch.log
+ls ~/ros2_so-arm101_data/large_<日付>_M/M1_launch.log
 ros2 launch so_arm101_bringup bringup.launch.py mock:=false read_only:=false torque_limit:=500 2>&1 \
-  | tee -i ~/so_arm101_check/large_<日付>_M/M1_launch.log; echo "exit=${PIPESTATUS[0]}"
+  | tee -i ~/ros2_so-arm101_data/large_<日付>_M/M1_launch.log; echo "exit=${PIPESTATUS[0]}"
 ```
 
 操作用の端末で: `ros2 control list_controllers`（`--no-daemon` は付けない）で `arm_controller` が active、コマンド A で `STOPPED`、ドライバの WARN なし。続けて bag を始める（別の端末。`ls` で `bag_M` が無いことを確かめてから）:
 
 ```bash
-ls ~/so_arm101_check/large_<日付>_M/bag_M
-ros2 bag record -o ~/so_arm101_check/large_<日付>_M/bag_M /joint_states /arm_controller/controller_state
+ls ~/ros2_so-arm101_data/large_<日付>_M/bag_M
+ros2 bag record -o ~/ros2_so-arm101_data/large_<日付>_M/bag_M /joint_states /arm_controller/controller_state
 ```
 
 **T へ移動する（RViz。W1 の手順）**: MotionPlanning で **Planner は OMPL**、**Velocity Scaling と Acceleration Scaling は 0.1 のまま**。Planning タブで **Start State と Goal State を `<current>` に選び直してから**、Joints タブで整数の度に設定する: **shoulder_pan 0、shoulder_lift −22、elbow_flex +30、wrist_flex +83、wrist_roll 0**（gripper は触らない）。Plan してアニメーションを見てから（先端が下がらない・動かさない関節が動かない）、Execute。動きが止まってから、実測を控える（`ros2 topic echo --once --no-daemon --field position /joint_states`）。**この実測が、T のばらつきの記録**（2026-11-15 の V2b の実測は 0、−0.38282、0.56234、1.45610、−0.00690）。
@@ -129,12 +129,12 @@ ros2 bag record -o ~/so_arm101_check/large_<日付>_M/bag_M /joint_states /arm_c
 T で、動かさない確認（コマンド A で `STOPPED` の後）。**M2・M3' の実際のコマンド（下の M2・M3' の段と同じ目標・同じ `--pitch-deg -91.0 --roll-deg 0`）に `--dry-run` を付けただけのものを、実機の T で、2 つとも通す**（`--csv` は付けない。`--dry-run` は CSV を作らない）。
 
 ```bash
-ls ~/so_arm101_check/large_<日付>_M/M1_M2dry.log
+ls ~/ros2_so-arm101_data/large_<日付>_M/M1_M2dry.log
 python3 -u tools/ik_move_run.py --dry-run --goal 0.200 0.000 0.060 --pitch-deg -91.0 --roll-deg 0 2>&1 \
-  | tee -i ~/so_arm101_check/large_<日付>_M/M1_M2dry.log; echo "exit=${PIPESTATUS[0]}"
-ls ~/so_arm101_check/large_<日付>_M/M1_M3pdry.log
+  | tee -i ~/ros2_so-arm101_data/large_<日付>_M/M1_M2dry.log; echo "exit=${PIPESTATUS[0]}"
+ls ~/ros2_so-arm101_data/large_<日付>_M/M1_M3pdry.log
 python3 -u tools/ik_move_run.py --dry-run --goal 0.230 0.060 0.060 --pitch-deg -91.0 --roll-deg 0 2>&1 \
-  | tee -i ~/so_arm101_check/large_<日付>_M/M1_M3pdry.log; echo "exit=${PIPESTATUS[0]}"
+  | tee -i ~/ros2_so-arm101_data/large_<日付>_M/M1_M3pdry.log; echo "exit=${PIPESTATUS[0]}"
 ```
 
 1 つ目（`M1_M2dry`）が M2 の dry-run、2 つ目（`M1_M3pdry`）が **M3' の dry-run**。M3' の段の「M1 の dry-run が通っていなければ飛ばす」は、この 2 つ目（`M1_M3pdry`）を指す。
@@ -146,10 +146,10 @@ python3 -u tools/ik_move_run.py --dry-run --goal 0.230 0.060 0.060 --pitch-deg -
 ## M2. 小さな一歩（`--goal 0.200 0.000 0.060`）
 
 ```bash
-ls ~/so_arm101_check/large_<日付>_M/M2.csv ~/so_arm101_check/large_<日付>_M/M2.log
+ls ~/ros2_so-arm101_data/large_<日付>_M/M2.csv ~/ros2_so-arm101_data/large_<日付>_M/M2.log
 python3 -u tools/ik_move_run.py --goal 0.200 0.000 0.060 --pitch-deg -91.0 --roll-deg 0 \
-  --csv ~/so_arm101_check/large_<日付>_M/M2.csv 2>&1 \
-  | tee -i ~/so_arm101_check/large_<日付>_M/M2.log; echo "exit=${PIPESTATUS[0]}"
+  --csv ~/ros2_so-arm101_data/large_<日付>_M/M2.csv 2>&1 \
+  | tee -i ~/ros2_so-arm101_data/large_<日付>_M/M2.log; echo "exit=${PIPESTATUS[0]}"
 ```
 
 手順: ① 開始の確認（`GOAL` の表: `q_goal`、`dq`、`windup before`）を読んで `y` と Enter。② 計画の行（`PLAN OK`、長さ 約 3 秒、`first vs desired`・`first vs meas`、`last vs goal`、`lowest z`）を読む。**`PLAN REFUSED` なら何も動かない**（理由を報告）。③ **腕を支え、12 V の近くに手を置いて**、送信の確認で `y` と Enter。約 3 秒動き、止まるのを待つ（整定の待ちは 1.5〜8 秒）。④ `ARRIVAL` の表を読む。
@@ -162,10 +162,10 @@ python3 -u tools/ik_move_run.py --goal 0.200 0.000 0.060 --pitch-deg -91.0 --rol
 **T へ戻す（`--joints-deg 0 -22 30 83 0`）**:
 
 ```bash
-ls ~/so_arm101_check/large_<日付>_M/M2_return.csv ~/so_arm101_check/large_<日付>_M/M2_return.log
+ls ~/ros2_so-arm101_data/large_<日付>_M/M2_return.csv ~/ros2_so-arm101_data/large_<日付>_M/M2_return.log
 python3 -u tools/ik_move_run.py --joints-deg 0 -22 30 83 0 \
-  --csv ~/so_arm101_check/large_<日付>_M/M2_return.csv 2>&1 \
-  | tee -i ~/so_arm101_check/large_<日付>_M/M2_return.log; echo "exit=${PIPESTATUS[0]}"
+  --csv ~/ros2_so-arm101_data/large_<日付>_M/M2_return.csv 2>&1 \
+  | tee -i ~/ros2_so-arm101_data/large_<日付>_M/M2_return.log; echo "exit=${PIPESTATUS[0]}"
 ```
 
 - 見るもの・合格・扱いは M2 と同じ。**この戻しの終点が、整数度の目標（0、−22、30、83、0 度）からどれだけずれるか**が、`docs/design/large_move_plan.md` 12 章の「終点のずれ」の実機の確認（`last vs goal` と `ARRIVAL` の `q_meas − q_goal`、`reference − 目標`の 3 つ）。V2b・V8 の RViz では最大 0.0082 rad ずれた。この道具の許容 0.001 では、計画の終点は 0.001 以内のはず（モックで確認済み）。
@@ -176,10 +176,10 @@ python3 -u tools/ik_move_run.py --joints-deg 0 -22 30 83 0 \
 **M1 の M3' の dry-run（`M1_M3pdry.log`。上の M1 の 2 つ目）が通っていなければ、この段は飛ばす。** M2 の後に T に戻っていること（M2 の戻しの後、コマンド A で `STOPPED`）。
 
 ```bash
-ls ~/so_arm101_check/large_<日付>_M/M3p.csv ~/so_arm101_check/large_<日付>_M/M3p.log
+ls ~/ros2_so-arm101_data/large_<日付>_M/M3p.csv ~/ros2_so-arm101_data/large_<日付>_M/M3p.log
 python3 -u tools/ik_move_run.py --goal 0.230 0.060 0.060 --pitch-deg -91.0 --roll-deg 0 \
-  --csv ~/so_arm101_check/large_<日付>_M/M3p.csv 2>&1 \
-  | tee -i ~/so_arm101_check/large_<日付>_M/M3p.log; echo "exit=${PIPESTATUS[0]}"
+  --csv ~/ros2_so-arm101_data/large_<日付>_M/M3p.csv 2>&1 \
+  | tee -i ~/ros2_so-arm101_data/large_<日付>_M/M3p.log; echo "exit=${PIPESTATUS[0]}"
 ```
 
 - 手順は M2 と同じ。**計画の長さは 5 秒ほど**（モックで 4.96〜5.11 秒）。**動いている間、片手を 12 V の電源の近くに置く**（腕は軌道の最後まで進む。止まらない）。
@@ -191,10 +191,10 @@ python3 -u tools/ik_move_run.py --goal 0.230 0.060 0.060 --pitch-deg -91.0 --rol
 **T へ戻す**:
 
 ```bash
-ls ~/so_arm101_check/large_<日付>_M/M3p_return.csv ~/so_arm101_check/large_<日付>_M/M3p_return.log
+ls ~/ros2_so-arm101_data/large_<日付>_M/M3p_return.csv ~/ros2_so-arm101_data/large_<日付>_M/M3p_return.log
 python3 -u tools/ik_move_run.py --joints-deg 0 -22 30 83 0 \
-  --csv ~/so_arm101_check/large_<日付>_M/M3p_return.csv 2>&1 \
-  | tee -i ~/so_arm101_check/large_<日付>_M/M3p_return.log; echo "exit=${PIPESTATUS[0]}"
+  --csv ~/ros2_so-arm101_data/large_<日付>_M/M3p_return.csv 2>&1 \
+  | tee -i ~/ros2_so-arm101_data/large_<日付>_M/M3p_return.log; echo "exit=${PIPESTATUS[0]}"
 ```
 
 戻しも約 5 秒動く（手を電源の近くに）。見るもの・扱いは M2 の戻しと同じ。

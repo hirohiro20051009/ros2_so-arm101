@@ -182,8 +182,8 @@ def test_env_script_keeps_a_value_that_was_set_before(tmp_path):
 
 
 def test_env_script_does_not_choose_the_copy_of_another_arm(tmp_path):
-    (tmp_path / 'so_arm101_check').mkdir()
-    (tmp_path / 'so_arm101_check' / 'follower_calibration_new_arm.yaml').write_text('x: 1\n')
+    (tmp_path / 'ros2_so-arm101_data').mkdir()
+    (tmp_path / 'ros2_so-arm101_data' / 'follower_calibration_new_arm.yaml').write_text('x: 1\n')
     assert _source_script(tmp_path, {})[0] == 'UNSET'
 
 

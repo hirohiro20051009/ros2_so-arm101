@@ -101,7 +101,7 @@ source ~/ros2_so-arm101/scripts/so_arm101_env.sh
 ## 10. データの置き場所
 
 ```bash
-mkdir -p ~/so_arm101_check
+mkdir -p ~/ros2_so-arm101_data
 ```
 
 道具が、記録をここへ書く（フォルダを自分では作らない道具がある）。

@@ -15,7 +15,7 @@ git show 9609c35:docs/inventory.md
   削除したファイルは、`git show 9609c35:<パス>` で読め、`git checkout 9609c35 -- <パス>` で取り出せる。
 - 直前に、MoveIt の FK の fixture（`src/so_arm101_ik/test/data/moveit_fk.csv`）を撮り直した（8e84850。9609c35 の次）。
   戻すファイルの `urdf_sha256` は、9609c35 の時点では古い値。
-- 棚卸しの表: `~/so_arm101_check/release_inventory.md`（git 管理外）。
+- 棚卸しの表: `~/ros2_so-arm101_data/release_inventory.md`（git 管理外）。
 
 ### 削除したもの（git rm）
 
@@ -23,7 +23,7 @@ git show 9609c35:docs/inventory.md
 |---|---:|---|
 | `docs/design/` | 20 | 凍結した計画書（残したのは `large_move_plan`・`p6_plan`・`f6_plan`・`camera_c4_relative_plan` の 4 本） |
 | `docs/records/` | 16 | 実機確認の当時の手順と結果 |
-| `calibration_records/2026-11-11/` | 4 | この腕の EEPROM の退避と測定値。**写し**: `~/so_arm101_check/calibration_records_20261111/`（git 管理外。cp -a） |
+| `calibration_records/2026-11-11/` | 4 | この腕の EEPROM の退避と測定値。**写し**: `~/ros2_so-arm101_data/calibration_records_20261111/`（git 管理外。cp -a） |
 | `tools/` | 5 | `camera_verify_run.py`（定規法）、`zero_offset_record_run.py`・`zero_offset_fit_run.py`（床当て）、`pose_margin.py`、`camera_record_run.py` |
 | `src/so_arm101_calibration/so_arm101_calibration/` | 3 | 床当ての Python（`__init__.py`・`zero_offset.py`・`zero_offset_record.py`） |
 | `src/so_arm101_calibration/test/` | 5 | `test_zero_offset*.py` |

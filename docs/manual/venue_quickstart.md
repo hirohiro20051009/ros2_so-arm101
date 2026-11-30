@@ -64,7 +64,7 @@ git status --short
 
 ### 2.2 キャリブレーション
 
-`docs/manual/calibration_new_arm_remote.md` の 0 章から 8 章までを、書いてある順に実行する（backup、measure を 1 回、apply、読み取り専用で起動して `[diag]` を確かめる、停止）。**その手順書の `CAL=~/so_arm101_check` は、校正のログの置き場所**（この文書のセッションの `D` とは別の変数）。腕は、校正の間は手で動かす（トルク OFF）。
+`docs/manual/calibration_new_arm_remote.md` の 0 章から 8 章までを、書いてある順に実行する（backup、measure を 1 回、apply、読み取り専用で起動して `[diag]` を確かめる、停止）。**その手順書の `CAL=~/ros2_so-arm101_data` は、校正のログの置き場所**（この文書のセッションの `D` とは別の変数）。腕は、校正の間は手で動かす（トルク OFF）。
 
 - 校正が終わると、`src/so_arm101_hardware/config/follower_calibration.yaml` がこの腕の値に書き換わる（`git diff` で差分が出る。`git stash` した変更は戻さない）。
 - apply は、全関節を書くとき、yaml の `zero_offset_deg` を持ち越さず、`elbow_flex` に既定値 −5.1 を書き、ほかの関節は 0 にする（キーを書かない）。
@@ -125,7 +125,7 @@ echo "ROS_DOMAIN_ID=[${ROS_DOMAIN_ID-unset}]"
 **1 つ目のセッションのディレクトリを作る**（端末 A・B・C・D で同じ値にする。`<日付>` は実行する日。例 `20261127`）:
 
 ```bash
-D=$HOME/so_arm101_check/venue_<日付>_s1
+D=$HOME/ros2_so-arm101_data/venue_<日付>_s1
 ls -d $D
 mkdir -p $D
 ```
@@ -161,7 +161,7 @@ ros2 launch so_arm101_camera camera.launch.py use_apriltag:=true publish_extrins
 **セッションごとに、新しいディレクトリ**（`_s1`・`_s2`・`_s3`）を使う。**カメラも、`tags.yaml` も、校正の yaml も、3 セッションの間は動かさない・変えない。** ID 1 の台紙は、セッションごとに置く。
 
 **2・3 回目の始まり**は、次のようにする:
-1. 端末 C・D で、`D=$HOME/so_arm101_check/venue_<日付>_s2`（3 回目は `_s3`）にして、`ls -d $D`、`mkdir -p $D`。
+1. 端末 C・D で、`D=$HOME/ros2_so-arm101_data/venue_<日付>_s2`（3 回目は `_s3`）にして、`ls -d $D`、`mkdir -p $D`。
 2. **腕は、前のセッションの `auto` の後、R にいる。** coarse は T から始まるので、**5.1 の「R から T へ」を先にやる。**
 3. A と B の launch は、そのまま動かしておく。2・3 回目は、端末 C の道具が **`WARNING calibration: …`**（`$D` に A の launch のログが無い、の意味）を出して続けることがある。A と B のログは、1 回目の `_s1` に書き続けるので、`_s2`・`_s3` には `a_arm_launch*.log` も `b_camera_launch.log` も無い。**これは正常で、止める理由ではない**（道具は続ける。校正の突き合わせは、5.3 の 2-c が代わりにする）。
 
@@ -356,12 +356,12 @@ ls $D/SHA256SUMS_all.txt
 `$D` の中身が確定してから、最後に 1 回（`ls $D/SHA256SUMS_all.txt` は `No such file or directory` が正常）。道具が書く `SHA256SUMS.txt` とは別のファイル（ログも入る）。
 
 4. **渡すもの**:
-   - 3 セッションのディレクトリ一式（`~/so_arm101_check/venue_<日付>_s1` など。ログ、`state.json`、`id0.csv`、`id1.csv`、`events.log`、`SHA256SUMS_all.txt` を含む）
+   - 3 セッションのディレクトリ一式（`~/ros2_so-arm101_data/venue_<日付>_s1` など。ログ、`state.json`、`id0.csv`、`id1.csv`、`events.log`、`SHA256SUMS_all.txt` を含む）
    - 端末の出力（各コマンドの `exit=` の行を含む。ログに残らない行は、端末から貼る）
    - preflight の出力（`~/preflight_….txt`）
-   - 校正のログ（`~/so_arm101_check/calib_new_*.log` と、`calibration_new_arm_remote.md` の「終わった後の連絡事項」の 6 項目）
+   - 校正のログ（`~/ros2_so-arm101_data/calib_new_*.log` と、`calibration_new_arm_remote.md` の「終わった後の連絡事項」の 6 項目）
    - 気づいたこと（表示の見にくさ、想定外の表示、置き直しの回数と出た警告、カメラの置き方）。**文章は `$D` には書かず、別のファイルか、メッセージに書く。**
-5. **`~/so_arm101_check` は、渡すまで消さない。**
+5. **`~/ros2_so-arm101_data` は、渡すまで消さない。**
 
 ## 8. カメラだけが動いたとき（センターキャリブレーションを飛ばして、TF だけ求め直す）
 

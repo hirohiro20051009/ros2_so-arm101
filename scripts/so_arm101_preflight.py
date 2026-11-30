@@ -138,8 +138,8 @@ def judge_symlinks(entries):
 
 def judge_data_dir(exists):
     if exists:
-        return OK, '~/so_arm101_check がある', ''
-    return WARN, '~/so_arm101_check が無い', 'mkdir -p ~/so_arm101_check'
+        return OK, '~/ros2_so-arm101_data がある', ''
+    return WARN, '~/ros2_so-arm101_data が無い', 'mkdir -p ~/ros2_so-arm101_data'
 
 
 def judge_calibration_env(value, file_exists):
@@ -327,7 +327,7 @@ def check_symlinks():
 
 
 def check_data_dir():
-    return judge_data_dir((Path.home() / 'so_arm101_check').is_dir())
+    return judge_data_dir((Path.home() / 'ros2_so-arm101_data').is_dir())
 
 
 def check_calibration_env():
