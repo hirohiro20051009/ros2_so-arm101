@@ -1,5 +1,5 @@
-# Test: the generated URDF equals the upstream URDF except for the mesh prefix, the gripper joint origin
-# (cmake/gripper_zero_shift.cmake) and the one added comment line,
+# Test: the generated URDF equals the upstream URDF except for the mesh prefix, the gripper joint origin and the comment
+# before the gripper joint (cmake/gripper_zero_shift.cmake) and the one added comment line,
 # and every referenced mesh exists.
 #   -DPKG_DIR=<package source dir>  -DGEN=<generated URDF>
 include("${PKG_DIR}/cmake/gripper_zero_shift.cmake")
@@ -25,6 +25,12 @@ set(gen_wo_comment "${first_line}${rest2}")
 
 # reverse replacement
 string(REPLACE "filename=\"package://so_arm101_description/meshes/" "filename=\"assets/" back "${gen_wo_comment}")
+# the comment before the gripper joint must be present exactly once; remove it
+string(REPLACE "${GRIPPER_JOINT_NEW}" "${GRIPPER_JOINT_ORIG}" back_j "${back}")
+if(back_j STREQUAL back)
+  message(FATAL_ERROR "the comment before the gripper joint is missing in the generated URDF")
+endif()
+set(back "${back_j}")
 # the new gripper joint origin must be present exactly once; put the original back
 string(FIND "${back}" "${GRIPPER_ORIGIN_NEW}" new_pos)
 string(REPLACE "${GRIPPER_ORIGIN_NEW}" "" back_wo "${back}")

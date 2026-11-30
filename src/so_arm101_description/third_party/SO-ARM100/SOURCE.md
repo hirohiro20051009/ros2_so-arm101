@@ -36,7 +36,7 @@ from the closed jaw; after the shift, q = 0 is the pose where the two jaw meshes
 parts reaches about 0 at the old q = -0.21 .. -0.22; computed in `~/gripper_opening_survey.md`). The real driver reports
 the closed jaw as about 0.0118 rad, so RViz now shows the jaw closed when the real arm is closed. The driver, the
 calibration and the controllers are **not** changed (the driver's gripper value is a 0..100 % opening read as degrees). The joint limit
-(-0.174533 .. 1.74533) is not changed either; the driver's range 0 .. 1.745 rad stays inside it (the old-model equivalent is -0.21 .. 1.535). The sha256 of the upstream file is unchanged
+(-0.174533 .. 1.74533) is not changed either; the driver's range 0 .. 1.745 rad stays inside it (the old-model equivalent is -0.21 .. 1.535). An XML comment before the `gripper` joint in the generated file says the same, in short. The sha256 of the upstream file is unchanged
 (the change is made only in the generated file). The simulator side applies the opposite offset
 (`so101_isaac_sync`, `isaac/joint_map.py`), because NVIDIA's USD keeps the upstream zero.
 

@@ -11,3 +11,6 @@
 set(GRIPPER_ZERO_SHIFT_RAD "0.21")
 set(GRIPPER_ORIGIN_ORIG "<origin xyz=\"0.0202 0.0188 -0.0234\" rpy=\"1.5708 -5.24284e-08 -1.41553e-15\"/>")
 set(GRIPPER_ORIGIN_NEW "<origin xyz=\"0.0202 0.0188 -0.0234\" rpy=\"1.57080008 0.209999948 7.82915904e-07\"/>")
+# XML comment put right before the gripper joint of the generated URDF (so that a reader of the file sees the change).
+set(GRIPPER_JOINT_ORIG "<joint name=\"gripper\" type=\"revolute\">")
+set(GRIPPER_JOINT_NEW "<!-- so_arm101: the rotation of this joint's origin differs from the upstream file by Rz(-${GRIPPER_ZERO_SHIFT_RAD} rad), so that q = 0 is the closed jaw of the real arm (the driver reports about 0.0118 rad when closed; upstream's q = 0 is about 0.21 rad open). The driver value is not changed. See third_party/SO-ARM100/SOURCE.md. -->\n  ${GRIPPER_JOINT_ORIG}")

@@ -31,6 +31,10 @@
 | `/gripper/state` | `std_msgs/String` | 出力 | `holding`・`empty`・`moving`・`idle`（しきい値は仮。`config/gripper_monitor.yaml`） |
 | `/gripper/overlay` | `rviz_2d_overlay_msgs/OverlayText` | 出力 | `rviz_2d_overlay_msgs` が入っているときだけ（状態・load（%）・torque_limit・温度の 4 行。モックで、トピックが出ることを確かめた。RViz での表示の操作は確かめていない） |
 
+**gripper の 0 rad の意味**: `/joint_states` の gripper は 0〜100 % の開き具合を 0〜1.745 rad にした値で、**0 rad は爪が閉じきった姿勢**（実機で閉じきると約 0.012 rad）。
+`third_party` の原本の URDF は、この 0 点と 0.21 rad ずれている（原本の q = 0 は、閉じきりから約 0.21 rad 開いた姿勢）。生成する URDF では、gripper 関節の origin の回転を直して合わせている（`src/so_arm101_description/third_party/SO-ARM100/SOURCE.md`）。
+原本の URDF をほかのツールで直接使うときは、この差に注意すること。ドライバの値は変えていない。
+
 ### load_raw の解き方
 
 - 大きさ ＝ `load_raw & 1023`（下位 10 bit）、向き ＝ bit10（1024）。bit10 が 0 のとき閉じる向き（＋）、1 のとき開く向き（−）。
