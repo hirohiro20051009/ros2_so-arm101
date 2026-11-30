@@ -68,10 +68,10 @@ std::string render_calibration_yaml(
 {
   const YAML::Node old = YAML::LoadFile(old_yaml_path);
   std::ostringstream o;
-  o << "# so_arm101 サーボキャリブレーション（フォロワー）。スキーマと意味は docs/inventory.md「段階2b-1」。\n"
+  o << "# so_arm101 サーボキャリブレーション（フォロワー）。スキーマと意味は 9609c35:docs/inventory.md「段階2b-1」。\n"
     << "# 段階2c の apply（so_arm101_calib）が生成。eeprom.* は変換に使わず、起動時診断用（書き込みモードは EEPROM と\n"
     << "# 違うと起動を拒否する）。\n"
-    << "# zero_offset_deg は オフセットキャリブ（zero-offset calibration。docs/design/zero_offset_calib_plan.md）の値。\n"
+    << "# zero_offset_deg は オフセットキャリブ（zero-offset calibration。9609c35:docs/design/zero_offset_calib_plan.md）の値。\n"
     << "# center・min・max・eeprom などは センターキャリブ（so_arm101_calib measure・apply）の値。\n"
     << "schema_version: " << old["schema_version"].as<int>() << "\n"
     << "source:\n  kind: ros_calibrated\n  measure_file: " << measure_path << "\n  backup_file: " << backup_path
@@ -303,7 +303,7 @@ static int run_apply_impl(
         deg << std::fixed << std::setprecision(2) << std::fabs(shift) * 360.0 / oldc.angle_ticks;
         out << "WARN  " << m->name << ": center が " << num(it->center) << " -> " << num(m->new_center) << " に "
             << num(std::fabs(shift)) << " tick（" << deg.str() << "°）動いた。zero_offset_deg " << num(it->zero_offset_deg)
-            << " は古い center との組。apply の後、出発点で物差しを測り直して確かめる（docs/design/joint_offset_plan.md 2.3）\n";
+            << " は古い center との組。apply の後、出発点で物差しを測り直して確かめる（9609c35:docs/design/joint_offset_plan.md 2.3）\n";
       }
     }
   } catch (const std::exception &) {

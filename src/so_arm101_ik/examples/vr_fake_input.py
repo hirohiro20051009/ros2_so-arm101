@@ -23,10 +23,11 @@ Fake VR input for the VR follow node (P6 b3): a Joy and a PoseStamped in place o
 
 Two modes (exactly one of --mock and --real):
   --mock: the MOCK arm only. It refuses to run unless ROS_DOMAIN_ID is 87 (the mock domain).
-  --real: the REAL arm (docs/records/p6_real_check.md). It refuses to run in domain 87, never gives
-          the arm a trajectory (no publisher to /arm_controller/joint_trajectory, no action
-          client), keeps every move of the TARGET of the arm within 30 mm and 20 mm/s, plays
-          only line, stale, jump and gripper, and waits for Enter before each scenario.
+  --real: the REAL arm (9609c35:docs/records/p6_real_check.md). It refuses to run in domain 87,
+          never gives the arm a trajectory (no publisher to
+          /arm_controller/joint_trajectory, no action client), keeps every move of the
+          TARGET of the arm within 30 mm and 20 mm/s, plays only line, stale, jump and
+          gripper, and waits for Enter before each scenario.
           --arm-read-only (c0) raises the limit to 60 mm, only if the robot_description
           says read_only; --expect blocked or stationary is for such an arm.
 
@@ -80,7 +81,7 @@ GRIPPER_STATUS = '/gripper_controller/gripper_cmd/_action/status'
 JTC_ACTION = '/arm_controller/follow_joint_trajectory'
 CONTROLLER_STATE = '/arm_controller/controller_state'
 
-# The real arm (--real; docs/records/p6_real_check.md). The limits are for the moves of
+# The real arm (--real; 9609c35:docs/records/p6_real_check.md). The limits are for the moves of
 # the TARGET of the
 # arm (after the scale): the hand moves target / scale.
 REAL_SCENARIOS = ('line', 'stale', 'jump', 'gripper')

@@ -177,8 +177,7 @@ def test_every_command_that_writes_checks_the_node_right_after_the_camera_extra(
 
 
 def test_the_tool_has_no_number_for_the_ids_and_no_tag_frame_from_apriltag_yaml():
-    for name in ('camera_auto_run.py', 'camera_record_run.py', 'camera_verify_run.py',
-                 'camera_offsets_fit_run.py'):
+    for name in ('camera_auto_run.py', 'camera_offsets_fit_run.py'):
         text = (ROOT / 'tools' / name).read_text(encoding='utf-8')
         assert 'ID1_TAG' not in text and 'TAG_ID' not in text and 'tag_frame_name' not in text
 

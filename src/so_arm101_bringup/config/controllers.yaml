@@ -8,7 +8,7 @@
 #
 # 出典: nimiCurtis/so101_ros2（MIT License）の so101_controllers.yaml の /follower ブロックに
 # 基づく（LICENSE.so101_ros2、THIRD_PARTY_NOTICES.md）。上流（コミット b50872d）との値の差は、
-# arm_controller の open_loop_control: true を足した 1 項目だけ（docs/inventory.md に記録）。
+# arm_controller の open_loop_control: true を足した 1 項目だけ（9609c35:docs/inventory.md に記録）。
 # 旧 so_arm101_controller パッケージから git mv で移した（履歴は git log --follow）。
 # /follower と /leader の名前空間は廃止した。
 controller_manager:

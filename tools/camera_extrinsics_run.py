@@ -45,7 +45,7 @@ def default_urdf_path():
 def build_parser():
     """Return the argument parser."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument('csv', help='C2 の CSV（tools/camera_record_run.py の出力）')
+    ap.add_argument('csv', help='C2 の CSV（9609c35:tools/camera_record_run.py の出力）')
     ap.add_argument('--meta', help='meta ファイル（既定は CSV の名前に .meta.yaml を足したもの）')
     ap.add_argument('--output', default=str(default_output_path()),
                     help='書き先（既定は src の config/camera_extrinsics.yaml）')

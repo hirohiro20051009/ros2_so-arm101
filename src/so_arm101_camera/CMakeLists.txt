@@ -29,8 +29,6 @@ if(BUILD_TESTING)
                         ENV PYTEST_DISABLE_PLUGIN_AUTOLOAD=1)
   ament_add_pytest_test(test_record_static test/test_record_static.py
                         ENV PYTEST_DISABLE_PLUGIN_AUTOLOAD=1)
-  ament_add_pytest_test(test_camera_record_static test/test_camera_record_static.py
-                        ENV PYTEST_DISABLE_PLUGIN_AUTOLOAD=1)
   ament_add_pytest_test(test_extrinsics test/test_extrinsics.py
                         ENV PYTEST_DISABLE_PLUGIN_AUTOLOAD=1)
   ament_add_pytest_test(test_camera_extrinsics_tool test/test_camera_extrinsics_tool.py
@@ -49,16 +47,8 @@ if(BUILD_TESTING)
                         ENV PYTEST_DISABLE_PLUGIN_AUTOLOAD=1)
   ament_add_pytest_test(test_id1_placement test/test_id1_placement.py
                         ENV PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 TIMEOUT 120)
-  ament_add_pytest_test(test_camera_exposure test/test_camera_exposure.py
-                        ENV PYTEST_DISABLE_PLUGIN_AUTOLOAD=1)
-  ament_add_pytest_test(test_last_look test/test_last_look.py
-                        ENV PYTEST_DISABLE_PLUGIN_AUTOLOAD=1)
   ament_add_pytest_test(test_route_checks test/test_route_checks.py
                         ENV PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 TIMEOUT 1500)
-  ament_add_pytest_test(test_r_candidates_cameras test/test_r_candidates_cameras.py
-                        ENV PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 TIMEOUT 90)
-  ament_add_pytest_test(test_r_drift_joint_tolerance test/test_r_drift_joint_tolerance.py
-                        ENV PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 TIMEOUT 300)
 endif()
 
 ament_package()

@@ -43,7 +43,7 @@ calibration and the controllers are **not** changed (the driver's gripper value 
 
 `cmake/gen_urdf.cmake` stops the build if the sha256 of this file differs from `SHA256SUMS` or if the number of
 `assets/` references is not 34. The `<transmission>` elements of the upstream file are kept (ros2_control ignores
-`<transmission>` outside `<ros2_control>`; see `docs/design/original_urdf_plan.md`).
+`<transmission>` outside `<ros2_control>`; see `9609c35:docs/design/original_urdf_plan.md`).
 
 Notes on upstream's own comments: the URDF was generated with onshape-to-robot from an Onshape document (URLs are in
 the first lines of the file); upstream's README says the motor properties come from the Open Duck Mini project.

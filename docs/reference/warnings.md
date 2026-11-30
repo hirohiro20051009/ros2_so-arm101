@@ -65,7 +65,6 @@
 
 ## 6. 範囲の外にしたもの
 
-- `camera_verify_run` の警告（`WARNING: the spread …`・`WARNING: the tag is tilted`）: venue では使わない道具。
 - `joint_offsets` の 2 つは、5.7 の `camera_offsets_fit_run` が `WARNING:` で出すので、2 節の表に載せた。`extrinsics` の `warnings` は `scale_warning` の 1 つだけ（`extrinsics.py` で確かめた）で、2 節の表の最初の行と同じ。8 章の `camera_extrinsics_run` も、同じ `extrinsics.report_lines` で出す。
 - 終了コードの 2・3・4 のメッセージ（`Nothing was written` を除く。`NO_R_MESSAGE`（`no candidate for R …`、終了コード 3）を含む）: `exit_codes.md` が受け持つ。
 - ERROR のうち `could NOT confirm Lock=1`・`could NOT confirm Torque_Enable=0`（`sts3215_system.cpp`）: S5 のログには出ていない。`venue_quickstart.md` の 7 章の確認で関わる。意味と基準は `stop_procedures.md` の「2. launch を止める」が受け持つ。

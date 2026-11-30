@@ -1,7 +1,7 @@
 # 道具の終了コード
 
 `tools/` の道具と、その実体のモジュール（`src/`）が返す終了コードの一覧。
-**行番号は置かない**（出典は定数の名前とファイルの名前。定数の無い箇所は関数の名前）。行番号が要るときは、コミットを添えて `docs/inventory.md` にある。
+**行番号は置かない**（出典は定数の名前とファイルの名前。定数の無い箇所は関数の名前）。行番号が要るときは、コミットを添えて `9609c35:docs/inventory.md` にある。
 値は、`tools/` と `src/` のコードから読んだもの。`examples/` は開発用の例で、ここに含めない。
 
 ## 1. 使い方
@@ -27,9 +27,6 @@
 | 〃 | `EXIT_NO_INPUT` | 5 | 新しい `/joint_states` が無い |
 | `so_arm101_camera/extrinsics.py` | `EXIT_OK` | 0 | 成功 |
 | 〃 | `EXIT_FAIL` | 2 | 検査の不合格・拒否（何も書かない） |
-| `so_arm101_calibration/zero_offset.py` | `EXIT_OK` | 0 | 成功 |
-| 〃 | `EXIT_ERROR` | 1 | 引数・ファイルが読めない |
-| 〃 | `EXIT_REJECTED` | 2 | 検査の不合格・入力の拒否（何も貼らない） |
 | `tools/camera_auto_run.py` | `EXIT_OK` | 0 | 成功 |
 | 〃 | `EXIT_STOP` | 2 | 拒否・停止・警告（置き直し）・無効なセッション |
 | 〃 | `EXIT_NOT_SEEN` | 3 | 検出できない・点が足りない |
@@ -38,7 +35,6 @@
 | `tools/camera_offsets_fit_run.py` | `EXIT_OK` | 0 | 合格（貼る行を表示） |
 | 〃 | `EXIT_ERROR` | 1 | 引数・読み込みの誤り |
 | 〃 | `EXIT_FAIL` | 2 | 不合格・無効なセッション・拒否（貼る行は出さない） |
-| `tools/zero_offset_record_run.py` | `EXIT_INTERRUPTED` | 130 | Ctrl-C（自分で定義。`EXIT_REFUSED` は `zero_offset.EXIT_REJECTED` の別名で 2） |
 
 ## 3. 道具ごとの終了コード
 
@@ -49,14 +45,9 @@
 | `camera_auto_run.py` | 0・2・3・4・5・130 | 自分の定数、と `ik_move` の結果の値（`move_legs` が返した `RunResult` の `exit_code` を、`cmd_auto`・`cmd_coarse` がそのまま返す。`auto_session` の `EXIT_SHORT` は `SHORT` を見分けるための値）。**4 は `auto`・`coarse` が、0.06 rad を超える関節がある `SHORT` で止まったとき**（5 章） | (a) |
 | `ik_move_run.py` | 0・2・3・4・130 | `step_runner`・`ik_move` | (a) |
 | `camera_offsets_fit_run.py` | 0・1・2 | 自分の定数 | (b) |
-| `camera_record_run.py` | 0・2・3・5・130 | `record`、`step_runner`（130） | (a) |
-| `camera_verify_run.py` | 0・2・3・5・130 | `record`、`step_runner`（130） | (a) |
 | `camera_extrinsics_run.py` | 0・2 | `extrinsics` | (b) |
 | `diff_mode_run.py` | 0・2・130（`step_runner` の結果の値をそのまま返すので、3 もありうる。**推測**） | `step_runner` | (a) |
-| `zero_offset_record_run.py` | 0・2・130 | `zero_offset`、自分の 130 | (a) |
-| `zero_offset_fit_run.py` | 0・1・2 | `zero_offset` | (b) |
 | `send_joint_delta.py` | 0、文字列の `sys.exit` は 1 | 定数なし。`main` が文字列で終わる | (b)・未確認（rclpy あり） |
-| `pose_margin.py` | 0、`xacro` の失敗・`--pose` の誤りは文字列の `sys.exit` で 1 | 定数なし。`urdf_limits`・`main` | (b) |
 | `ik_model_check.py` | 0、`RuntimeError` は 1、いずれかの行が許容を超えたら 2 | 定数なし。`main` の `code`（意味は 6 章の推測） | (b)・未確認（rclpy あり） |
 | `vr_follow`（ノード） | 0、`RuntimeError`・`ValueError` は 2 | 定数なし。`vr_follow_node.main` の `exit_code` | 捕まえて 0 で終わる |
 
@@ -64,10 +55,10 @@
 
 ## 4. 値の衝突
 
-- **1**: `zero_offset_fit_run`・`camera_offsets_fit_run` は「引数・読み込みの誤り」。**ほかの道具の引数の誤りは 1 ではなく 2**（下の 2）。`send_joint_delta`・`pose_margin` の文字列の `sys.exit` と、`ik_model_check` の `RuntimeError` も 1。
-- **2**: 「止めた・拒否した」が大半だが、`camera_auto_run` の校正 yaml の突き合わせ（`main`。launch のログの `calibration=` のファイルと、道具が読む yaml の sha256 が違う。`coarse`・`id1`・`rstill`・`auto`・`rlast`。ROS の起動の前で、何も書かない）も 2。`camera_auto_run` の画角の検査（`check_fov`。camera_info の K から出した半画角より、`pose_selection` の限界 `FOV_H_DEG`・`FOV_V_DEG` が大きい。K や画像の大きさが使えないときも同じ）も 2（`refused:` の 1 行。腕は動かさず、何も書かない。camera_info が来ない 5 とは別）。意味の幅が違う。`step_runner` は停止、`record` は拒否または確認なし、`extrinsics`・`camera_offsets_fit_run`・`zero_offset` は検査の不合格、`ik_model_check` は許容の超過。`camera_offsets_fit_run` の「ID 0 と ID 1 の meta の tags.yaml（タグの一辺）が違う」の拒否も 2（`check_same_session` の拒否と同じ `InputError` → `EXIT_FAIL`）。**引数の誤り（argparse の既定）も 2**: `--nosuchflag` を渡すと、`camera_offsets_fit_run`・`zero_offset_fit_run` の 2 つ（`Parser.error` が 1 にしている）を除く 10 本（`tools/` の 12 本のうち）は 2 で終わる（確認済み。`tools/` の 12 本で実行して確かめた。ノードの `vr_follow` は実行していない）。
+- **1**: `camera_offsets_fit_run` は「引数・読み込みの誤り」。**ほかの道具の引数の誤りは 1 ではなく 2**（下の 2）。`send_joint_delta` の文字列の `sys.exit` と、`ik_model_check` の `RuntimeError` も 1。
+- **2**: 「止めた・拒否した」が大半だが、`camera_auto_run` の校正 yaml の突き合わせ（`main`。launch のログの `calibration=` のファイルと、道具が読む yaml の sha256 が違う。`coarse`・`id1`・`rstill`・`auto`・`rlast`。ROS の起動の前で、何も書かない）も 2。`camera_auto_run` の画角の検査（`check_fov`。camera_info の K から出した半画角より、`pose_selection` の限界 `FOV_H_DEG`・`FOV_V_DEG` が大きい。K や画像の大きさが使えないときも同じ）も 2（`refused:` の 1 行。腕は動かさず、何も書かない。camera_info が来ない 5 とは別）。意味の幅が違う。`step_runner` は停止、`record` は拒否または確認なし、`extrinsics`・`camera_offsets_fit_run` は検査の不合格、`ik_model_check` は許容の超過。`camera_offsets_fit_run` の「ID 0 と ID 1 の meta の tags.yaml（タグの一辺）が違う」の拒否も 2（`check_same_session` の拒否と同じ `InputError` → `EXIT_FAIL`）。**引数の誤り（argparse の既定）も 2**: `--nosuchflag` を渡すと、`camera_offsets_fit_run`（`Parser.error` が 1 にしている）を除く 6 本（残した `tools/` の 7 本のうち）は 2 で終わる（確認済み。削除前の `tools/` の 12 本で実行して確かめた。ノードの `vr_follow` は実行していない）。
 - **2 の中の `ALREADY_AT_GOAL`**: `ik_move_run`（`step_runner` の `EXIT_STOPPED`）は、すでに目標にいて、計画が 1 点だけのとき、何も送らずに `ALREADY_AT_GOAL` で終わり、終了コードは 2。**失敗ではない**。S5 の手順書（削除済み。コミット c674765 の `docs/manual/camera_c4_s5_real_check.md` から取り出せる）の段 3 は、この場合を「失敗ではない。報告に書いて 3b へ進む」と扱う（`STOP ALREADY_AT_GOAL:` の行で、同じ `exit=2` の `NOT_CONFIRMED` と見分ける）。
-- **3**: `step_runner` は `EXIT_START_REFUSED`（開始の拒否）、`record`・`camera_auto_run` は `EXIT_NOT_SEEN`（タグが見えない）。**意味が違う**。`camera_verify_run` の docstring は、3 を「腕が動いている・タグが古い」と書く。コードで 3 を返す定数は `record.EXIT_NOT_SEEN` で、定数名とドキュメントの文言がずれている（どの検査がどの文言に当たるかは未照合）。**`camera_auto_run auto` の 3 には 2 つの意味がある**: `ik_move` の開始の拒否（`START_REFUSED`。`move_legs` が返した `RunResult` の `exit_code` を、`cmd_auto` がそのまま返す）と、`camera_auto_run` 自身の `EXIT_NOT_SEEN`（点が足りない `not enough points`、最後の確認で見えない、など）。**点の移動が終わった後に出るまとめの行の `stop` の欄で見分ける**（`START_REFUSED at …` か `none` か）。`only N poses can be chosen`（3）は移動の前なので、まとめの行は出ない。`--skip-refused` で拒否を飛ばして最後まで行けば、点が足りていれば 0（足りなければ `not enough points` で 3）。`RunResult.reasons` は拒否のコードの tuple（`START_REFUSED`・`PLAN_REFUSED` のときだけ。ほかは `()`）で、終了コードではない。
+- **3**: `step_runner` は `EXIT_START_REFUSED`（開始の拒否）、`record`・`camera_auto_run` は `EXIT_NOT_SEEN`（タグが見えない）。**意味が違う**。**`camera_auto_run auto` の 3 には 2 つの意味がある**: `ik_move` の開始の拒否（`START_REFUSED`。`move_legs` が返した `RunResult` の `exit_code` を、`cmd_auto` がそのまま返す）と、`camera_auto_run` 自身の `EXIT_NOT_SEEN`（点が足りない `not enough points`、最後の確認で見えない、など）。**点の移動が終わった後に出るまとめの行の `stop` の欄で見分ける**（`START_REFUSED at …` か `none` か）。`only N poses can be chosen`（3）は移動の前なので、まとめの行は出ない。`--skip-refused` で拒否を飛ばして最後まで行けば、点が足りていれば 0（足りなければ `not enough points` で 3）。`RunResult.reasons` は拒否のコードの tuple（`START_REFUSED`・`PLAN_REFUSED` のときだけ。ほかは `()`）で、終了コードではない。
 - **4**: `ik_move` の `SHORT`（先端の誤差が 10 mm を超えた）。`ik_move_run` は `SHORT` の到着で 4 を返す。`auto_session` の `EXIT_SHORT` は同じ値を保つ（試験が一致を保つ）。**`camera_auto_run` の `auto`・`coarse` も、`SHORT` で止まったときは 4 を返す**（`move_legs` は、5 関節がすべて 0.06 rad 以内の `SHORT` だけを到着として受け入れ（決定 M）、超えたときは `STOP at` を出して `ik_move` の結果を返す。`cmd_auto`・`cmd_coarse` が `stopped.exit_code` をそのまま返す。**読みと試験で確かめた。実機では未確認**）。意味は `ik_move_run` と同じ（先端の誤差が 10 mm 超）。見分け方: `auto` は、点の移動が終わった後のまとめの行の `stop SHORT at <ラベル>` で見分ける。`coarse` はまとめの行が無いので、`STOP at <ラベル>: SHORT …` の行（events.log にも書かれる）で見分ける。
 - **5**: `record` と `camera_auto_run` の `EXIT_NO_INPUT`。
 
@@ -86,7 +77,6 @@
 ## 6. 読み切れていない部分（推測・未確認）
 
 - `ik_model_check` の 2: 「いずれかの行が許容を超えた」（`model_check.is_over` が真の行がある）と、コードから読んだ。意味づけ（モデルと MoveIt の FK の差が許容を超えた）は**推測**。1 は `RuntimeError`（`/compute_fk` の呼び出し・`/joint_states` の取得の失敗）と読んだが、どの呼び出しかは**未照合**。
-- `camera_verify_run` の 3 の文言（4 章）。
 - 道具ごとの 3 章の「返す値」は、定数を `return` している箇所の読み取り。経路ごとの実行は、していない。
 
-**定数を変えたら、これを流す**: `python3 -B docs/reference/check_exit_codes.py`（表の定数 25 件を、コードの定義と照合する。ほかに `camera_auto_run` の 2 つの検査があり、出力の `constants checked` は 27。食い違いがあれば終了コード 1）。
+**定数を変えたら、これを流す**: `python3 -B docs/reference/check_exit_codes.py`（表の定数 21 件を、コードの定義と照合する。ほかに `camera_auto_run` の 2 つの検査があり、出力の `constants checked` は 23。食い違いがあれば終了コード 1）。

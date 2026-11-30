@@ -211,11 +211,11 @@ TEST(CalibrationSource, OldFormatIsShownAsBefore)
 TEST(CalibrationSource, NewFormatShowsTheFieldsThatApplyWrites)
 {
   EXPECT_EQ(
-    source_of("source:\n  kind: ros_calibrated\n  measure_file: calibration_records/2026-11-11/measure_C1c_1.json\n"
-              "  backup_file: calibration_records/2026-11-11/eeprom_backup_20261111-163729.json\n"
+    source_of("source:\n  kind: ros_calibrated\n  measure_file: 9609c35:calibration_records/2026-11-11/measure_C1c_1.json\n"
+              "  backup_file: 9609c35:calibration_records/2026-11-11/eeprom_backup_20261111-163729.json\n"
               "  applied_at: 2026-11-11T19:43:04\n  applied_by: so_arm101_calib 0.2.0\n"),
-    "ros_calibrated, measure_file=calibration_records/2026-11-11/measure_C1c_1.json, "
-    "backup_file=calibration_records/2026-11-11/eeprom_backup_20261111-163729.json, "
+    "ros_calibrated, measure_file=9609c35:calibration_records/2026-11-11/measure_C1c_1.json, "
+    "backup_file=9609c35:calibration_records/2026-11-11/eeprom_backup_20261111-163729.json, "
     "applied_at=2026-11-11T19:43:04, applied_by=so_arm101_calib 0.2.0");
   // 項目が欠けたら、その項目だけ出さない（? は出さない）
   EXPECT_EQ(source_of("source:\n  kind: ros_calibrated\n  applied_at: 2026-11-11T19:43:04\n"), "ros_calibrated, applied_at=2026-11-11T19:43:04");
@@ -322,7 +322,7 @@ TEST(InverseConversion, HardwareLimitsAreInsideTheLimitsOfTheYaml)
   }
 }
 
-// ---- 角度の補正値 zero_offset_deg（J1。docs/design/joint_offset_plan.md）----
+// ---- 角度の補正値 zero_offset_deg（J1。9609c35:docs/design/joint_offset_plan.md）----
 namespace
 {
 constexpr double kDegToRad = kPi / 180.0;

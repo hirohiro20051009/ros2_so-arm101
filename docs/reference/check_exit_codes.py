@@ -11,8 +11,7 @@ mods = {'so_arm101_ik/step_runner.py': S+'so_arm101_ik/so_arm101_ik/step_runner.
         'so_arm101_ik/ik_move.py': S+'so_arm101_ik/so_arm101_ik/ik_move.py',
         'so_arm101_camera/auto_session.py': S+'so_arm101_camera/so_arm101_camera/auto_session.py',
         'so_arm101_camera/record.py': S+'so_arm101_camera/so_arm101_camera/record.py',
-        'so_arm101_camera/extrinsics.py': S+'so_arm101_camera/so_arm101_camera/extrinsics.py',
-        'so_arm101_calibration/zero_offset.py': S+'so_arm101_calibration/so_arm101_calibration/zero_offset.py'}
+        'so_arm101_camera/extrinsics.py': S+'so_arm101_camera/so_arm101_camera/extrinsics.py'}
 def defs(path):
     d = {}
     for l in (root/path).read_text().split('\n'):
@@ -39,10 +38,6 @@ for l in doc:
         got = value(d, name)
     except KeyError:
         got = None
-    # alias to another module (zo.EXIT_REJECTED)
-    if got is None or not isinstance(got, int):
-        raw = d.get(name, '')
-        if raw.startswith('zo.'): got = value(defs(mods['so_arm101_calibration/zero_offset.py']), raw[3:])
     if got == want: ok += 1
     else: bad += 1; print('MISMATCH', f, name, 'doc', want, 'code', got)
 # table 3: tools exist and the listed values are defined somewhere; no line numbers in the doc

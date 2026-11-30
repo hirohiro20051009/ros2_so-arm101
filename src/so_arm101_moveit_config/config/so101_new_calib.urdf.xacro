@@ -8,7 +8,7 @@
     <xacro:arg name="calibration_file" default="" />         <!-- 実機のみ -->
     <xacro:arg name="read_only" default="true" />            <!-- 実機のみ。false で書き込みモード（段階2b-3b） -->
     <!-- ドライバの 1 周期の変化量の上限 = max_joint_speed × limit_window_s [rad]（既定 0.75 × 0.08 = 0.06 rad）。実機のみ。
-         MoveIt の既定の Scaling 0.1 の最悪（0.048 rad）の 1.25 倍。docs/design/servo_integration_plan.md 3.3.2 -->
+         MoveIt の既定の Scaling 0.1 の最悪（0.048 rad）の 1.25 倍。9609c35:docs/design/servo_integration_plan.md 3.3.2 -->
     <xacro:arg name="max_joint_speed" default="0.75" />
     <xacro:arg name="limit_window_s" default="0.08" />
     <!-- 段階2b-3b: 書き込みモード（read_only=false）のパラメータ。実機のみ -->

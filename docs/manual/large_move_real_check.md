@@ -4,29 +4,31 @@
 
 > **実機を動かす段（M1 以降）はユーザーだけが実行する。Claude Code は実機に対して実行しない。** Claude が実行したのはモック（`ROS_DOMAIN_ID=87`）だけ。**この手順書の M0〜M3' は、2026-11-15 にユーザーが実機で実施し、すべて合格した（結果は `docs/design/large_move_plan.md` 17 章）。**
 
-この道具: 解析 IK で関節の目標を出し、MoveIt に **計画だけ**させ（`plan_only`）、検査した軌道を `ExecuteTrajectory` で実行する。到達の判定は、止まってから測った関節角（`SUCCEEDED` は到達の根拠にしない。`open_loop_control: true`）。大きな移動の道具で、細かい補正（±3 mm）は `DiffMode`（`docs/records/diff_mode_real_check.md`）とカメラの段の仕事。
+この道具: 解析 IK で関節の目標を出し、MoveIt に **計画だけ**させ（`plan_only`）、検査した軌道を `ExecuteTrajectory` で実行する。到達の判定は、止まってから測った関節角（`SUCCEEDED` は到達の根拠にしない。`open_loop_control: true`）。大きな移動の道具で、細かい補正（±3 mm）は `DiffMode` とカメラの段の仕事。
 
 ## 共通の約束（この手順書で参照する元）
 
 次は書き写さず、参照する。**この手順書でも同じに守る。**
 
-| 約束 | 参照 |
-|---|---|
-| 実行するのはユーザーだけ。端末は launch 用（ログを流す。操作しない）と操作用の 2 つ以上。止めるのは Ctrl-C だけ（`kill -9`・`pkill`・`killall` はしない） | `docs/records/diff_mode_real_check.md` の「共通の約束」の 1・2、`docs/records/servo_real_check.md` の「共通の約束（全段階）」の 1・2 |
-| 新しい端末（**conda を activate していない**端末）。準備の 3 行（`source /opt/ros/humble/setup.bash`、`source ~/ros2_so-arm101/install/setup.bash`、`export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp`）。**`ROS_DOMAIN_ID` は設定しない（87 はモック専用）** | `servo_real_check.md:18`、`:88-95`（「0. 準備（共通）」） |
-| 書き込みモードの前に、腕を折りたたみ姿勢にして手で支える。止める前にも支える（Ctrl-C でトルクが OFF になり、腕は落ちる） | `diff_mode_real_check.md` の約束 2 |
-| 床: 先端 z ≥ 0.045 m。腕の周りに物を置かない | 約束 3 |
-| 非常停止は 12 V を切る。常に片手を電源の近くに置く | 約束 4、`servo_real_check.md:22` |
-| `ros2` のコマンドは `--no-daemon` が使えるものには付ける（`ros2 control list_controllers` は使えない。付けない） | 約束 6、`diff_mode_real_check.md:72` |
-| ログは `tee -i` と `echo "exit=${PIPESTATUS[0]}"`。気になるログ（`FAULT:`・`COMMUNICATION LOST`・`read failed`・`step limit` の WARN）が出たら中止して、支えながら Ctrl-C。原因を報告してから再開する | `servo_real_check.md:23`（約束 6）、`:113`、`:123`、`:371-377`（ログの表） |
-| **停止のたびに**、ログに `[deactivate] torque OFF and Lock=1 confirmed (read back) on all joints` と `deactivated. reads=…` の 2 行があること。無ければ、腕を支えて 12 V を切る（S6） | `docs/records/servo_real_check.md` の「停止したあとの確認（W 段階。**毎回**）」の 1 |
-| `move_group`・`rviz2` が exit code −11 は、終了時の既知の挙動（`deactivated.` の後なら無視してよい） | `servo_real_check.md:376` |
-| 止まっていることの確認（コマンド A） | `servo_real_check.md:47` |
-| 後始末の確認: `ps aux \| grep -E "ros2_control_node\|move_group\|robot_state_pub\|rviz2\|controller_manager/spawner\|static_transform_publisher" \| grep -v -E "grep\|gvfsd"` が空、`ros2 node list --no-daemon` が空 | `servo_real_check.md:25`（約束 8）、`diff_mode_real_check.md:146` |
+「コマンド A」は、止まっていることの確認: 位置を 0.6 秒あけて 2 回読み、5 関節の差がすべて 0.003 rad 以内で、MoveIt の実行が終わっていること。
+
+| 約束 |
+|---|
+| 実行するのはユーザーだけ。端末は launch 用（ログを流す。操作しない）と操作用の 2 つ以上。止めるのは Ctrl-C だけ（`kill -9`・`pkill`・`killall` はしない） |
+| 新しい端末（**conda を activate していない**端末）。準備の 3 行（`source /opt/ros/humble/setup.bash`、`source ~/ros2_so-arm101/install/setup.bash`、`export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp`）。**`ROS_DOMAIN_ID` は設定しない（87 はモック専用）** |
+| 書き込みモードの前に、腕を折りたたみ姿勢にして手で支える。止める前にも支える（Ctrl-C でトルクが OFF になり、腕は落ちる） |
+| 床: 先端 z ≥ 0.045 m。腕の周りに物を置かない |
+| 非常停止は 12 V を切る。常に片手を電源の近くに置く |
+| `ros2` のコマンドは `--no-daemon` が使えるものには付ける（`ros2 control list_controllers` は使えない。付けない） |
+| ログは `tee -i` と `echo "exit=${PIPESTATUS[0]}"`。気になるログ（`FAULT:`・`COMMUNICATION LOST`・`read failed`・`step limit` の WARN）が出たら中止して、支えながら Ctrl-C。原因を報告してから再開する |
+| **停止のたびに**、ログに `[deactivate] torque OFF and Lock=1 confirmed (read back) on all joints` と `deactivated. reads=…` の 2 行があること。無ければ、腕を支えて 12 V を切る（S6） |
+| `move_group`・`rviz2` が exit code −11 は、終了時の既知の挙動（`deactivated.` の後なら無視してよい） |
+| 止まっていることの確認（コマンド A） |
+| 後始末の確認: `ps aux \| grep -E "ros2_control_node\|move_group\|robot_state_pub\|rviz2\|controller_manager/spawner\|static_transform_publisher" \| grep -v -E "grep\|gvfsd"` が空、`ros2 node list --no-daemon` が空 |
 
 この道具に固有のこと:
 
-- **Servo は削除済み**（`8dc64f2`）。`servo_real_check.md` の止め方 S1〜S4 は Servo 用で、**使えない。腕を止める手段は S5 と S6 だけ**（下の「止め方」）。
+- **Servo は削除済み**（`8dc64f2`）。止め方 S1〜S4 は Servo 用で、**使えない。腕を止める手段は S5 と S6 だけ**（下の「止め方」）。
 - **CSV は上書きされる**（`--csv` は `'w'` で開く）。**同名のファイルが無いことを、毎回 `ls` で確かめる**（下の各段）。
 - `--dry-run` は何も送らず、計画もせず、CSV も作らない。読み取り専用の起動でも動く（desired が無くてよい）。
 - 確認は 2 回（開始、送信）。`[y/N]` で、`y` か `yes` と Enter だけが「する」（Enter だけは「しない」）。時間切れは無い（`NOT_CONFIRMED` は、`y` 以外の答えか入力の終わりのとき）。
@@ -63,7 +65,7 @@
 | **確認の画面**（`Start from this state?`、`Send this trajectory?`） | **何も送らずに終わる**（腕は動いていない） | `n` と Enter、Enter だけ、または Ctrl-C（終了コード 2 または 130）。`y` 以外の答えは `NOT_CONFIRMED` |
 | 計画の最中（確認の後、実行の前） | 何も動いていない。計画は捨てられる | Ctrl-C（130） |
 | **送った後**（`ExecuteTrajectory` の実行中） | **道具の Ctrl-C は腕を止めない。** 道具は終わるが、進行中のゴールは軌道の最後まで進む（モックで確認。16.6 の d: kill の後も reference が約 3 秒動き続け、`SUCCEEDED` で終わった） | 道具の Ctrl-C は、何も送らず、何も取り消さず、終了コード 130 で終わるだけ |
-| **腕を止めたいとき** | S5（launch の端末で Ctrl-C を 1 回。**トルク OFF で腕が落ちる**。腕を支える）、S6（12 V を切る。最後の手段。条件は `docs/records/servo_real_check.md` の「止め方の表」の下の「12 V を切る条件」） | これだけ |
+| **腕を止めたいとき** | S5（launch の端末で Ctrl-C を 1 回。**トルク OFF で腕が落ちる**。腕を支える）、S6（12 V を切る。最後の手段） | これだけ |
 
 **M3' は 5 秒ほど動く**（モックの計画で 4.96〜5.11 秒）。M2 は 3 秒ほど。**動いている間は、片手を 12 V の電源の近くに置き、もう片手で腕の近くを支える（落ちるときに受ける）。**
 
@@ -103,7 +105,7 @@ python3 -u tools/ik_move_run.py --dry-run --goal 0.200 0.000 0.060 --pitch-deg -
 
 - **見込み（モックの結果。16.6 の e）**: `STOP START_REFUSED: START_FLOOR_MEASURED: the measured tip is at z = 0.03… m (minimum 0.045 m)`、`exit=3`。**他の理由も一緒に出ることがある**（`MOVE_JOINT_TOO_FAR`: 出発点から T の付近への lift・elbow の移動は約 1.1 rad で 1.0 rad を超える）。
 - **合格: 拒否されること**（理由に `START_FLOOR_MEASURED` が含まれる）。何も送られていない（CSV も作られない）。`START_FLOOR_MEASURED` が出なければ、中止して報告（出発点が床の上にある、または検査が効いていない）。
-- 止める: launch の端末で Ctrl-C を 1 回（読み取り専用なのでトルクは入っていない）。`deactivated (no register was written)` の行（`servo_real_check.md:122`）と `exit=0`。
+- 止める: launch の端末で Ctrl-C を 1 回（読み取り専用なのでトルクは入っていない）。`deactivated (no register was written)` の行と `exit=0`。
 
 ## M1. 書き込みの起動と T への移動（RViz）。T で dry-run
 
@@ -115,14 +117,14 @@ ros2 launch so_arm101_bringup bringup.launch.py mock:=false read_only:=false tor
   | tee -i ~/so_arm101_check/large_<日付>_M/M1_launch.log; echo "exit=${PIPESTATUS[0]}"
 ```
 
-操作用の端末で（`diff_mode_real_check.md` の V2a と同じ）: `ros2 control list_controllers`（`--no-daemon` は付けない）で `arm_controller` が active、コマンド A（`servo_real_check.md:47`）で `STOPPED`、ドライバの WARN なし。続けて bag を始める（別の端末。`ls` で `bag_M` が無いことを確かめてから）:
+操作用の端末で: `ros2 control list_controllers`（`--no-daemon` は付けない）で `arm_controller` が active、コマンド A で `STOPPED`、ドライバの WARN なし。続けて bag を始める（別の端末。`ls` で `bag_M` が無いことを確かめてから）:
 
 ```bash
 ls ~/so_arm101_check/large_<日付>_M/bag_M
 ros2 bag record -o ~/so_arm101_check/large_<日付>_M/bag_M /joint_states /arm_controller/controller_state
 ```
 
-**T へ移動する（RViz。W1 の手順。`servo_real_check.md:253` 以降）**: MotionPlanning で **Planner は OMPL**、**Velocity Scaling と Acceleration Scaling は 0.1 のまま**。Planning タブで **Start State と Goal State を `<current>` に選び直してから**、Joints タブで整数の度に設定する: **shoulder_pan 0、shoulder_lift −22、elbow_flex +30、wrist_flex +83、wrist_roll 0**（gripper は触らない）。Plan してアニメーションを見てから（先端が下がらない・動かさない関節が動かない）、Execute。動きが止まってから、実測を控える（`ros2 topic echo --once --no-daemon --field position /joint_states`）。**この実測が、T のばらつきの記録**（2026-11-15 の V2b の実測は 0、−0.38282、0.56234、1.45610、−0.00690）。
+**T へ移動する（RViz。W1 の手順）**: MotionPlanning で **Planner は OMPL**、**Velocity Scaling と Acceleration Scaling は 0.1 のまま**。Planning タブで **Start State と Goal State を `<current>` に選び直してから**、Joints タブで整数の度に設定する: **shoulder_pan 0、shoulder_lift −22、elbow_flex +30、wrist_flex +83、wrist_roll 0**（gripper は触らない）。Plan してアニメーションを見てから（先端が下がらない・動かさない関節が動かない）、Execute。動きが止まってから、実測を控える（`ros2 topic echo --once --no-daemon --field position /joint_states`）。**この実測が、T のばらつきの記録**（2026-11-15 の V2b の実測は 0、−0.38282、0.56234、1.45610、−0.00690）。
 
 T で、動かさない確認（コマンド A で `STOPPED` の後）。**M2・M3' の実際のコマンド（下の M2・M3' の段と同じ目標・同じ `--pitch-deg -91.0 --roll-deg 0`）に `--dry-run` を付けただけのものを、実機の T で、2 つとも通す**（`--csv` は付けない。`--dry-run` は CSV を作らない）。
 
@@ -199,10 +201,10 @@ python3 -u tools/ik_move_run.py --joints-deg 0 -22 30 83 0 \
 
 ## 最後: RViz で出発点へ戻す（V8）
 
-**出発点は床の下（先端 z ≈ 0.033 m）なので、この道具では戻せない**（`START_FLOOR_MEASURED` ではなく、目標の `GOAL_FLOOR` で拒否される）。`diff_mode_real_check.md` の V8（`:140-146`）と同じに、RViz で戻す。2026-11-15 の V8 の実績の目標: **shoulder_pan −4、shoulder_lift −85、elbow_flex +96、wrist_flex +25、wrist_roll −3 度**（出発点との差は最大 0.0184 rad だった）。**これは補正前の座標の実績で、F6 の補正（elbow_flex の `zero_offset_deg = -6.3`）の後は使わない**（elbow +96° は補正後の真の上限 +92.2° を超える。`docs/design/f6_plan.md`）。**補正後の戻し先は、起動直後（`zero_offset_apply_real_check.md` の段 a）の読みを四捨五入した整数の度**（elbow_flex は約 +90°）。
+**出発点は床の下（先端 z ≈ 0.033 m）なので、この道具では戻せない**（`START_FLOOR_MEASURED` ではなく、目標の `GOAL_FLOOR` で拒否される）。V8 と同じに、RViz で戻す。2026-11-15 の V8 の実績の目標: **shoulder_pan −4、shoulder_lift −85、elbow_flex +96、wrist_flex +25、wrist_roll −3 度**（出発点との差は最大 0.0184 rad だった）。**これは補正前の座標の実績で、F6 の補正（elbow_flex の `zero_offset_deg = -6.3`）の後は使わない**（elbow +96° は補正後の真の上限 +92.2° を超える。`docs/design/f6_plan.md`）。**補正後の戻し先は、起動直後の読みを四捨五入した整数の度**（elbow_flex は約 +90°）。
 
 1. コマンド A で `STOPPED`。実測を読む。
-2. RViz の MotionPlanning: OMPL、Scaling 0.1。Planning タブで **Start State と Goal State を `<current>` に選び直してから**、Joints タブで上の整数の度に設定。Plan → アニメーションを見る（先端が床に近づきすぎない）→ Execute。**elbow_flex は +91°（+1.588 rad）を超える値には戻さない**（補正後の真の上限は +92.2° = +1.6093 rad。+1.69009 rad は補正前の座標の値で、`servo_real_check.md:341` も補正前の記述）。実行の開始位置と実測の差が 0.01 rad 以内であること（`allowed_start_tolerance` 0.01。超えると実行が拒否される。拒否されたら、実測を読み直して計画し直す）。
+2. RViz の MotionPlanning: OMPL、Scaling 0.1。Planning タブで **Start State と Goal State を `<current>` に選び直してから**、Joints タブで上の整数の度に設定。Plan → アニメーションを見る（先端が床に近づきすぎない）→ Execute。**elbow_flex は +91°（+1.588 rad）を超える値には戻さない**（補正後の真の上限は +92.2° = +1.6093 rad。+1.69009 rad は補正前の座標の値で）。実行の開始位置と実測の差が 0.01 rad 以内であること（`allowed_start_tolerance` 0.01。超えると実行が拒否される。拒否されたら、実測を読み直して計画し直す）。
 3. 腕を折りたたみ姿勢で支え、**launch の端末で Ctrl-C を 1 回**（S5）。bag の端末でも Ctrl-C。
 4. 停止後の確認: `[deactivate] torque OFF and Lock=1 confirmed …` と `deactivated.` の 2 行、`exit=0`。`ps` と `ros2 node list --no-daemon` が空。
 
@@ -210,7 +212,7 @@ python3 -u tools/ik_move_run.py --joints-deg 0 -22 30 83 0 \
 
 ## 中止の基準（どの段でも）
 
-`diff_mode_real_check.md:148` の基準（ドライバの WARN、異音、先端 z < 0.045 m、`FAULT`・`COMMUNICATION LOST`）に加えて、この道具では:
+基準（ドライバの WARN、異音、先端 z < 0.045 m、`FAULT`・`COMMUNICATION LOST`）に加えて、この道具では:
 
 - M0 で `START_FLOOR_MEASURED` が出ない、M1 以降で `START_FLOOR_MEASURED` が出る（T は床の上のはず）。
 - M2 の `dry-run` が通らない。

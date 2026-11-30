@@ -21,7 +21,7 @@
 """
 Steps of "move, stop, measure" around the differential mode.
 
-(P5; docs/design/analytic_diff_plan.md 7.14)
+(P5; 9609c35:docs/design/analytic_diff_plan.md 7.14)
 
 This module has no ROS, no clock of its own and no I/O: the caller supplies an `io` object (the
 inputs, the time, the confirmation, the status of the actions) and a `sender` (the destination:
@@ -57,7 +57,7 @@ ROUTES = ('direct', 'moveit')
 # Inputs and waiting (docs 7.14.2, 7.14.3). Values marked (guess) have no measurement behind them.
 MAX_AGE = 0.3  # s, age of an input (guess)
 INPUT_WAIT = 5.0  # s, wait for the first inputs (send_joint_delta.py)
-STOP_TOL = 0.003  # rad, command A of servo_real_check.md
+STOP_TOL = 0.003  # rad, command A of 9609c35:docs/records/servo_real_check.md
 STOP_INTERVAL = 0.6  # s, command A
 SETTLE_MIN = 1.5  # s, so101_diffik.py (old code)
 SETTLE_TIMEOUT = 8.0  # s (guess)
@@ -82,7 +82,8 @@ MOVEIT_PLANNING_ATTEMPTS = 10  # ros_bridge.py (old code)
 
 # first point of a planned trajectory (docs 7.14.3, decision 19)
 FIRST_POINT_DESIRED_TOL = 0.005  # rad: about 3 ticks, the dead band when closing (measured)
-FIRST_POINT_MEAS_TOL = 0.01  # rad: allowed_start_tolerance of MoveIt (servo_real_check.md W6)
+# rad: allowed_start_tolerance of MoveIt (9609c35:docs/records/servo_real_check.md W6)
+FIRST_POINT_MEAS_TOL = 0.01
 
 ORIGIN_RADIUS = 0.05  # m, HARD_MAX_DISTANCE of the differential mode
 ORIGIN_RADIUS_MAX = dm.HARD_MAX_DISTANCE

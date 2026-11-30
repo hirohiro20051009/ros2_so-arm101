@@ -231,7 +231,8 @@ def test_rough_extrinsics_refuse_fewer_than_3_points_and_a_line():
 def test_the_rough_extrinsics_of_the_first_4_fixed_points_are_inside_the_design_window(cam):
     # 0.895 mm of noise per axis and the zero offsets wrong by +2, -2, +3 deg (lift, elbow, wrist).
     # This only guards against a gross error: the design window is 5 cm and 5 deg, and the
-    # distribution of the error (95 % point) is measured by the offline study (inventory.md).
+    # distribution of the error (95 % point) is measured by the offline study
+    # (9609c35:docs/inventory.md).
     t, r = camera_at(*cam)
     q = ps.coarse_poses()[:4]
     tags = ps.candidates_from_q(CHAIN, OFFSET, q).tag

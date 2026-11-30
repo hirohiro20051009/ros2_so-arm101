@@ -5,7 +5,7 @@
 // 期待値（基準の値）は LeRobot 0.4.2 (Apache-2.0, Copyright 2024 The HuggingFace Inc. team) が書く値:
 //   lerobot/robots/so101_follower/so101_follower.py  SO101Follower.configure()（149-171 行）
 //   lerobot/motors/feetech/feetech.py                FeetechMotorsBus.configure_motors()（222-230 行）
-// 出典と対応は docs/reference/third_party.md。値は docs/inventory.md「段階2b-3 の計画 v3」の表。
+// 出典と対応は docs/reference/third_party.md。値は 9609c35:docs/inventory.md「段階2b-3 の計画 v3」の表。
 //
 // 不一致のときの扱い（承認済み）:
 //   read_only:=true  → WARN のみで起動を続ける（2b-3a の確認、将来のリーダーアーム）

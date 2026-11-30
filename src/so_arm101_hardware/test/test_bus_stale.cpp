@@ -1,6 +1,6 @@
 // Copyright 2026 so_arm101 authors. MIT License.
 //
-// バス層の「古い応答の取り違え」の試験（docs/design/bus_layer_fix_plan.md の 3・4 章）。
+// バス層の「古い応答の取り違え」の試験（9609c35:docs/design/bus_layer_fix_plan.md の 3・4 章）。
 // 偽サーボ（pty。実機・実ポートは開かない）の「応答を遅らせる」機能で、競合を決定的に再現する。
 #include <gtest/gtest.h>
 

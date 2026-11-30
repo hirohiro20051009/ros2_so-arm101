@@ -6,6 +6,7 @@ log/
 # Python
 __pycache__/
 *.py[cod]
+.pytest_cache/
 
 # Local backups
 *.bak
@@ -16,8 +17,6 @@ __pycache__/
 *.swp
 *~
 .DS_Store
-
-# Archived generated build outputs
 
 # ローカルのパスを含む環境セットアップ
 setup_so101.sh

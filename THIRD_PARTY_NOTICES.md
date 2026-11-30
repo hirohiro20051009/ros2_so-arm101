@@ -2,7 +2,7 @@
 
 This repository's own code is under the MIT License (`LICENSE`, Copyright (c) 2026 hiro).
 The following parts come from, or are derived from, other projects. Their attribution is kept here.
-Details and the history: `docs/reference/third_party.md`, `docs/design/license_plan.md`.
+Details and the history: `docs/reference/third_party.md`, `9609c35:docs/design/license_plan.md`.
 
 ## 1. TheRobotStudio / SO-ARM100 — Apache License 2.0
 

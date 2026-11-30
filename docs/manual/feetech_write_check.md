@@ -1,7 +1,7 @@
 # 実機確認手順: 書き込みモード（トルク ON、Goal_Position）（段階2b-3c）
 
 対象: 書き込みモード（`read_only:=false`）。**腕が動く。サーボにトルクが入る。** 実行するのはユーザーだけ（Claude は実機を動かさない）。
-実装の仕様は `docs/inventory.md` の「段階2b-3 の計画 v3」と「段階2b-3b の計画 v4」。
+実装の仕様は `9609c35:docs/inventory.md` の「段階2b-3 の計画 v3」と「段階2b-3b の計画 v4」。
 
 起動の既定: `read_only` は `true`。**書き込みモード（トルク ON）は `read_only:=false` を明示したときだけ**。この手順書の書き込みモードの起動コマンドは `read_only:=false` を明示してあり、`read_only` を書いていないコマンド（読み取り専用の確認など）は読み取り専用で起動する。LeRobot 経路と `hardware` 引数は削除した（LeRobot 経路はタグ `stage2c-done` に残る）。**`hardware:=…` を付けると、起動前にエラーで止まる**（外して実行する）。
 
@@ -26,13 +26,13 @@
 
 | 順 | ステップ | 腕・トルク | 何をするか | 報告してほしいもの |
 |---|---|---|---|---|
-| 1 | **C0.6**（案 C の確認。`docs/records/so_arm101_calibration_check.md`） | トルク OFF。EEPROM に書く（gripper、同じ値） | 手順 0（新しいバックアップ `eeprom_backup_before_C0.6.json` を取り、`eeprom_after_C3.json` と全関節が一致することを確かめる）→ 1（dry-run で gripper が 547/1454/2944 を確かめる）→ 2・3（書く・状態確認）→ 4（待ち 0 ms）。戻す方法と終了コードごとの対応は C0.6 の節。**実行前に Claude に伝えて確認を得る** | 手順 0 の `MATCH`/`DIFF`、dry-run の gripper の 3 値、各ログと `exit=`、`time` の出力、失敗時は `bus:` の行 |
+| 1 | **C0.6**（案 C の確認） | トルク OFF。EEPROM に書く（gripper、同じ値） | 手順 0（新しいバックアップ `eeprom_backup_before_C0.6.json` を取る）→ 1（dry-run で gripper が 547/1454/2944 を確かめる）→ 2・3（書く・状態確認）→ 4（待ち 0 ms）。戻す方法と終了コードごとの対応は C0.6 の節。**実行前に Claude に伝えて確認を得る** | 手順 0 の `MATCH`/`DIFF`、dry-run の gripper の 3 値、各ログと `exit=`、`time` の出力、失敗時は `bus:` の行 |
 | 2 | **読み取り専用の運転 10 分**（バス層の修正の健全性） | トルク OFF。腕は触らない | 下の「2. 読み取り専用 10 分」 | `deactivated (no register was written)` の行の全文（`reads`・`retried`・`failed_cycles`・`bus:`）、経過時間 |
 | 3 | **読み値のばらつきの確認**（出発点） | トルク OFF | 腕をたたみ切った姿勢に作り直して、読み取り専用の起動を 3 回（各 5 秒）。`[diag]` と `/joint_states` の elbow_flex を比べる | 3 回の elbow_flex の読み値（出発点 +1.69009 との差） |
 | 4 | **W0 を 5 回**（起動と停止の繰り返し） | トルク ON（保持のみ）。腕を両手で支える | 下の「4. W0 を 5 回」 | 各回の `startup_read_retries`・`deactivated.` の行（`bus:` を含む）、`checksum mismatch` が出たら `rx=` と `flushed_before_request=` の行を全部 |
 | 5 | **W1 → W2 → W3 → W3.5 → W4**（本文の各段階どおり。**W4 は 10 分**） | 各段階の支え方どおり | 各段階の合格基準を満たしてから次へ。W4 は OMPL、目標は elbow_flex を + に動かさない | 各段階の抜き出し（報告してほしいもの）＋ `deactivated.` の `retried`・`failed_cycles`・`monitors`・`rate_limited`・`port_contention`・`bus:` |
-| 6 | **RViz の重なり・問題2・`allowed_start_tolerance` の確認、範囲をわずかに超えた出発点からの計画の確認**（`inventory.md` の「未確認として残すもの」） | W4 と同じ起動で | 下の「6. 範囲を超えた出発点からの計画」（W3.5 の前、elbow が開いていない状態で行う）。その後、W4 の最初の Execute の前に、MotionPlanning の現在の状態で upper_arm_link と wrist_link の重なりを見る。Plan & Execute が実機で通るか | 下の「6」の報告項目、重なりの有無、Plan & Execute の結果（成功／中止の表示） |
-| 7 | **`measure` の記録**（任意。EEPROM には書かない。トルク OFF、ros2_control を止める） | トルク OFF | C1c と同じ手順（`docs/records/so_arm101_calibration_check.md`） | `記録:` の行と `bus:` の行（失敗 0、間隔 約 21.7 ms、`drained_bytes=0 id_mismatch=0 answered_first=0`） |
+| 6 | **RViz の重なり・問題2・`allowed_start_tolerance` の確認、範囲をわずかに超えた出発点からの計画の確認**（`9609c35:docs/inventory.md` の「未確認として残すもの」） | W4 と同じ起動で | 下の「6. 範囲を超えた出発点からの計画」（W3.5 の前、elbow が開いていない状態で行う）。その後、W4 の最初の Execute の前に、MotionPlanning の現在の状態で upper_arm_link と wrist_link の重なりを見る。Plan & Execute が実機で通るか | 下の「6」の報告項目、重なりの有無、Plan & Execute の結果（成功／中止の表示） |
+| 7 | **`measure` の記録**（任意。EEPROM には書かない。トルク OFF、ros2_control を止める） | トルク OFF | C1c と同じ手順 | `記録:` の行と `bus:` の行（失敗 0、間隔 約 21.7 ms、`drained_bytes=0 id_mismatch=0 answered_first=0`） |
 | 8 | **`drain_quiet_ms:=0` との比較**（問題が出たときだけ） | 問題の出た段階と同じ | **今は実施できない**: 起動引数 `drain_quiet_ms` が launch・xacro に無い（ドライバはコードの既定値 2 で動く）。引数を足すには `bringup.launch.py`・`so101_new_calib.urdf.xacro`・`so101_new_calib.ros2_control.xacro` の差分が要り、**ユーザーの承認が要る**（差分は Claude が示す）。承認されたら、`drain_quiet_ms:=0` を足した同じ起動で、同じ運転の `retried`・`failed_cycles`・`bus:` を比べる | 比較の表（0 と 2 の `retried`・`failed_cycles`・`bus:`） |
 
 ### 2. 読み取り専用 10 分
@@ -49,7 +49,7 @@ ros2 launch so_arm101_bringup bringup.launch.py mock:=false use_rviz:=false \
 ### 4. W0 を 5 回
 W0 の手順（本文の「W0. 保持のみ」）を**起動と停止を 5 回繰り返す**（W0 の失敗は過去に 4 回中 2 回だった。直近は 0 が続いている）。毎回、腕を折りたたみ姿勢で両手で支え、10 秒保持して Ctrl-C、`[deactivate] torque OFF and Lock=1 confirmed` を確認。ログは `write_C4_W0_1.log`〜`_5.log`。
 - 各回の記録: `startup_read_retries`、`[diag]` の行、`deactivated.` の行（`bus:` を含む）。
-- 合格: 5 回とも起動し、腕が動かず、`startup_read_retries=0`、`bus:` の `id_mismatch=0 answered_first=0 drained_bytes=0`。`checksum mismatch` が出たら、`flushed_before_request` が 0 より大きいか（要求の前に古いバイトがあった）0 か（配線・USB の化け）を見て、**`rx=` と `flushed_before_request=` の行を全部報告**する（W0 の過去の失敗の原因の切り分け。`docs/design/bus_layer_fix_plan.md` の 6 章）。
+- 合格: 5 回とも起動し、腕が動かず、`startup_read_retries=0`、`bus:` の `id_mismatch=0 answered_first=0 drained_bytes=0`。`checksum mismatch` が出たら、`flushed_before_request` が 0 より大きいか（要求の前に古いバイトがあった）0 か（配線・USB の化け）を見て、**`rx=` と `flushed_before_request=` の行を全部報告**する（W0 の過去の失敗の原因の切り分け）。
 - 5 回の後に、読み取り専用で状態を確認する（本文の W0 の最後と同じ。`torque_enable=0 lock=1`）。
 
 ### 6. 範囲をわずかに超えた出発点（elbow_flex +1.69009）からの計画
@@ -103,7 +103,7 @@ W0 の手順（本文の「W0. 保持のみ」）を**起動と停止を 5 回�
 - 上のどちらにも当たらない（`retried=0`、`failed_cycles=0`、`rate_limited=0`、`port_contention=0`、`bus:` の全カウンタが 0、`reads` の数が従来と同じ（約 50 Hz））。
 
 ### 実機でエラーを起こす試験はしない
-バスのバイトを壊す・止めるのは危険なので、実機ではしない。エラー時の挙動は偽サーボの試験で確認済み（`docs/inventory.md` の「バス層の修正」の段階 1〜4）。
+バスのバイトを壊す・止めるのは危険なので、実機ではしない。エラー時の挙動は偽サーボの試験で確認済み（`9609c35:docs/inventory.md` の「バス層の修正」の段階 1〜4）。
 
 ---
 
@@ -208,13 +208,13 @@ ros2 launch so_arm101_bringup bringup.launch.py mock:=false read_only:=false use
   python3 ~/ros2_so-arm101/tools/send_joint_delta.py shoulder_lift <開始時の値 - 今の値 + 0.02> --seconds 4
   ```
   **「− 0.02」は elbow_flex 専用**（戻す量が + なので、0.02 を引くと端の手前で止まる）。**shoulder_lift は + が開く向き（戻す量が −）なので「+ 0.02」**（戻す量の絶対値を 0.02 小さくする）。wrist_flex など端に近くない関節は 0.02 を足し引きしない。
-  ※ 折りたたみ姿勢の shoulder_lift / elbow_flex は関節リミットの端に近い（`inventory.md` の問題2）。**リミットの外へ向かう向きは動かさない**（ドライバは校正範囲でクランプする）。
+  ※ 折りたたみ姿勢の shoulder_lift / elbow_flex は関節リミットの端に近い（`9609c35:docs/inventory.md` の問題2）。**リミットの外へ向かう向きは動かさない**（ドライバは校正範囲でクランプする）。
 - **止め方**: 元の折りたたみ姿勢（開始時の値）に戻っている → **前腕に触れて重さを受ける** → **Ctrl-C**（脱力で腕が沈む）。
 - 合格: 沈まない／指令の向きに動く／`FAULT` なし／`rate_limited` が 0。
 
 ## W3.5. W4 の前に: 出発点から elbow_flex だけを少し開く
 
-理由: home の折りたたみ姿勢は衝突判定で Plan & Execute が中止される既知の問題がある（`inventory.md` の問題2）。RViz を使う前に、elbow_flex だけを少し開く。
+理由: home の折りたたみ姿勢は衝突判定で Plan & Execute が中止される既知の問題がある（`9609c35:docs/inventory.md` の問題2）。RViz を使う前に、elbow_flex だけを少し開く。
 **W3 に合格してから行う。** shoulder_lift は動かさない。他の関節も動かさない。
 
 - **出発点（W3.5 と W4 の基準。トルク OFF で手でたたみ切った姿勢を、C3 の後（新しい校正の座標）に、読み取り専用の起動で測った値。ユーザー報告。丸めた値は `~/so_arm101_check/calib_C3_pose_margin.log`）**。W4 の後に戻して Ctrl-C する姿勢もこれ。（旧校正の座標＝C3 の前の値は pan -0.08362、lift -1.51134、elbow +1.66938、wrist_flex +0.50941、roll -0.07135、gripper +0.01645。`~/so_arm101_check/start_pose.log`。今は使わない。）

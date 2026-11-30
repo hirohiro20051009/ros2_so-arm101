@@ -2,7 +2,7 @@
 
 読み手: ROS 2 を知らない人。自分の PC で `git clone` と `colcon build --symlink-install` ができる。腕の電源を入れてから、センターキャリブレーション、3 セッション、データをまとめるところまでを、この 1 本で通す。**実行するのはあなただけ。**
 
-状態: 2026-11-27 に書いた。**実機で最初から最後まで通したことは、まだ無い**（`docs/inventory.md` の「未確認のまま」）。想定外の表示が出たら、**そこまでのデータをまとめて終える**（7 章）。
+状態: 2026-11-27 に書いた。**実機で最初から最後まで通したことは、まだ無い**（`9609c35:docs/inventory.md` の「未確認のまま」）。想定外の表示が出たら、**そこまでのデータをまとめて終える**（7 章）。
 
 各コマンドの元の手順書（S5）は、コミット c674765 の `docs/manual/camera_c4_s5_real_check.md` から取り出せる。
 
@@ -86,7 +86,7 @@ git status --short
 
 ### 別のサイズのタグ
 
-直す場所の一覧（`docs/inventory.md` の「棚卸し 10」の要約。ファイルは名前で引く）:
+直す場所の一覧（`9609c35:docs/inventory.md` の「棚卸し 10」の要約。ファイルは名前で引く）:
 
 | 何が違うか | 直す場所 |
 |---|---|
@@ -99,7 +99,7 @@ git status --short
 - どれも、**build は要らない**（`--symlink-install`。`.py` の定数も、install 側が src へのリンク）。**プロセスの起動し直しは要る**（4 章の B の launch）。
 - 道具は、起動中の apriltag ノードの一辺が `tags.yaml` と合っているかを確かめ、違えば `refused:` で止まる。そのときは、B の launch を起動し直す。
 
-出所: `docs/inventory.md` の「棚卸し 10」、`id1_placement.py`・`pose_selection.py`・`joint_offsets.py` の定数（2026-11-27 に grep で確認）。
+出所: `9609c35:docs/inventory.md` の「棚卸し 10」、`id1_placement.py`・`pose_selection.py`・`joint_offsets.py` の定数（2026-11-27 に grep で確認）。
 
 ## 4. 端末と launch
 

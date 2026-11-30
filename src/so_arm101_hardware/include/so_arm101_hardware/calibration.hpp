@@ -1,7 +1,7 @@
 // Copyright 2026 so_arm101 authors. MIT License.
 //
 // 自前キャリブレーション yaml の読み込みと raw→rad 変換。
-// yaml の形式と意味は docs/inventory.md「段階2b-1」。段階2c では同じ形式の中身を差し替える。
+// yaml の形式と意味は 9609c35:docs/inventory.md「段階2b-1」。段階2c では同じ形式の中身を差し替える。
 //
 // 変換式は LeRobot 0.4.2 (Apache-2.0, Copyright 2024 The HuggingFace Inc. team) の
 //   lerobot/motors/motors_bus.py  MotorsBus._normalize()
@@ -41,7 +41,7 @@ struct JointCalibration
   int direction{1};      // +1 / -1
   double center{0.0};    // Angle のみ
   // Angle のみ。角度の補正値（度）。真の角度 = 換算の出力 + zero_offset_deg（direction を掛けた後に足す）。
-  // yaml の任意キー zero_offset_deg（既定 0）。LinearPercent では 0 以外を許さない。docs/design/joint_offset_plan.md
+  // yaml の任意キー zero_offset_deg（既定 0）。LinearPercent では 0 以外を許さない。9609c35:docs/design/joint_offset_plan.md
   double zero_offset_deg{0.0};
   int raw_min{0};
   int raw_max{0};
@@ -85,7 +85,7 @@ double rad_to_raw_continuous(const JointCalibration & j, int angle_ticks, double
 /// zero_offset_deg で到達できる範囲が縮む側だけ、縮んだ分を広げる:
 ///   s = −direction·zero_offset_deg·angle_ticks/360（補正で rad_to_raw の出力が動く tick 数）
 ///   s > 0 なら high = base + ceil(s)、s < 0 なら low = base + ceil(−s)、s = 0 なら両方 base。
-/// ceil は広げる向きの丸め。LinearPercent は常に base / base。docs/design/joint_offset_plan.md 4 章（案 B）
+/// ceil は広げる向きの丸め。LinearPercent は常に base / base。9609c35:docs/design/joint_offset_plan.md 4 章（案 B）
 struct ClampTolerance
 {
   int low{0};

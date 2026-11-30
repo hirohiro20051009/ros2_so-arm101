@@ -21,6 +21,7 @@
 """Tests of decision Q: the planning checks every leg with the functions of ik_move (no ROS)."""
 
 import json
+from pathlib import Path
 import types
 
 import numpy as np
@@ -30,8 +31,9 @@ from so_arm101_camera import pose_selection as ps
 from so_arm101_ik import ik_move
 from test_auto_session import _tool
 from test_joint_offsets import camera_at, CHAIN, OFFSET, ROOT
-from test_r_candidates_cameras import home_camera
+import yaml
 
+CONFIG = Path(__file__).resolve().parents[1] / 'config' / 'camera_extrinsics.yaml'
 T = np.radians(au.T_Q_DEG)
 # the rough camera pose of the session S5 (2026-11-25, state.json)
 S5_ROTATION = np.array([[-0.662633, 0.647282, -0.376755], [0.748821, 0.563444, -0.348996],
@@ -42,6 +44,22 @@ R_OF_S4 = [-22.9, -25.7, 19.4, 56.3, 0.0]  # 138.0 mm from T
 R_149 = [-34.4, -31.4, 24.9, 56.5, 0.0]  # 149.5 mm from T (planned)
 SPOTS = [(0.2, -0.1), (0.3, 0.1)]
 _CANDIDATES = []
+
+
+def _quat_matrix(q):
+    x, y, z, w = q
+    return np.array([
+        [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+        [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+        [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
+
+
+def home_camera():
+    """Return the camera pose of camera_extrinsics.yaml (the optical frame in base_link)."""
+    data = yaml.safe_load(CONFIG.read_text())
+    r_link = _quat_matrix(data['quaternion_xyzw'])
+    r_optical_in_link = np.array([[0, 0, 1], [-1, 0, 0], [0, -1, 0]], dtype=float)
+    return np.array(data['translation_m'], dtype=float), r_link @ r_optical_in_link
 
 
 @pytest.fixture(scope='module', autouse=True)

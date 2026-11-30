@@ -95,8 +95,8 @@
 
 | ファイル | 外か | 書く道具・手順 | 注意 |
 |---|---|---|---|
-| `so_arm101_hardware/config/follower_calibration.yaml` | 外（腕ごとの校正） | `so_arm101_calib`（`docs/manual/calibration_new_arm_remote.md`） | **変えると、記録の identity（meta の `follower_calibration_sha256`）が変わる。** `zero_offset_deg`（`elbow_flex` = −5.1°）は、2026-11-28 の全関節 `apply` が書いた既定値で、家の腕の当てはめ（増分 +0.11°、sd 0.33）を見て、この開発用の腕では確定とした（別の個体では未確認。515f4be）。記録の古い値（−6.3°。2026-11-16〜17、`wrist_roll` のねじの修理前）は `docs/records/zero_offset_apply_real_check.md` に残る |
-| `so_arm101_camera/config/camera_extrinsics.yaml`（と `.meta.yaml`） | 外 | `tools/camera_extrinsics_run.py` | **手で編集しない**（ファイルの先頭に書いてある）。**家のカメラの位置。別の腕・別の場所では `publish_extrinsics_tf:=false` で TF を切る**。**どのセッションの値かは、meta で確かめる**: `sha256sum camera_extrinsics.yaml` の値が meta の `extrinsics_sha256` と一致するか。一致すれば、meta の `created`・`tool`・`input`（CSV の sha256）・`joint_offsets.applied_deg`・`result` が、その値の記録。C2 の記録は `docs/records/camera_c2_real_check.md`。C4（S4・S5）の fit は反映していない（`docs/records/camera_c4_s5_results.md`） |
+| `so_arm101_hardware/config/follower_calibration.yaml` | 外（腕ごとの校正） | `so_arm101_calib`（`docs/manual/calibration_new_arm_remote.md`） | **変えると、記録の identity（meta の `follower_calibration_sha256`）が変わる。** `zero_offset_deg`（`elbow_flex` = −5.1°）は、2026-11-28 の全関節 `apply` が書いた既定値で、家の腕の当てはめ（増分 +0.11°、sd 0.33）を見て、この開発用の腕では確定とした（別の個体では未確認。515f4be） |
+| `so_arm101_camera/config/camera_extrinsics.yaml`（と `.meta.yaml`） | 外 | `tools/camera_extrinsics_run.py` | **手で編集しない**（ファイルの先頭に書いてある）。**家のカメラの位置。別の腕・別の場所では `publish_extrinsics_tf:=false` で TF を切る**。**どのセッションの値かは、meta で確かめる**: `sha256sum camera_extrinsics.yaml` の値が meta の `extrinsics_sha256` と一致するか。一致すれば、meta の `created`・`tool`・`input`（CSV の sha256）・`joint_offsets.applied_deg`・`result` が、その値の記録。C4（S4・S5）の fit は反映していない |
 | `so_arm101_camera/config/tags.yaml` | 外 | 手（印刷した一辺） | **一辺は `tags.yaml` だけに書く**（`apriltag.yaml` には一辺も ID も無い） |
 | `so_arm101_camera/config/tag_mount.yaml` | 外 | 手（測定値） | `docs/manual/venue_quickstart.md` |
 | `so_arm101_bringup/config/controllers.yaml` | 外（コントローラの設定。上流の値との差は `open_loop_control: true` の 1 項目） | 手 | `THIRD_PARTY_NOTICES.md` |
@@ -113,16 +113,11 @@
 |---|---|---|
 | `ik_move_run.py` | 解析 IK で目標を出し、MoveIt に計画だけさせ、検査した軌道を実行する（大きな移動）。**守ること（7 章）はここに実装されている** | `docs/manual/large_move_real_check.md` |
 | `send_joint_delta.py` | 1 関節だけを、今の位置から delta [rad] だけ動かす | `docs/manual/feetech_write_check.md` |
-| `pose_margin.py` | 姿勢が関節リミットまでどれだけ余裕があるかを表示する（腕は動かさない） | `docs/manual/feetech_write_check.md` |
 | `camera_auto_run.py` | C4 の自動撮影（`coarse`・`id1`・`rstill`・`rechoose`・`rlast`・`auto`。腕が動く）。`auto` だけに `--skip-refused`（pick・extra の点が `ik_move` に拒否されたとき、腕を動かさずにその点を飛ばす。既定は付けない = どの拒否でも止まる） | `docs/manual/venue_quickstart.md` |
 | `camera_offsets_fit_run.py` | ID 0 と ID 1 の記録から、外部パラメータと `zero_offset_deg` の増分を出す（表示だけ） | `docs/manual/venue_quickstart.md` |
-| `camera_record_run.py` | C2 の 1 点を記録する（読み取り専用） | 開発の確認用（当時の手順は `docs/records/camera_c2_real_check.md`） |
 | `camera_extrinsics_run.py` | C2 の CSV から `camera_extrinsics.yaml` を作る | 開発の確認用 |
-| `camera_verify_run.py` | C4 の独立した確認 | 開発の確認用 |
-| `diff_mode_run.py` | 解析 IK の差分モードを 1 ステップずつ回す | 開発の確認用（当時の手順は `docs/records/diff_mode_real_check.md`） |
+| `diff_mode_run.py` | 解析 IK の差分モードを 1 ステップずつ回す | 開発の確認用 |
 | `ik_model_check.py` | 解析 IK・FK の模型と MoveIt の FK の差を表にする（腕は動かさない） | 開発の確認用 |
-| `zero_offset_record_run.py` | 先端を机に当てた姿勢の関節角を CSV に追記する | 開発の確認用 |
-| `zero_offset_fit_run.py` | その CSV から `zero_offset_deg` を出す | 開発の確認用 |
 
 ## 7. 守ること
 
@@ -132,7 +127,7 @@
 - **`/arm_controller/joint_trajectory` や `follow_joint_trajectory` へ外から直接送ると、この検査を通らない。** 検査は、道具の `MoveLoop` の中で、送る前に行うだけで、コントローラとドライバにはない。ドライバにあるのは、1 周期の関節の動きの上限（`max_joint_speed`・`limit_window_s`。`sts3215_system.cpp`）だけで、床の検査は無い。`vr_follow`（`floor_z`）と `diff_mode_run` は、それぞれ自前の床の検査を持つ。**直接送るなら、読み手が同じ検査をする。**
 - **MoveIt の設定（URDF・関節リミット・`planning_frame`・IK solver）は、外から変えない**（`CLAUDE.md` の「ルール」）。
 - **キャリブの道具は、ros2_control を止めてから使う**（シリアルポートを占有する。`so_arm101_calibration` の説明）。
-- **`follower_calibration.yaml` の `zero_offset_deg`（`elbow_flex` = −5.1°）は、この開発用の腕では確定（別の個体では未確認）。** 全関節の `apply` が既定値 −5.1 を書く（a886c84）。2026-11-28 の家の腕の当てはめで、−5.1 に対する増分は +0.11°（sd 0.33）だった。確かめ方は `docs/manual/venue_quickstart.md` の 5.7 の fit。床当て（`docs/design/zero_offset_calib_plan.md`）は使わない。−6.3° の決め方の経緯は `docs/design/joint_offset_plan.md` の 5.4 と `docs/design/f6_plan.md`（履歴）。
+- **`follower_calibration.yaml` の `zero_offset_deg`（`elbow_flex` = −5.1°）は、この開発用の腕では確定（別の個体では未確認）。** 全関節の `apply` が既定値 −5.1 を書く（a886c84）。2026-11-28 の家の腕の当てはめで、−5.1 に対する増分は +0.11°（sd 0.33）だった。確かめ方は `docs/manual/venue_quickstart.md` の 5.7 の fit。床当ては使わない。−6.3° の決め方の経緯は `docs/design/f6_plan.md`（履歴）。
 - **到着の基準**: `REACHED` = 先端の誤差 10 mm 以内（`docs/manual/large_move_real_check.md`）。`SHORT` でも、各関節が目標から 0.06 rad 以内なら着いたとして扱う（決定 M。`docs/design/camera_c4_relative_plan.md` の 8.1 節）。これは基準で、実測の性能ではない。
 - **カメラ**: 置き方・R の条件・`scale` の基準は `docs/design/camera_c4_relative_plan.md` の 8 章（決定 P の反映の実装は無い。9 章）。
 - **VR 追従のレート**: `docs/design/p6_plan.md` の 7 章（`vr_follow.yaml` の `rate_hz`）。
@@ -143,8 +138,8 @@
 
 ## 9. 未確認（読み手に関係するもの）
 
-1. **VR 追従は、実際の VR 機器の入力では確かめていない。** 偽入力（Joy と PoseStamped を作るスクリプト）で、モックと実機（2026-11-17）を確かめただけ（`docs/manual/vr_follow_quickstart.md`、`docs/records/p6_real_check.md` の 3 章）。値は暫定。`vr_follow` を Ctrl-C で止めると、終了コードは 0（`exit_codes.md`）。
+1. **VR 追従は、実際の VR 機器の入力では確かめていない。** 偽入力（Joy と PoseStamped を作るスクリプト）で、モックと実機（2026-11-17）を確かめただけ（`docs/manual/vr_follow_quickstart.md`）。値は暫定。`vr_follow` を Ctrl-C で止めると、終了コードは 0（`exit_codes.md`）。
 2. **腕の到達精度の、実測の結果の記録は無い。** 7 章の基準（10 mm・0.06 rad）は基準で、性能の値ではない。
-3. **決定 P（`scale` が 1 ± 0.005 を反映の条件にする）を実装した定数は、まだ無い**（`inventory.md`）。
+3. **決定 P（`scale` が 1 ± 0.005 を反映の条件にする）を実装した定数は、まだ無い**（`9609c35:docs/inventory.md`）。
 4. **`camera_extrinsics.yaml` に反映したのは、1 回のセッションの値だけ**（5 章。meta の `created`）。今の値は、2026-11-28 の家の通しのデータ（`venue_20261128_s1/id0.csv`。20 点、RMS 1.89 mm）で求め、`zero_offset_deg` の `elbow_flex` = −5.1（今の校正と同じ世代。meta の `identity`）。補正はドライバが済ませているので、`--joint-offset` は付けていない（`joint_offsets.source` = none）。以前の値（2026-11-17、`elbow_flex` = −6.3、`wrist_roll` のねじの修理前）は、git の履歴に残る。カメラが動いたときの求め直しは `docs/manual/venue_quickstart.md` の 8 章。
-5. S5 の警告の未確認は、`docs/reference/warnings.md`（※の行）を見る。会場の手順を実機で通していない点は、`docs/manual/venue_quickstart.md` の冒頭の「状態」と `docs/inventory.md` の「未確認のまま」を見る。
+5. S5 の警告の未確認は、`docs/reference/warnings.md`（※の行）を見る。会場の手順を実機で通していない点は、`docs/manual/venue_quickstart.md` の冒頭の「状態」と `9609c35:docs/inventory.md` の「未確認のまま」を見る。

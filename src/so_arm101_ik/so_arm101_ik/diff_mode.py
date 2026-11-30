@@ -19,7 +19,9 @@
 # SOFTWARE.
 
 """
-Pure computation of the analytic differential mode (P4; docs/design/analytic_diff_plan.md 7.12).
+Pure computation of the analytic differential mode.
+
+(P4; 9609c35:docs/design/analytic_diff_plan.md 7.12)
 
 The mode accumulates differences on the target of the tip (the integral term), solves the
 analytic IK on the same elbow branch, and returns the next absolute joint command q_cmd.

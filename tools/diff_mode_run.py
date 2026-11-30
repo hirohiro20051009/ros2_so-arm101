@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""解析 IK の差分モードを、1 ステップずつ「動かす → 止まる → 測る」で回す（docs/design/analytic_diff_plan.md 7.14）。
+"""解析 IK の差分モードを、1 ステップずつ「動かす → 止まる → 測る」で回す（9609c35:docs/design/analytic_diff_plan.md 7.14）。
 
   # 実機: V1・V2 の確認（何も送らない。クライアントも作らない）
   python3 tools/diff_mode_run.py --route direct --dry-run --assume-desired-is-measured --offset 0.002 0 0

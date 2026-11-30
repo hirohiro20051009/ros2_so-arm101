@@ -50,7 +50,8 @@ from . import tag_mount as tm
 
 DEG = 180.0 / math.pi
 
-# Noise: C3-b rms 1.55 mm of the vector length, per axis divided by sqrt(3) (inventory.md).
+# Noise: C3-b rms 1.55 mm of the vector length, per axis divided by sqrt(3)
+# (9609c35:docs/inventory.md).
 SIGMA_POINT_M = 1.55e-3 / math.sqrt(3.0)
 SIGMA_HEIGHT_M = 1.0e-3
 Z_FACE_M = 0.0004  # -0.0024 (mounting plane) + 0.0028 (backing board); the desk is at delta 0
@@ -74,7 +75,8 @@ DELTA_WARN_DEG = 5.0
 R_DRIFT_MAX_M = 0.002
 # "at R" only if every joint is this close to the first reading (decision L': about 5 encoder
 # steps of 2 pi / 4096 rad). With this the apparent drift of a camera that did not move is
-# 0.9 mm at most (test_r_drift_joint_tolerance.py), under half of R_DRIFT_MAX_M.
+# 0.9 mm at most (9609c35:src/so_arm101_camera/test/test_r_drift_joint_tolerance.py),
+# under half of R_DRIFT_MAX_M.
 R_Q_MAX_RAD = 0.0075
 
 

@@ -25,7 +25,8 @@ Pure code: no ROS, no clock of its own. It reads the CSV and the meta file writt
 and computes everything from them. The only writes are in write_outputs (the extrinsics file and
 its record), which never overwrites without force and never writes a file that failed the checks.
 
-Every limit below is a guess (推測) until the first run; see docs/design/camera_stage_plan.md (9.1).
+Every limit below is a guess (推測) until the first run; see
+9609c35:docs/design/camera_stage_plan.md (9.1).
 """
 
 import csv
@@ -47,7 +48,8 @@ from . import tag_mount as tm
 
 # Row selection (all rows that satisfy every condition are used).
 CAM_N_MIN = 10  # frames kept per point (推測: about 2/3 of the 15 asked for)
-INCIDENCE_MAX_DEG = 60.0  # same as the study of the points (docs/design/camera_pose_study.md)
+# same as the study of the points (9609c35:docs/design/camera_pose_study.md)
+INCIDENCE_MAX_DEG = 60.0
 CAM_STD_MAX_M = 0.001  # m, on each axis (推測)
 GROUP_DISTANCE_M = 0.010  # m, rows this close are left out together in the leave-one-out (推測)
 
@@ -59,7 +61,7 @@ SCALE_WARN = 0.01  # |scale - 1| over this is a warning, the result is still acc
 SCALE_FAIL = 0.05  # |scale - 1| over this fails (user decision of 2026-11-17)
 SCALE_APPLY_MAX = 0.005  # decision P: a session counts for an apply only within 1 +- this
 SCALE_APPLY_TOL = 1e-9  # float slack: 1 - 0.995 is 0.0050000000000000044, not 0.005
-S_MIN_MIN_M = 0.025  # docs/design/camera_pose_study.md 3.3 (推測)
+S_MIN_MIN_M = 0.025  # 9609c35:docs/design/camera_pose_study.md 3.3 (推測)
 
 EXIT_OK = 0
 EXIT_FAIL = 2  # the checks failed or something refused: nothing was written

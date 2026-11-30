@@ -24,6 +24,6 @@ dpkg -l | awk '/^ii/ && $2 ~ /^ros-humble-(desktop|moveit|ros2-control|ros2-cont
 dpkg -s librealsense2-udev-rules | grep ^Version
 ```
 
-- 実機の実績の版（2.58.4）の出典は、`docs/inventory.md` の C1 の記録（Built with・Running with とも 2.58.4）。
+- 実機の実績の版（2.58.4）の出典は、`9609c35:docs/inventory.md` の C1 の記録（Built with・Running with とも 2.58.4）。
 - 2.59.2 は `60-librealsense2-mipi-udev-rules.rules` も入れる（D415 は USB なので関係しない）。入る先は同じ `/lib/udev/rules.d/`、依存も `at`・`rsync`・`v4l-utils` のまま。
 - この PC の ROS の apt は旧方式（`/etc/apt/sources.list.d/ros2.list`）で動かしている。手順書は、公式の新方式（`ros2-apt-source`）で書いた。

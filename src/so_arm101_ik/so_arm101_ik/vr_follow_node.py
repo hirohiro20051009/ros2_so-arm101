@@ -136,7 +136,8 @@ class VrFollowNode(Node):
         self.declare_parameter('pose_topic', POSE_TOPIC)
         self.config = self._read_config()
         if self.config.floor_z < fc.FLOOR_SAFE:
-            # a floor under 0.045 m is only for an arm that cannot move (c0 of p6_real_check.md)
+            # a floor under 0.045 m is only for an arm that cannot move
+            # (c0 of 9609c35:docs/records/p6_real_check.md)
             if not self._arm_is_read_only():
                 raise RuntimeError(
                     'floor_z %.3f m is under %.3f m but the arm is not confirmed read_only (the '

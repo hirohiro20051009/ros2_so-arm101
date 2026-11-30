@@ -45,7 +45,8 @@ KEYS = ('tag_role', 'reference_point_gripper_frame_m', 'reference_point_source',
 VECTOR_NORM_MAX = 0.2
 
 # Axes of gripper_frame_link seen with the tip pointing straight down (the T pose of the manuals):
-# +x is back, +y is left, +z is down (computed from the URDF at all joints 0, see inventory.md).
+# +x is back, +y is left, +z is down (computed from the URDF at all joints 0, see
+# 9609c35:docs/inventory.md).
 T_POSE_FRONT = -1.0  # front = -x
 T_POSE_UP = -1.0  # up = -z
 T_POSE_LEFT = 1.0  # left = +y

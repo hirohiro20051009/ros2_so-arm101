@@ -24,7 +24,7 @@ namespace so_arm101_calibration
 {
 
 /// 補正値 zero_offset_deg を持つ関節の center がこの tick 数以上動いたら、apply が警告を出す（約 0.9°）。
-/// 補正値は古い center との組なので、再確認を促す。docs/design/joint_offset_plan.md 2.2・2.3
+/// 補正値は古い center との組なので、再確認を促す。9609c35:docs/design/joint_offset_plan.md 2.2・2.3
 constexpr double kCenterShiftWarnTicks = 10.0;
 
 /// gripper 以外の関節は、測った min・max から、この tick 数だけ内側の値を EEPROM と yaml に書く（端に当たり続けないため）。

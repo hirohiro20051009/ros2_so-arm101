@@ -1,4 +1,4 @@
-# Read by: the recording tool of C2 (tools/camera_record_run.py via tag_mount.py). Written by hand.
+# Read by: the recording tool of C2 (9609c35:tools/camera_record_run.py via tag_mount.py). Written by hand.
 # tag_role: the role of tags.yaml whose id and side are those of this tag (the side is written there).
 # All vectors are in the axes of gripper_frame_link (URDF). ref_to_tag_gripper_frame_m is measured
 # with callipers; null means "not measured yet" and the recording tool refuses to start.

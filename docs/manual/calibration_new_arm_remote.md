@@ -1,12 +1,11 @@
 # 別の PC・別の腕の校正（遠隔作業者用のコマンド一覧）
 
 読み手: 遠隔地で、そのままコピーして順に実行する作業者。端末の画面は、依頼者から見えない。
-出どころ: `docs/records/so_arm101_calibration_check.md`（C0〜C3）、`docs/design/stage2c_plan.md`、`so_arm101_calibration` のソース（`src/so_arm101_calibration/src/main.cpp` ほか）。
 
 ## 前提と、この手順の約束
 - **別の PC で、別の腕**を校正する。腕の EEPROM には **LeRobot の校正値**が入っている。それを、このリポジトリの校正ツール（`so_arm101_calib`）で校正し直す。
 - **この手順では、リポジトリで追跡している `src/so_arm101_hardware/config/follower_calibration.yaml` を、この腕の値に書き換える**（`apply` が書く。コピーは作らない）。書き換えたら `git diff` で差分を確かめる。別の PC で pull したときは、先に自分の変更を `git stash` で退避してから pull し、校正をやり直す。
-- **リポジトリの yaml・手順書（`docs/records/so_arm101_calibration_check.md` など）にある、開発用の腕の値は、合否に使わない。** 次のものが該当する: `pan 135 / 743 / 3452…` などの EEPROM の期待値。別の腕では違って当然。
+- **リポジトリの yaml・手順書にある、開発用の腕の値は、合否に使わない。** 次のものが該当する: `pan 135 / 743 / 3452…` などの EEPROM の期待値。別の腕では違って当然。
 - 実行するのは作業者だけ。**止め方は Ctrl-C だけ**（`kill -9`・`pkill`・`killall` は使わない）。`ros2 daemon` は触らない（stop も start もしない）。`ros2 node list` には必ず `--no-daemon` を付ける。
 - **引数のパスに `~` を使わない（`$HOME` か絶対パスを使う。`:=` の後ろの `~` は展開されない）。** `calibration_file:=~/…` と書くと、ドライバに `~` のまま渡り、`cannot read calibration '~/…'; bad file` で起動に失敗する。この手順のコマンドは `$CAL`・`$YAML` などの変数を使う（シェルが展開するので問題ない）。
 - 想定外の表示が出たら、そこで止めて、ログを貼って報告する。次の手順には進まない。
@@ -61,7 +60,6 @@ ros2 pkg executables so_arm101_calibration
 ```
 - `ps` と `ros2 node list --no-daemon` が**どちらも空**であること。`ros2 node list` だけに残り `ps` が空なら、数秒待ってもう一度確認する。それでも残るなら報告して待つ。
 - `ttyACM*` が無い、`dialout` が出ない、`conda: none` 以外、`ros2 pkg executables` が空、のどれかなら、先へ進まず報告する。
-- 出どころ: `docs/records/so_arm101_calibration_check.md` の「共通の約束」の 1〜3。
 
 ## 2. backup（読み取り専用。腕はトルク OFF）
 バックアップのファイルは `$CAL/eeprom_backup_lerobot_orig.json`（既定の保存先は `$HOME/so_arm101_check/eeprom_backup_<日時>.json`。`main.cpp` の backup で `--out` を省略したときの `out_path`（`eeprom_backup_` + 日時））。
