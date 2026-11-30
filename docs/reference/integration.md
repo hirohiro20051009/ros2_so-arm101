@@ -87,7 +87,7 @@
 |---|---|---|
 | `/gripper/command` | `Float64`（送る。0＝全開〜1＝全閉） | `gripper_monitor_node.py` |
 | `/gripper/torque_limit` | `Float64`（送る。0〜1） | 同 |
-| `/gripper/load_raw`・`/gripper/current_raw`・`/gripper/voltage`・`/gripper/temperature`・`/gripper/position` | `Float64`（読む） | 同 |
+| `/gripper/load`（符号つき、0.1 %、閉じる向きが ＋）・`/gripper/load_raw`・`/gripper/current_raw`・`/gripper/voltage`・`/gripper/temperature`・`/gripper/position` | `Float64`（読む） | 同 |
 | `/gripper/state` | `String`（読む。holding・empty・moving・idle） | 同 |
 - **`/arm_controller/joint_trajectory` と `follow_joint_trajectory` へ外から直接送ると、7 章の検査を通らない。**
 

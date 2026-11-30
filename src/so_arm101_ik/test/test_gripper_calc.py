@@ -25,7 +25,7 @@ import math
 import pytest
 from so_arm101_ik import gripper_calc as gc
 
-PARAMS = {'closed_rad': 0.0, 'current_threshold': 100.0, 'stop_speed': 0.05,
+PARAMS = {'closed_rad': 0.0, 'load_threshold': 100.0, 'stop_speed': 0.05,
           'hold_margin': 0.05, 'empty_margin': 0.03}
 
 
@@ -48,12 +48,12 @@ def test_classify_moving_wins_over_everything():
     assert gc.classify(0.0, 0.0, 0.2, PARAMS) == gc.STATE_MOVING
 
 
-def test_classify_holding_needs_current_stopped_and_room_above_closed():
+def test_classify_holding_needs_load_stopped_and_room_above_closed():
     assert gc.classify(100.0, 0.3, 0.0, PARAMS) == gc.STATE_HOLDING
     assert gc.classify(99.0, 0.3, 0.0, PARAMS) == gc.STATE_IDLE
-    # stopped near closed with a large current is not holding: it is empty
+    # stopped near closed with a large load is not holding: it is empty
     assert gc.classify(500.0, 0.02, 0.0, PARAMS) == gc.STATE_EMPTY
-    # between the margins with a large current: neither holding nor empty
+    # between the margins with a large load: neither holding nor empty
     assert gc.classify(500.0, 0.04, 0.0, PARAMS) == gc.STATE_IDLE
 
 
@@ -66,6 +66,19 @@ def test_classify_unknown_values_give_idle():
     assert gc.classify(math.nan, 0.3, 0.0, PARAMS) == gc.STATE_IDLE
     assert gc.classify(500.0, math.nan, 0.0, PARAMS) == gc.STATE_IDLE
     assert gc.classify(500.0, 0.3, math.nan, PARAMS) == gc.STATE_IDLE
+
+
+def test_signed_load_size_and_direction():
+    assert gc.signed_load(300.0) == 300.0           # bit10 = 0: closing, +
+    assert gc.signed_load(1024.0 + 150.0) == -150.0  # bit10 = 1: opening, -
+    assert gc.signed_load(0.0) == 0.0
+    assert gc.signed_load(1024.0) == 0.0
+    assert gc.signed_load(1523.0) == -499.0
+    assert math.isnan(gc.signed_load(math.nan))
+
+
+def test_classify_holding_needs_closing_direction():
+    assert gc.classify(-300.0, 0.3, 0.0, PARAMS) == gc.STATE_IDLE
 
 
 def test_speed_estimator_uses_the_window():

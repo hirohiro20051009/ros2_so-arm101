@@ -22,15 +22,27 @@
 |---|---|---|---|
 | `/gripper/command` | `std_msgs/Float64` | 入力 | 0＝全開〜1＝全閉。`open_rad`〜`closed_rad` の間で線形に rad にして `gripper_controller` のアクションへ送る（既定は SRDF の open＝1.0 rad、close＝0.0 rad） |
 | `/gripper/torque_limit` | `std_msgs/Float64` | 入力 | 0〜1。`/gripper_torque_controller/commands` に転送。ドライバが 〔値 × 起動時に読んだ Max_Torque_Limit〕 を四捨五入して SRAM の Torque_Limit に書く（EEPROM には書かない）。書き込みモード（`read_only:=false`）のときだけ |
-| `/gripper/load_raw` | `Float64` | 出力 | Present_Load のレジスタの 2 バイト。**未換算**（符号・単位は未確認） |
+| `/gripper/load` | `Float64` | 出力 | 符号つきの負荷。単位は 0.1 %（1000 で 100 %）。閉じる向きが ＋、開く向きが −。**この単位は、実機の記録（2026-11-30）からの解釈で、データシートで確かめたものではない**。`state` の判定に使う |
+| `/gripper/load_raw` | `Float64` | 出力 | Present_Load のレジスタの 2 バイト。**未換算**（記録用。解き方は下の「load_raw の解き方」） |
 | `/gripper/current_raw` | `Float64` | 出力 | Present_Current のレジスタの 2 バイト。**未換算** |
 | `/gripper/voltage` | `Float64` | 出力 | V |
 | `/gripper/temperature` | `Float64` | 出力 | ℃ |
 | `/gripper/position` | `Float64` | 出力 | `/joint_states` の gripper の位置 [rad] |
 | `/gripper/state` | `std_msgs/String` | 出力 | `holding`・`empty`・`moving`・`idle`（しきい値は仮。`config/gripper_monitor.yaml`） |
-| `/gripper/overlay` | `rviz_2d_overlay_msgs/OverlayText` | 出力 | `rviz_2d_overlay_msgs` が入っているときだけ（状態・current_raw・torque_limit・温度の 4 行。モックで、トピックが出ることを確かめた。RViz での表示の操作は確かめていない） |
+| `/gripper/overlay` | `rviz_2d_overlay_msgs/OverlayText` | 出力 | `rviz_2d_overlay_msgs` が入っているときだけ（状態・load（%）・torque_limit・温度の 4 行。モックで、トピックが出ることを確かめた。RViz での表示の操作は確かめていない） |
 
-読みが失敗した周期は、load_raw・current_raw・voltage・temperature が NaN になる（位置の読みには影響しない）。
+### load_raw の解き方
+
+- 大きさ ＝ `load_raw & 1023`（下位 10 bit）、向き ＝ bit10（1024）。bit10 が 0 のとき閉じる向き（＋）、1 のとき開く向き（−）。
+- 実機の記録では、bit10 は、開く間は 1、閉じる間は 0 で、止まっている間は直前の向きを保つ。
+- 保持中の大きさは、上限（Torque_Limit の生の値）で頭打ちになる（記録では、上限 0.6 で 300、0.3 で 150）。上限が小さいほど、保持中の load は上限で決まり、物の硬さの違いは出にくい。
+- `current_raw` は、保持中の値が小さく（10〜29）、0 に落ちることもあるため、判定には使わない（記録用に出し続ける）。
+
+### 状態の判定
+
+`state` は、止まっていて（速さが `stop_speed` 以下）、符号つきの load が `load_threshold` 以上（閉じる向き）で、全閉から `hold_margin` 以上開いているとき `holding`。全閉から `empty_margin` 以内で止まっていれば `empty`、動いていれば `moving`、それ以外と NaN は `idle`。`config/gripper_monitor.yaml` のしきい値（`load_threshold` 100 など）は**仮の値**。
+
+読みが失敗した周期は、load_raw・load・current_raw・voltage・temperature が NaN になる（位置の読みには影響しない）。
 
 ## 指令の例
 
@@ -42,7 +54,7 @@ ros2 topic pub --once /gripper/torque_limit std_msgs/msg/Float64 "{data: 0.4}"  
 
 ## PlotJuggler
 
-レイアウトは `src/so_arm101_ik/config/gripper_plotjuggler.xml`（`/gripper/current_raw`・`load_raw`・`position`・`torque_limit` の 4 つの波形）。
+レイアウトは `src/so_arm101_ik/config/gripper_plotjuggler.xml`（`/gripper/current_raw`・`/gripper/load`・`position`・`torque_limit` の 4 つの波形）。
 起動の例: `ros2 run plotjuggler plotjuggler -l <レイアウトのパス>`（`-l, --layout` は、`plotjuggler --help` に載っている。版は plotjuggler 3.17.2、plotjuggler-ros 2.3.1）。
 
 確かめたことと、確かめていないこと:
@@ -52,7 +64,7 @@ ros2 topic pub --once /gripper/torque_limit std_msgs/msg/Float64 "{data: 0.4}"  
 ## 記録（rosbag2 / mcap）
 
 ```
-ros2 bag record --include-hidden-topics -s mcap -o gripper_<名前> /gripper/command /gripper/torque_limit /gripper/load_raw /gripper/current_raw /gripper/voltage /gripper/temperature /gripper/position /gripper/state /joint_states /dynamic_joint_states /gripper_controller/gripper_cmd/_action/status
+ros2 bag record --include-hidden-topics -s mcap -o gripper_<名前> /gripper/command /gripper/torque_limit /gripper/load /gripper/load_raw /gripper/current_raw /gripper/voltage /gripper/temperature /gripper/position /gripper/state /joint_states /dynamic_joint_states /gripper_controller/gripper_cmd/_action/status
 ```
 
 `/gripper_controller/gripper_cmd/_action/status` は、`ros2 topic list --include-hidden-topics` でだけ見える（モックで、名前を確かめた）。

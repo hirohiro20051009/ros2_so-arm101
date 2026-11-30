@@ -23,10 +23,11 @@ Gripper monitor node: commands in, values out (docs/manual/gripper_monitor.md).
 
 In : /gripper/command (Float64, 0 = open .. 1 = closed) -> the action of gripper_controller,
      /gripper/torque_limit (Float64, 0..1) -> gripper_torque_controller/commands.
-Out: /gripper/load_raw, current_raw, voltage, temperature, position (Float64, from
-     /dynamic_joint_states and /joint_states), /gripper/state (String), and the text overlay of
-     RViz only when rviz_2d_overlay_msgs can be imported.
+Out: /gripper/load (signed, 0.1 %), load_raw, current_raw, voltage, temperature, position
+     (Float64, from /dynamic_joint_states and /joint_states), /gripper/state (String), and the
+     text overlay of RViz only when rviz_2d_overlay_msgs can be imported.
 load_raw and current_raw are the register values as they are (not converted).
+/gripper/load is signed_load() of load_raw: + closing, - opening, 1000 = 100 % (interpretation).
 The thresholds of the state are provisional (config/gripper_monitor.yaml).
 """
 
@@ -52,6 +53,7 @@ JOINT = 'gripper'
 GRIPPER_ACTION = '/gripper_controller/gripper_cmd'
 TORQUE_COMMANDS = '/gripper_torque_controller/commands'
 VALUES = ('load_raw', 'current_raw', 'voltage', 'temperature')
+OUT_NAMES = VALUES + ('load', 'position')
 PUBLISH_RATE_HZ = 20.0
 
 
@@ -63,7 +65,7 @@ class GripperMonitorNode(Node):
             'open_rad': 1.0,            # SRDF group_state open (gripper)
             'closed_rad': 0.0,          # SRDF group_state close (gripper)
             # Provisional values: to be decided on the real arm.
-            'current_threshold': 100.0,  # current_raw (not converted) for holding
+            'load_threshold': 100.0,    # signed load (0.1 %, closing +) for holding
             'stop_speed': 0.05,         # rad/s: slower than this is stopped
             'speed_window_s': 0.2,      # s
             'hold_margin': 0.05,        # rad: holding needs this much above closed_rad
@@ -77,6 +79,7 @@ class GripperMonitorNode(Node):
         if self.p['open_rad'] == self.p['closed_rad']:
             raise ValueError('open_rad and closed_rad must differ')
         self.values = {name: math.nan for name in VALUES}
+        self.load = math.nan
         self.position = math.nan
         self.torque_limit = math.nan
         self.speed = gc.SpeedEstimator(self.p['speed_window_s'])
@@ -84,7 +87,7 @@ class GripperMonitorNode(Node):
         self.client = ActionClient(self, GripperCommand, GRIPPER_ACTION)
         self.torque_pub = self.create_publisher(Float64MultiArray, TORQUE_COMMANDS, 10)
         self.value_pubs = {name: self.create_publisher(Float64, '/gripper/' + name, 10)
-                           for name in VALUES + ('position',)}
+                           for name in OUT_NAMES}
         self.state_pub = self.create_publisher(String, '/gripper/state', 10)
         self.overlay_pub = None
         if OverlayText is None:
@@ -133,6 +136,8 @@ class GripperMonitorNode(Node):
         for name in VALUES:
             self.values[name] = float(table.get(name, math.nan))
             self.value_pubs[name].publish(Float64(data=self.values[name]))
+        self.load = gc.signed_load(self.values['load_raw'])
+        self.value_pubs['load'].publish(Float64(data=self.load))
 
     def _on_joint_states(self, msg):
         if JOINT not in msg.name or not msg.position:
@@ -143,7 +148,7 @@ class GripperMonitorNode(Node):
 
     def _on_timer(self):
         params = dict(self.p)
-        state = gc.classify(self.values['current_raw'], self.position, self.speed.speed(), params)
+        state = gc.classify(self.load, self.position, self.speed.speed(), params)
         self.state_pub.publish(String(data=state))
         if self.overlay_pub is not None:
             self.overlay_pub.publish(self._overlay(state))
@@ -160,8 +165,8 @@ class GripperMonitorNode(Node):
         msg.font = 'DejaVu Sans Mono'
         msg.fg_color.r, msg.fg_color.g, msg.fg_color.b, msg.fg_color.a = 0.1, 1.0, 0.9, 1.0
         msg.bg_color.a = 0.4
-        msg.text = ('gripper: %s\ncurrent_raw: %.0f\ntorque_limit: %.2f\ntemperature: %.0f C' %
-                    (state, self.values['current_raw'], self.torque_limit,
+        msg.text = ('gripper: %s\nload: %.1f %%\ntorque_limit: %.2f\ntemperature: %.0f C' %
+                    (state, self.load / 10.0, self.torque_limit,
                      self.values['temperature']))
         return msg
 

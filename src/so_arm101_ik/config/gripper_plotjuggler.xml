@@ -11,11 +11,11 @@
        <curve name="/gripper/current_raw/data" color="#1f77b4"/>
       </plot>
      </DockArea>
-     <DockArea name="load_raw">
+     <DockArea name="load">
       <plot style="Lines" mode="TimeSeries">
        <range bottom="0" top="1" left="0" right="1"/>
        <limitY/>
-       <curve name="/gripper/load_raw/data" color="#d62728"/>
+       <curve name="/gripper/load/data" color="#d62728"/>
       </plot>
      </DockArea>
      <DockArea name="position">
