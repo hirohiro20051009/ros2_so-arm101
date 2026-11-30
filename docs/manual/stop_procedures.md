@@ -18,7 +18,7 @@
 | 腕が止まらない、床・体・物に向かう | 異常 | **腕を支えて、launch の端末で Ctrl-C を 1 回。** 応じない、または止めても腕が固いままなら、AC アダプタを抜く |
 | 異音・焦げた匂い・煙・触れない熱さ | 異常 | **腕を支えて、launch の端末で Ctrl-C を 1 回。** 応じない、または止めても腕が固いままなら、AC アダプタを抜く |
 | ログに `COMMUNICATION LOST` | 通信が切れた。**ソフトからトルクを OFF にできない**（launch を止めても、腕が固いままのことがある） | **腕を支えて、launch の端末で Ctrl-C を 1 回。** 応じない、または止めても腕が固いままなら、AC アダプタを抜く。USB をつなぎ直して、起動し直す |
-| ログに `FAULT:`（`commands were invalid`・保護エラー・電源断のリセット） | 送信は止まっている | 腕を支えて、launch の端末で Ctrl-C を 1 回。原因を報告 |
+| ログに `FAULT:`（`commands were invalid`・保護エラー・電源断のリセット） | 送信は止まっている | 腕を支えて、launch の端末で Ctrl-C を 1 回。原因を報告（戻し方は 5.5 章） |
 | ログに `read failed`・`step limit`・`clamp: '`（グリッパーの `ramping toward it` は除く。トルク ON の直後から、最初に腕を動かす（RViz で T へ）までに出る `clamp: 'elbow_flex'` の WARN は除く。腕を動かした後も出続ける、またはほかの関節で出たら、今までどおり止める）、異音、予想しない動き | 異常。`clamp: '` は elbow_flex の指令が範囲を超えた印 | その場で止めて、腕を支えて、launch の端末で Ctrl-C を 1 回。原因を報告してから再開する |
 | launch を止めた後（Ctrl-C を 1 回）、ログに `[deactivate] torque OFF and Lock=1 confirmed (read back) on all joints` が出ない（`could NOT confirm Lock=1` の ERROR が出た場合も含む） | トルクが ON のまま残っているかもしれない（腕が固いまま） | **腕を支えたまま、AC アダプタを抜く。** 時間で決めない。**ログの行で決める**。2 回目の Ctrl-C は打たない（3 章） |
 | 普通に終えるとき | 折りたたみ姿勢へ自動で戻る道具は無い（5 章） | **腕を支えて、launch の端末で Ctrl-C を 1 回**（そのままの姿勢で止める） |
@@ -120,6 +120,16 @@ Claude Code の決まり: CLAUDE.md の「起動したものを止めた後は�
 **書き込みモード（`feetech_write_check.md`）の W4 は例外**: 開いた姿勢のまま Ctrl-C すると腕が落ちるので、戻す先と手順は、その手順書の「W4. MoveIt（RViz）から」の「止め方」の項に従う。この文書の方針（戻す段を入れない）は、**通常の作業の終わり**に当てはまり、W4 の試験の手順には当てはめない。
 
 **出典の欄: 採らなかったもの**: `docs/records/p6_real_check.md` の「5. 終わり」の項目 1 と `docs/manual/feetech_write_check.md` の「W4. MoveIt」 の「手で（または `send_joint_delta.py` で）折りたたみ姿勢へ戻してから止める」は、手間を少なくする方針で、この文書には採らない（W4 の例外を除く）。
+
+## 5.5 サーボの保護が入ったとき（見え方と戻し方）
+
+- **見え方（グリッパーの電流・過負荷。書き込みモード）**: `WARN servo ERR tolerated on joint 'gripper' id=6: 0x20 (overload); … The servo protection is active and the arm keeps running; release the grip soon` が 5 秒に 1 回。FAULT にはならず、6 関節の読みと送信は続く（コード: `sts3215_system.hpp` の `kGripperToleratedError`＝0x28 と、`sts3215_system.cpp` の `read` 中の WARN。2026-11-24 の実機の記録で、FAULT なし・`read failed` なしを確かめた）。保持中の load が 20 % に落ちて 0x20 が出るのも、この保護と解釈している（[gripper_monitor.md](gripper_monitor.md) の「保持中の load と EEPROM の保護」。データシートでは未確認）。
+- **FAULT になる場合（コードの読み）**: gripper の電流・過負荷**以外**のビット（電圧・センサ・温度・角度）や、gripper 以外の関節の ERR は、書き込みモードで `FAULT: servo protection error while reading: …` になる。送信が止まり、**トルクは入ったまま**で、同じプロセスでは再開しない（`Restart the launch (process) to recover.`。再度 activate しても `refusing to activate` で拒否する）。読み取り専用では、gripper の ERR も読みの失敗（`read failed`）になる。
+- **戻し方**（上から順に。下へ進むのは、上で戻らないとき）:
+  1. **負荷を外す**: つかんでいる物を離す（`/gripper/command` で開く）。腕の異常なら、腕を支える。グリッパーの ERR は、開く、または自然に止まった（2026-11-24 の記録: 木片で 約 0.1 秒・約 5.7 秒、スポンジは開くまで約 85 秒続いた）。**確かめた**（グリッパーの ERR のみ）。
+  2. **launch を Ctrl-C で止めて、起動し直す**（腕を支えてから。0 章・2 章）。起動のたびに、ドライバは `Torque_Enable=1` を書いて読み戻す（`sts3215_system.cpp` の activate の「6. Torque_Enable=1」）ので、保護で外れたトルクは、再起動で書き直される**はず**（**コードからの推測。保護で実際に外れたトルクが戻ることは、実機で確かめていない**）。FAULT の後は、この方法だけ（上のとおり）。
+  3. **AC アダプタを抜いて、入れ直す**: 上で戻らないとき（**未確認**。サーボの電源を入れ直す操作で、0 章・2 章の「AC アダプタを抜く」と同じ。保護の解除として確かめたことはない）。
+- **保護の設定値（EEPROM の Overload_Torque・Protective_Torque・Protection_Time など）は変えない**。LeRobot が書いた値で、このリポジトリは変えない（[gripper_monitor.md](gripper_monitor.md) の「保持中の load と EEPROM の保護」）。
 
 ## 6. 出典と、手順書どうしの食い違いの決め方
 
