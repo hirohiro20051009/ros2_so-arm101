@@ -18,5 +18,3 @@ __pycache__/
 *~
 .DS_Store
 
-# ローカルのパスを含む環境セットアップ
-setup_so101.sh
