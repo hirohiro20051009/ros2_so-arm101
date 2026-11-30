@@ -32,8 +32,9 @@ The URDF is not installed as it is. `CMakeLists.txt` generates `build/.../urdf/s
 **Gripper zero shift** (`cmake/gripper_zero_shift.cmake`, used by `gen_urdf.cmake` and by the test
 `urdf_generated_matches_original`): the `gripper` joint origin rpy `1.5708 -5.24284e-08 -1.41553e-15` is replaced by
 `1.57080008 0.209999948 7.82915904e-07`, i.e. `R_orig * Rz(-0.21 rad)`. Upstream's q = 0 is a pose about 0.21 rad open
-from the closed jaw; after the shift, q = 0 is the pose where the two jaw meshes touch (the vertex distance of the jaw
-parts reaches about 0 at the old q = -0.21 .. -0.22; computed in `~/gripper_opening_survey.md`). The real driver reports
+from the closed jaw; after the shift, q = 0 is the pose where the two jaw meshes touch (the minimum vertex distance between the jaw parts of the
+fixed jaw `wrist_roll_follower_so101_v1.stl` and the moving jaw `moving_jaw_so101_v1.stl`, computed while sweeping the
+gripper angle, is about 0 at the old q = -0.21 .. -0.22; it is measured on vertices, so the accuracy is about +-0.01 rad). The real driver reports
 the closed jaw as about 0.0118 rad, so RViz now shows the jaw closed when the real arm is closed. The driver, the
 calibration and the controllers are **not** changed (the driver's gripper value is a 0..100 % opening read as degrees). The joint limit
 (-0.174533 .. 1.74533) is not changed either; the driver's range 0 .. 1.745 rad stays inside it (the old-model equivalent is -0.21 .. 1.535). An XML comment before the `gripper` joint in the generated file says the same, in short. The sha256 of the upstream file is unchanged
