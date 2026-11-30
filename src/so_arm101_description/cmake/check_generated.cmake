@@ -1,6 +1,8 @@
-# Test: the generated URDF equals the upstream URDF except for the mesh prefix and the one added comment line,
+# Test: the generated URDF equals the upstream URDF except for the mesh prefix, the gripper joint origin
+# (cmake/gripper_zero_shift.cmake) and the one added comment line,
 # and every referenced mesh exists.
 #   -DPKG_DIR=<package source dir>  -DGEN=<generated URDF>
+include("${PKG_DIR}/cmake/gripper_zero_shift.cmake")
 if(NOT EXISTS "${GEN}")
   message(FATAL_ERROR "generated URDF not found (build first): ${GEN}")
 endif()
@@ -23,8 +25,19 @@ set(gen_wo_comment "${first_line}${rest2}")
 
 # reverse replacement
 string(REPLACE "filename=\"package://so_arm101_description/meshes/" "filename=\"assets/" back "${gen_wo_comment}")
+# the new gripper joint origin must be present exactly once; put the original back
+string(FIND "${back}" "${GRIPPER_ORIGIN_NEW}" new_pos)
+string(REPLACE "${GRIPPER_ORIGIN_NEW}" "" back_wo "${back}")
+string(LENGTH "${back}" l1)
+string(LENGTH "${back_wo}" l2)
+string(LENGTH "${GRIPPER_ORIGIN_NEW}" l3)
+math(EXPR n_new "(${l1} - ${l2}) / ${l3}")
+if(NOT n_new EQUAL 1)
+  message(FATAL_ERROR "expected the shifted gripper joint origin exactly once, found ${n_new}")
+endif()
+string(REPLACE "${GRIPPER_ORIGIN_NEW}" "${GRIPPER_ORIGIN_ORIG}" back "${back}")
 if(NOT back STREQUAL orig)
-  message(FATAL_ERROR "generated URDF differs from upstream beyond the mesh prefix and the comment line")
+  message(FATAL_ERROR "generated URDF differs from upstream beyond the mesh prefix, the gripper joint origin and the comment line")
 endif()
 
 # 34 references, all existing

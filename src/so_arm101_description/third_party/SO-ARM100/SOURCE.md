@@ -26,9 +26,20 @@ These files are copies of upstream files and are **not modified**.
 ## How it is used
 
 The URDF is not installed as it is. `CMakeLists.txt` generates `build/.../urdf/so101_new_calib.urdf` with
-`cmake/gen_urdf.cmake`; the only change is the mesh path prefix
-`filename="assets/` -> `filename="package://so_arm101_description/meshes/` (34 places), plus one XML comment line that
-names the source. The generated file is installed to `share/so_arm101_description/urdf/so101_new_calib.urdf`.
+`cmake/gen_urdf.cmake`; the changes are (1) the mesh path prefix
+`filename="assets/` -> `filename="package://so_arm101_description/meshes/` (34 places), (2) the rotation of the
+`gripper` joint origin (below), plus (3) one XML comment line that names the source. The generated file is installed to `share/so_arm101_description/urdf/so101_new_calib.urdf`.
+**Gripper zero shift** (`cmake/gripper_zero_shift.cmake`, used by `gen_urdf.cmake` and by the test
+`urdf_generated_matches_original`): the `gripper` joint origin rpy `1.5708 -5.24284e-08 -1.41553e-15` is replaced by
+`1.57080008 0.209999948 7.82915904e-07`, i.e. `R_orig * Rz(-0.21 rad)`. Upstream's q = 0 is a pose about 0.21 rad open
+from the closed jaw; after the shift, q = 0 is the pose where the two jaw meshes touch (the vertex distance of the jaw
+parts reaches about 0 at the old q = -0.21 .. -0.22; computed in `~/gripper_opening_survey.md`). The real driver reports
+the closed jaw as about 0.0118 rad, so RViz now shows the jaw closed when the real arm is closed. The driver, the
+calibration and the controllers are **not** changed (the driver's gripper value is a 0..100 % opening read as degrees). The joint limit
+(-0.174533 .. 1.74533) is not changed either; the driver's range 0 .. 1.745 rad stays inside it (the old-model equivalent is -0.21 .. 1.535). The sha256 of the upstream file is unchanged
+(the change is made only in the generated file). The simulator side applies the opposite offset
+(`so101_isaac_sync`, `isaac/joint_map.py`), because NVIDIA's USD keeps the upstream zero.
+
 `cmake/gen_urdf.cmake` stops the build if the sha256 of this file differs from `SHA256SUMS` or if the number of
 `assets/` references is not 34. The `<transmission>` elements of the upstream file are kept (ros2_control ignores
 `<transmission>` outside `<ros2_control>`; see `docs/design/original_urdf_plan.md`).

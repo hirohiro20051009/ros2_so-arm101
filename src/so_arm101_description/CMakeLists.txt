@@ -16,7 +16,8 @@ install(
 
 # The URDF is generated at build time from the unmodified upstream URDF
 # (third_party/SO-ARM100/so101_new_calib.urdf, TheRobotStudio/SO-ARM100 385e8d7, Apache-2.0).
-# Only the mesh path prefix is replaced (cmake/gen_urdf.cmake). The generated file is installed under the same
+# The mesh path prefix and the gripper joint origin rotation are replaced (cmake/gen_urdf.cmake,
+# cmake/gripper_zero_shift.cmake). The generated file is installed under the same
 # name and path as before: share/so_arm101_description/urdf/so101_new_calib.urdf
 set(GEN_URDF ${CMAKE_CURRENT_BINARY_DIR}/urdf/so101_new_calib.urdf)
 add_custom_command(
@@ -25,6 +26,7 @@ add_custom_command(
           -DOUT=${GEN_URDF} -DSUMS=${CMAKE_CURRENT_SOURCE_DIR}/third_party/SO-ARM100/SHA256SUMS
           -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/gen_urdf.cmake
   DEPENDS third_party/SO-ARM100/so101_new_calib.urdf third_party/SO-ARM100/SHA256SUMS cmake/gen_urdf.cmake
+          cmake/gripper_zero_shift.cmake
   WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
   COMMENT "Generating so101_new_calib.urdf from the upstream URDF"
   VERBATIM)

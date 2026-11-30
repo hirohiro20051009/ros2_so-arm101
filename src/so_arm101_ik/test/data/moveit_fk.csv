@@ -1,17 +1,17 @@
 # so_arm101_ik moveit_fk fixture v1
 # urdf_file: share/so_arm101_description/urdf/so101_new_calib.urdf (installed)
-# urdf_sha256: 279b8e7dfa210e5d9d59b0147b6d70e596444139dbc6ea4c3157960ae31aac18
-# moveit_version: ros-humble-moveit-core 2.5.10-1jammy.20261005.213935
+# urdf_sha256: e515876da5a7aec2e7a7797051ec238babac410c473b6bfec349062143b37ae2
+# moveit_version: ros-humble-moveit-core 2.5.10-1jammy.20261110.124105
 # ros_distro: humble
-# recorded_utc: 2026-11-13T14:05:38Z
-# git_commit: 8ccc896eec9fb81f4b1e0829e7a381a972658483
+# recorded_utc: 2026-11-30T12:07:20Z
+# git_commit: 6813e640630df645a69b1eea3edc87fd4138d81e
 # git_dirty: true
 # tool_sha256: 74af5dd148a57ff4c5a700623f27b77151464c8bb4df18ed58aa1c43f54738af
 # seed: 20261113
 # frame_id: base_link
 # link: gripper_frame_link
 # rows: 105
-# command: tools/ik_model_check.py --record-fixture src/so_arm101_ik/test/data/moveit_fk.csv
+# command: tools/ik_model_check.py --record-fixture src/so_arm101_ik/test/data/moveit_fk.csv --overwrite
 name,q1,q2,q3,q4,q5,x,y,z,qx,qy,qz,qw
 zero,0.0,0.0,0.0,0.0,0.0,0.3913614702201581,-9.212063114501261e-06,0.2264697102403328,0.017206474802512816,0.7068941640904292,0.017213606979974337,0.7069004666390477
 start (W1),-0.0951,-1.4952,1.6901,0.4219,-0.0453,0.21693832615069408,0.017338258489431192,0.03346369423261984,-0.000500700974581124,0.8883748111507098,0.043344461303341374,0.457068049513197
