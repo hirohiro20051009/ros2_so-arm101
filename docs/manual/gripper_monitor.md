@@ -62,7 +62,7 @@ ros2 topic pub --once /gripper/torque_limit std_msgs/msg/Float64 "{data: 0.4}"  
 
 ## PlotJuggler
 
-レイアウトは `src/so_arm101_ik/config/gripper_plotjuggler.xml`（`/gripper/current_raw`・`/gripper/load`・`/gripper/position` の 3 つの波形。torque_limit の波形は無い）。
+レイアウトは `src/so_arm101_ik/config/gripper_plotjuggler.xml`（`/gripper/current_raw`・`/gripper/load`・`/gripper/position` の 3 つの波形。torque_limit は、上限を送ったときしか値が無いので外した。上限はオーバーレイと bag で見る）。
 起動の例: `ros2 run plotjuggler plotjuggler -l <レイアウトのパス>`（`-l, --layout` は、`plotjuggler --help` に載っている。版は plotjuggler 3.17.2、plotjuggler-ros 2.3.1）。
 起動したら、左の Streaming で **ROS2 Topic Subscriber** を選んで **Start** し、トピック（`/gripper/current_raw`・`/gripper/load`・`/gripper/position`）を選ぶ。曲線が出ないときは、左のツリーから欄へトピックをドラッグする。
 
