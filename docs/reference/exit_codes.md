@@ -51,7 +51,7 @@
 | `ik_model_check.py` | 0、`RuntimeError` は 1、いずれかの行が許容を超えたら 2 | 定数なし。`main` の `code`（意味は 6 章の推測） | (b)・未確認（rclpy あり） |
 | `vr_follow`（ノード） | 0、`RuntimeError`・`ValueError` は 2 | 定数なし。`vr_follow_node.main` の `exit_code` | 捕まえて 0 で終わる |
 
-**Ctrl-C の列**: (a) = `except KeyboardInterrupt` で捕まえて、自分で 130 を返す。(b) = 捕まえない（`tools/` のコードに `KeyboardInterrupt` が無いことを grep で確かめた）ので、Python が SIGINT で自分を終わらせる（シェルには 130 に見える）。`vr_follow` は `except KeyboardInterrupt: pass` で、`exit_code` が 0 のまま終わる。**(a) の道具で、rclpy が先に SIGINT を処理して `KeyboardInterrupt` が出ないことが無いかは、未確認**（rclpy のある道具は実行していない。`~/ros2_so-arm101_data/` のログに `exit=130` は 0 件）。
+**Ctrl-C の列**: (a) = `except KeyboardInterrupt` で捕まえて、自分で 130 を返す。(b) = 捕まえない（`tools/` のコードに `KeyboardInterrupt` が無いことを grep で確かめた）ので、Python が SIGINT で自分を終わらせる（シェルには 130 に見える）。`vr_follow` は `except KeyboardInterrupt: pass` で、`exit_code` が 0 のまま終わる。**(a) の道具で、rclpy が先に SIGINT を処理して `KeyboardInterrupt` が出ないことが無いかは、未確認**（rclpy のある道具は実行していない。`~/ros2_so-arm101/data/` のログに `exit=130` は 0 件）。
 
 ## 4. 値の衝突
 

@@ -55,7 +55,7 @@ bringup の代わりに bag を流す（ドメインは実機と分けるため�
 source /opt/ros/humble/setup.bash
 export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp ROS_DOMAIN_ID=87
 python3 ~/ros2_so-arm101/isaac_sync/ros_relay/joint_state_udp_relay.py &     # 別端末なら & は不要
-ros2 bag play ~/ros2_so-arm101_data/gripper_20261130/gripper_run1 --topics /joint_states
+ros2 bag play ~/ros2_so-arm101/data/gripper_20261130/gripper_run1 --topics /joint_states
 ```
 mirror_scene は上の 3 のとおり。止めるのは、自分で起動したプロセスに Ctrl-C（または `kill -INT`）。
 

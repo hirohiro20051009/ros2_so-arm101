@@ -1057,9 +1057,9 @@ TEST(CalibrationPath, ANullOrEmptyEnvironmentFallsBackToTheInstalledYaml)
 
 TEST(CalibrationPath, DataDirIsUnderHomeAndFallsBackToTheCurrentDirectory)
 {
-  EXPECT_EQ(data_dir("/home/x"), "/home/x/ros2_so-arm101_data");
-  EXPECT_EQ(data_dir(nullptr), "./ros2_so-arm101_data");
-  EXPECT_EQ(data_dir(""), "./ros2_so-arm101_data");
+  EXPECT_EQ(data_dir("/home/x"), "/home/x/ros2_so-arm101/data");
+  EXPECT_EQ(data_dir(nullptr), "./ros2_so-arm101/data");
+  EXPECT_EQ(data_dir(""), "./ros2_so-arm101/data");
 }
 
 TEST(CalibrationPath, AnEnvironmentThatIsNotAFileIsRefusedNotReplacedByTheInstalledYaml)

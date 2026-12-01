@@ -18,3 +18,7 @@ __pycache__/
 *~
 .DS_Store
 
+
+# データ置き場（記録・テンポラリ。中身は追跡しない）
+/data/*
+!/data/COLCON_IGNORE

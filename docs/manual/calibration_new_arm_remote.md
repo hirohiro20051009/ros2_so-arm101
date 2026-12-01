@@ -15,7 +15,7 @@
 ### 終わった後の連絡事項（依頼者へ）
 次をすべて送る:
 1. 各コマンドの **`exit=` の値**: backup、restore の dry-run、measure、apply の dry-run、apply の書き込み。
-2. **ログのファイル名**（すべて `$CAL` = `$HOME/ros2_so-arm101_data/` の中）: `calib_new_backup.log`、`calib_new_restore_dry.log`、`calib_new_measure.log`、`calib_new_apply_dry.log`、`calib_new_apply.log`、`calib_new_readonly.log`。
+2. **ログのファイル名**（すべて `$CAL` = `$HOME/ros2_so-arm101/data/` の中）: `calib_new_backup.log`、`calib_new_restore_dry.log`、`calib_new_measure.log`、`calib_new_apply_dry.log`、`calib_new_apply.log`、`calib_new_readonly.log`。
 3. **起動の `[diag]` の行**（8 章の `grep` の出力そのまま。`servo settings vs reference` の行も含む）。
 4. `git -C $WS diff -- src/so_arm101_hardware/config/follower_calibration.yaml` の出力（6 章の apply の後）と、ファイル 2 つ: `eeprom_backup_lerobot_orig.json`、`measure_new.json`。
 5. 手順の途中で気づいたこと（押し切れたか、表示の見にくさ、想定外の表示）。
@@ -24,7 +24,7 @@
 ```bash
 export WS=<ワークスペースのパス 例: ~/ros2_so-arm101>
 export PORT=<シリアルポート 例: /dev/ttyACM0>
-export CAL=~/ros2_so-arm101_data
+export CAL=~/ros2_so-arm101/data
 mkdir -p $CAL
 ```
 - `--port` の既定は /dev/ttyACM0（`main.cpp` の `--port` の既定値）。
@@ -44,7 +44,7 @@ git -C $WS status --short
 ```bash
 export WS=<上と同じ>
 export PORT=<上と同じ>
-export CAL=~/ros2_so-arm101_data
+export CAL=~/ros2_so-arm101/data
 export YAML=$WS/src/so_arm101_hardware/config/follower_calibration.yaml
 ```
 
@@ -62,7 +62,7 @@ ros2 pkg executables so_arm101_calibration
 - `ttyACM*` が無い、`dialout` が出ない、`conda: none` 以外、`ros2 pkg executables` が空、のどれかなら、先へ進まず報告する。
 
 ## 2. backup（読み取り専用。腕はトルク OFF）
-バックアップのファイルは `$CAL/eeprom_backup_lerobot_orig.json`（既定の保存先は `$HOME/ros2_so-arm101_data/eeprom_backup_<日時>.json`。`main.cpp` の backup で `--out` を省略したときの `out_path`（`eeprom_backup_` + 日時））。
+バックアップのファイルは `$CAL/eeprom_backup_lerobot_orig.json`（既定の保存先は `$HOME/ros2_so-arm101/data/eeprom_backup_<日時>.json`。`main.cpp` の backup で `--out` を省略したときの `out_path`（`eeprom_backup_` + 日時））。
 `backup` は、同じ名前のファイルがあると**確認なしで上書きする**（`eeprom_backup.cpp` の `save_backup_file`。一時ファイルを `std::rename` で置く）。次の 2 段で進める。
 
 **(a) 単独で確認する:**

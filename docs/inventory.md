@@ -15,7 +15,8 @@ git show 9609c35:docs/inventory.md
   削除したファイルは、`git show 9609c35:<パス>` で読め、`git checkout 9609c35 -- <パス>` で取り出せる。
 - 直前に、MoveIt の FK の fixture（`src/so_arm101_ik/test/data/moveit_fk.csv`）を撮り直した（8e84850。9609c35 の次）。
   戻すファイルの `urdf_sha256` は、9609c35 の時点では古い値。
-- 棚卸しの表: `~/ros2_so-arm101_data/release_inventory.md`（git 管理外）。
+- 棚卸しの表: `~/ros2_so-arm101/data/release_inventory.md`（git 管理外）。
+- 2026-12-01: データ置き場を `~/ros2_so-arm101_data` から `~/ros2_so-arm101/data` に移した（mv。中身は追跡しない）。上の表の「写し」の `~/ros2_so-arm101_data/…` は、移す前の場所の記録（今は `~/ros2_so-arm101/data/…`）。
 
 ### 削除したもの（git rm）
 

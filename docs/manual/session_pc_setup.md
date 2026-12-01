@@ -101,10 +101,12 @@ source ~/ros2_so-arm101/scripts/so_arm101_env.sh
 ## 10. データの置き場所
 
 ```bash
-mkdir -p ~/ros2_so-arm101_data
+mkdir -p ~/ros2_so-arm101/data
 ```
 
 道具が、記録をここへ書く（フォルダを自分では作らない道具がある）。
+
+data/ は記録の置き場所で、git では追跡しない。消えても、まっさらから始めれば困らない。
 
 ## 11. 事前確認（preflight）
 

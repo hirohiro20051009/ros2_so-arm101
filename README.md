@@ -13,11 +13,15 @@ Ubuntu 22.04 と ROS 2 Humble を、ホストに直接インストールする�
 動かした版の表は [docs/reference/versions.md](docs/reference/versions.md)、準備の手順は
 [docs/manual/session_pc_setup.md](docs/manual/session_pc_setup.md)。
 
+リポジトリは ~/ros2_so-arm101 に clone する（手順書のコマンドとコードの既定値は、この場所が前提）。
+
 ビルド（`--symlink-install` を付ける。設定ファイルが `src` へのリンクになる）:
 
 ```
 colcon build --symlink-install
 ```
+
+data/ は記録の置き場所で、git では追跡しない。消えても、まっさらから始めれば困らない。
 
 ## パッケージ
 
