@@ -23,7 +23,7 @@
    - 作業ツリーやインデックスや履歴を変える git の操作（stash・checkout・reset・clean・restore・amend・rebase など）は、push の前でも事前に承認を得る。承認されたコミットのための git add・git commit と、承認された削除の git rm は除く。確認のためのコマンド（status・diff・log・ps・test の結果表示など）に、これらの操作をつなげない（確認は確認だけで 1 つのコマンドにする）
    - launch（モックなど）は「前景」で起動する。前景とは、`&` を付けず、Bash の run_in_background で `exec ros2 launch ...` として動かすこと（`&` の子は、非対話の bash が SIGINT を無視する設定にするので、`kill -INT` で止まらない）。PID は exec の前に自分で控え、起動の直後に /proc/<PID>/status の SigIgn に SIGINT（0x2）が立っていないことを確認する。止めるのは、控えた PID への `kill -INT` だけ。モックは ROS_DOMAIN_ID=87 と RMW_IMPLEMENTATION=rmw_cyclonedds_cpp で動かす
    - 試験の基準（件数）は、全体の colcon test で取る。--packages-select は、途中の確認のために、承認を得て使うときだけにし、その結果を基準やコミットの前の試験に使わない
-   - 文書・コメントで、書き換わるファイル（src・tools・docs）を行番号で引かない。節の名前・節の番号・定数の名前・関数の名前で引く。凍結した実機のログ（~/ros2_so-arm101/data/ の下）は、行で引いてよい
+   - 文書・コメントで、書き換わるファイル（src・tools・docs）を行番号で引かない。節の名前・節の番号・定数の名前・関数の名前で引く。凍結した実機のログ（~/ros2_so101/data/ の下）は、行で引いてよい
    ## 最終構成（目標）
    - so_arm101_description / so_arm101_moveit_config
    - so_arm101_hardware : ros2_control SystemInterface（Feetechドライバ、use_mock_hardwareで切替）

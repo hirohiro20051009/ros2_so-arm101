@@ -10,7 +10,7 @@ from typing import Dict, Sequence, Tuple
 # 関節名 -> (符号, オフセット [rad])。USD と URDF の比較（docs/joint_map.md）で、gripper 以外は差が無かったので (+1, 0)。
 # elbow_flex の zero_offset はドライバが /joint_states に反映済みなので、ここでは足さない。
 # gripper: NVIDIA の USD は元の URDF の 0 点のまま（爪が閉じきるのは約 -0.21 rad）。実機の /joint_states は閉じきりで
-# 約 0.0118 rad。ros2_so-arm101 の URDF は 0 点を -0.21 rad ずらして合わせたので（src/so_arm101_description/cmake/gripper_zero_shift.cmake）、
+# 約 0.0118 rad。ros2_so101 の URDF は 0 点を -0.21 rad ずらして合わせたので（src/so_arm101_description/cmake/gripper_zero_shift.cmake）、
 # ここでも同じ -0.21 を足す。根拠の数値は docs/joint_map.md の 2.1。
 GRIPPER_ZERO_SHIFT_RAD = 0.21  # [rad]
 JOINT_CALIB: Dict[str, Tuple[float, float]] = {

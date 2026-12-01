@@ -21,7 +21,7 @@
 
 ## C4 の全体の順序（C3 合格後。バス層の修正の確認を含む）
 
-**実行するのはユーザーだけ。** 各ステップは前のステップが合格してから。ログは `~/ros2_so-arm101/data/` に取る。止めるのは **Ctrl-C だけ**（`kill -9`・名前での kill はしない）。各ステップの後に、共通の約束 8 の後始末の確認（`ps` と `ros2 node list` の両方）を行う。
+**実行するのはユーザーだけ。** 各ステップは前のステップが合格してから。ログは `~/ros2_so101/data/` に取る。止めるのは **Ctrl-C だけ**（`kill -9`・名前での kill はしない）。各ステップの後に、共通の約束 8 の後始末の確認（`ps` と `ros2 node list` の両方）を行う。
 前提: `git log` に、バス層の修正（段階 1〜4）のコミットがある／`colcon build --symlink-install` 済み／`colcon test`（`so_arm101_hardware`・`so_arm101_calibration`）が全件通っている（Claude が確認済み）。
 
 | 順 | ステップ | 腕・トルク | 何をするか | 報告してほしいもの |
@@ -38,13 +38,13 @@
 ### 2. 読み取り専用 10 分
 ```bash
 ros2 launch so_arm101_bringup bringup.launch.py mock:=false use_rviz:=false \
-  2>&1 | tee -i ~/ros2_so-arm101/data/c4_readonly_10min.log
+  2>&1 | tee -i ~/ros2_so101/data/c4_readonly_10min.log
 ```
 - 10 分ほど放置（腕は触らない。トルク OFF なので、腕を自重で落ちない姿勢にしておく）して、**Ctrl-C を 1 回**。
 - 合格: `retried=0`、`failed_cycles=0`、`bus:` の **`drained_bytes=0`、`id_mismatch=0`、`answered_first=0`**（健全なバスでは、捨てるものが無い＝A・B は何もしない）。`flushed_requests`・`timeouts`・`bad_checksum` も 0 が望ましい。
 - **正常な経路が遅くなっていないこと**: 同じ時間での `reads` の数が、修正前の記録（約 50 Hz。10 分で約 3 万回）と同じ。
 - 0 でない項目があれば、その行と、直前の `read failed` の WARN（`[tx=… rx=… flushed_before_request=…]`）を全部報告する。次へ進む前に Claude と相談する。
-- 抜き出し: `grep -a "deactivated\|read failed\|WARN\|ERROR" ~/ros2_so-arm101/data/c4_readonly_10min.log | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-400`
+- 抜き出し: `grep -a "deactivated\|read failed\|WARN\|ERROR" ~/ros2_so101/data/c4_readonly_10min.log | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-400`
 
 ### 4. W0 を 5 回
 W0 の手順（本文の「W0. 保持のみ」）を**起動と停止を 5 回繰り返す**（W0 の失敗は過去に 4 回中 2 回だった。直近は 0 が続いている）。毎回、腕を折りたたみ姿勢で両手で支え、10 秒保持して Ctrl-C、`[deactivate] torque OFF and Lock=1 confirmed` を確認。ログは `write_C4_W0_1.log`〜`_5.log`。
@@ -57,7 +57,7 @@ W0 の手順（本文の「W0. 保持のみ」）を**起動と停止を 5 回�
 - **書き込みモードで起動する**（W3.5 と同じ起動。RViz あり）。**`send_joint_delta.py` を送る前、elbow_flex が開いていない（出発点の）状態で行う。** 腕の支え方は W3 と同じ（目標が開く向きだけなので、前腕の下に触れずに構える）:
   ```bash
   ros2 launch so_arm101_bringup bringup.launch.py mock:=false read_only:=false use_rviz:=true \
-    torque_limit:=500 2>&1 | tee -i ~/ros2_so-arm101/data/write_C4_step6.log
+    torque_limit:=500 2>&1 | tee -i ~/ros2_so101/data/write_C4_step6.log
   ```
 - 起動直後に別の端末で、実測を控える: `ros2 topic echo /joint_states --once`（elbow_flex が +1.69 付近であること）。
 - RViz の MotionPlanning:
@@ -76,7 +76,7 @@ W0 の手順（本文の「W0. 保持のみ」）を**起動と停止を 5 回�
   - **Execute の成否**（成功／中止／実行中の異常）。
   - move_group のログで、start state や bounds に関する行（`start state`・`out of bounds`・`bounds`・`FixStartStateBounds`・`INVALID_ROBOT_STATE`・`outside`・`tolerance`）:
     ```bash
-    grep -a -i "start state\|bounds\|FixStartState\|INVALID_ROBOT_STATE\|outside\|tolerance" ~/ros2_so-arm101/data/write_C4_step6.log | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-300
+    grep -a -i "start state\|bounds\|FixStartState\|INVALID_ROBOT_STATE\|outside\|tolerance" ~/ros2_so101/data/write_C4_step6.log | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-300
     ```
   - **実行後の `/joint_states`**（`ros2 topic echo /joint_states --once`。出発点との差も）。
 - そのまま W3.5・W4 へ続ける場合は、**開いた姿勢で Ctrl-C しない**（W4 の止め方に従う）。
@@ -110,16 +110,16 @@ W0 の手順（本文の「W0. 保持のみ」）を**起動と停止を 5 回�
 ## 0. 準備（共通）
 ```bash
 source /opt/ros/humble/setup.bash
-source ~/ros2_so-arm101/install/setup.bash
+source ~/ros2_so101/install/setup.bash
 export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
-mkdir -p ~/ros2_so-arm101/data
-cd ~/ros2_so-arm101 && colcon build --symlink-install     # 最新のビルドであること
+mkdir -p ~/ros2_so101/data
+cd ~/ros2_so101 && colcon build --symlink-install     # 最新のビルドであること
 ls -l /dev/ttyACM0                                          # ポートがあること
 ```
 基本の起動（段階ごとに引数だけ変える）:
 ```bash
 ros2 launch so_arm101_bringup bringup.launch.py mock:=false read_only:=false use_rviz:=false \
-  2>&1 | tee -i ~/ros2_so-arm101/data/write_<段階>.log
+  2>&1 | tee -i ~/ros2_so101/data/write_<段階>.log
 ```
 起動で出るべきログ: `WRITE mode: this driver will turn torque ON ...`（WARN）、`write mode active: torque ON, Lock=1, Acceleration=50, ...`。
 **起動の途中で ERROR（`activation failed`、`Acceleration reads back as 0`、`Goal_Velocity=...` など）が出た場合、トルクは ON になっていない**（ドライバが Lock=1・トルク OFF に戻したことをログで確認する）。
@@ -135,7 +135,7 @@ ros2 launch so_arm101_bringup bringup.launch.py mock:=false read_only:=false use
 - 起動（`acceleration:=50 torque_limit:=1000` は既定値。確認 1 を有効にする）:
   ```bash
   ros2 launch so_arm101_bringup bringup.launch.py mock:=false read_only:=false use_rviz:=false \
-    probe_lock_sram:=true 2>&1 | tee -i ~/ros2_so-arm101/data/write_W0.log
+    probe_lock_sram:=true 2>&1 | tee -i ~/ros2_so101/data/write_W0.log
   ```
 - 見るログ: `write mode active`、`[probe] with Lock=1 and torque ON, a write to SRAM (Acceleration) was ACCEPTED on all joints`（NOT accepted の WARN でも起動は続く。報告する）。
 - 10 秒待つ。腕が動いていないこと。`FAULT` が出ていないこと。
@@ -143,7 +143,7 @@ ros2 launch so_arm101_bringup bringup.launch.py mock:=false read_only:=false use
 - 続けて、読み取り専用で状態を確認する（数秒後に Ctrl-C。トルクは OFF のまま）:
   ```bash
   ros2 launch so_arm101_bringup bringup.launch.py mock:=false use_rviz:=false \
-    2>&1 | tee -i ~/ros2_so-arm101/data/write_W0_after.log
+    2>&1 | tee -i ~/ros2_so101/data/write_W0_after.log
   ```
   `[diag]` の SRAM で **`torque_enable=0 lock=1`**（LeRobot では lock=0 のまま残っていた）、`acceleration=50` であること。`6/6 joints match`。
 
@@ -158,15 +158,15 @@ ros2 launch so_arm101_bringup bringup.launch.py mock:=false read_only:=false use
 - 起動:
   ```bash
   ros2 launch so_arm101_bringup bringup.launch.py mock:=false read_only:=false use_rviz:=false \
-    torque_limit:=500 2>&1 | tee -i ~/ros2_so-arm101/data/write_W1.log
+    torque_limit:=500 2>&1 | tee -i ~/ros2_so101/data/write_W1.log
   ```
 - 別の端末（同じ `source` をして）で、少しずつ動かす。**1 回ごとに、動きが止まってから次へ**:
   ```bash
-  python3 ~/ros2_so-arm101/tools/send_joint_delta.py wrist_roll 0.2 --seconds 4     # 目標を表示し、`y`（[y/N]）で送る
-  python3 ~/ros2_so-arm101/tools/send_joint_delta.py wrist_roll -0.4 --seconds 6
-  python3 ~/ros2_so-arm101/tools/send_joint_delta.py wrist_roll 0.2 --seconds 4     # 元へ
-  python3 ~/ros2_so-arm101/tools/send_joint_delta.py gripper 0.3 --seconds 3
-  python3 ~/ros2_so-arm101/tools/send_joint_delta.py gripper -0.3 --seconds 3
+  python3 ~/ros2_so101/tools/send_joint_delta.py wrist_roll 0.2 --seconds 4     # 目標を表示し、`y`（[y/N]）で送る
+  python3 ~/ros2_so101/tools/send_joint_delta.py wrist_roll -0.4 --seconds 6
+  python3 ~/ros2_so101/tools/send_joint_delta.py wrist_roll 0.2 --seconds 4     # 元へ
+  python3 ~/ros2_so101/tools/send_joint_delta.py gripper 0.3 --seconds 3
+  python3 ~/ros2_so101/tools/send_joint_delta.py gripper -0.3 --seconds 3
   ```
   （このツールは |delta|≤0.5 rad、速度≤0.1 rad/s を超える指定を拒否する。gripper は GripperActionController が目標へ一気に飛ぶ指令（階段状）を出す。ただし gripper の 1 周期の上限は約 408 tick（≈ 0.48 rad。校正範囲 1485 tick が 100 ≙ 1.745 rad なので 1 tick ≈ 0.001175 rad）で、0.3 rad は約 255 tick なので**上限に掛からず、`step limit: 'gripper' ... ramping` の WARN は出ない**（W1 の実測: 出なかった）。出るのは約 0.48 rad より大きな一歩のときだけ。出ても正常で、`rate_limited` に数える）
 - 見ること: 指令どおりの向きに動く／止まる位置が指令の位置と合う（目視と `ros2 topic echo /joint_states --once`）／動作中に異音・振動が無い／`FAULT` が無い。
@@ -178,9 +178,9 @@ ros2 launch so_arm101_bringup bringup.launch.py mock:=false read_only:=false use
 - **腕の支え方**: 折りたたみ姿勢。**上腕の付け根と前腕を持って重さを受ける**が、pan で腕全体が回る向き（±0.3 rad ≈ ±17°）には手を置かない。回転する側から体と物をどける。
 - 起動は W1 と同じ（`torque_limit:=500`）。
   ```bash
-  python3 ~/ros2_so-arm101/tools/send_joint_delta.py shoulder_pan 0.2 --seconds 4
-  python3 ~/ros2_so-arm101/tools/send_joint_delta.py shoulder_pan -0.4 --seconds 6
-  python3 ~/ros2_so-arm101/tools/send_joint_delta.py shoulder_pan 0.2 --seconds 4
+  python3 ~/ros2_so101/tools/send_joint_delta.py shoulder_pan 0.2 --seconds 4
+  python3 ~/ros2_so101/tools/send_joint_delta.py shoulder_pan -0.4 --seconds 6
+  python3 ~/ros2_so101/tools/send_joint_delta.py shoulder_pan 0.2 --seconds 4
   ```
 - **止め方**: 動きが止まっていることを確認 → 元の位置（折りたたみ・正面）に戻っている → 腕を支える → **Ctrl-C**。
 - 合格: W1 と同じ基準。ログに `step limit: ... unexpected jump for an angle joint` が出ていないこと（出たら報告）。
@@ -193,19 +193,19 @@ ros2 launch so_arm101_bringup bringup.launch.py mock:=false read_only:=false use
 - 起動（`torque_limit` は不要。指定しても lift / elbow / wrist_flex には効かない）:
   ```bash
   ros2 launch so_arm101_bringup bringup.launch.py mock:=false read_only:=false use_rviz:=false \
-    2>&1 | tee -i ~/ros2_so-arm101/data/write_W3.log
+    2>&1 | tee -i ~/ros2_so101/data/write_W3.log
   ```
 - 1 関節ずつ、**小さく（0.1 rad）、ゆっくり（4 秒）**。**開始時の実測値（`ros2 topic echo /joint_states --once`）を控えておく**。向きは実測（W3、2026-11-11）: **wrist_flex の − と elbow_flex の − が「開く向き」**（手先／前腕が離れる）。**shoulder_lift の + は腕全体が前へ倒れ、先端が下がる向き**で、0.1 rad で gripper の先端が台に接触した（強い押し付け・異音は無し）。lift は台に近いので + は小さく、まず 0.05 rad から。
   ```bash
-  python3 ~/ros2_so-arm101/tools/send_joint_delta.py wrist_flex -0.1 --seconds 4
-  python3 ~/ros2_so-arm101/tools/send_joint_delta.py elbow_flex  -0.1 --seconds 4
-  python3 ~/ros2_so-arm101/tools/send_joint_delta.py shoulder_lift 0.05 --seconds 4   # 台に近い。先端が当たらないか見ながら
+  python3 ~/ros2_so101/tools/send_joint_delta.py wrist_flex -0.1 --seconds 4
+  python3 ~/ros2_so101/tools/send_joint_delta.py elbow_flex  -0.1 --seconds 4
+  python3 ~/ros2_so101/tools/send_joint_delta.py shoulder_lift 0.05 --seconds 4   # 台に近い。先端が当たらないか見ながら
   ```
 - **戻し方（重要）**: `send_joint_delta.py` は**今の実測値から**目標を計算する。開く向き（自重に逆らう向き）では、実測が目標の手前で止まる（W3 の実測: elbow_flex で約 27 tick ≈ 0.04 rad、wrist_flex で約 8 tick）。**戻すときに +0.1／−0.1 の固定量を送ると、開始位置を越える**（elbow_flex では校正範囲の端 約 +1.71 を越える目標になった）。そこで、**戻す量 = 開始時の値 − 今の実測値** を計算して送る。端に近い関節（elbow_flex、shoulder_lift）は、開始時の値の**少し（0.02 rad ほど）手前まで**にする。
   ```bash
   ros2 topic echo /joint_states --once        # 今の実測値
-  python3 ~/ros2_so-arm101/tools/send_joint_delta.py elbow_flex <開始時の値 - 今の値 - 0.02> --seconds 4
-  python3 ~/ros2_so-arm101/tools/send_joint_delta.py shoulder_lift <開始時の値 - 今の値 + 0.02> --seconds 4
+  python3 ~/ros2_so101/tools/send_joint_delta.py elbow_flex <開始時の値 - 今の値 - 0.02> --seconds 4
+  python3 ~/ros2_so101/tools/send_joint_delta.py shoulder_lift <開始時の値 - 今の値 + 0.02> --seconds 4
   ```
   **「− 0.02」は elbow_flex 専用**（戻す量が + なので、0.02 を引くと端の手前で止まる）。**shoulder_lift は + が開く向き（戻す量が −）なので「+ 0.02」**（戻す量の絶対値を 0.02 小さくする）。wrist_flex など端に近くない関節は 0.02 を足し引きしない。
   ※ 折りたたみ姿勢の shoulder_lift / elbow_flex は関節リミットの端に近い（`9609c35:docs/inventory.md` の問題2）。**リミットの外へ向かう向きは動かさない**（ドライバは校正範囲でクランプする）。
@@ -217,7 +217,7 @@ ros2 launch so_arm101_bringup bringup.launch.py mock:=false read_only:=false use
 理由: home の折りたたみ姿勢は衝突判定で Plan & Execute が中止される既知の問題がある（`9609c35:docs/inventory.md` の問題2）。RViz を使う前に、elbow_flex だけを少し開く。
 **W3 に合格してから行う。** shoulder_lift は動かさない。他の関節も動かさない。
 
-- **出発点（W3.5 と W4 の基準。トルク OFF で手でたたみ切った姿勢を、C3 の後（新しい校正の座標）に、読み取り専用の起動で測った値。ユーザー報告。丸めた値は `~/ros2_so-arm101/data/calib_C3_pose_margin.log`）**。W4 の後に戻して Ctrl-C する姿勢もこれ。（旧校正の座標＝C3 の前の値は pan -0.08362、lift -1.51134、elbow +1.66938、wrist_flex +0.50941、roll -0.07135、gripper +0.01645。`~/ros2_so-arm101/data/start_pose.log`。今は使わない。）
+- **出発点（W3.5 と W4 の基準。トルク OFF で手でたたみ切った姿勢を、C3 の後（新しい校正の座標）に、読み取り専用の起動で測った値。ユーザー報告。丸めた値は `~/ros2_so101/data/calib_C3_pose_margin.log`）**。W4 の後に戻して Ctrl-C する姿勢もこれ。（旧校正の座標＝C3 の前の値は pan -0.08362、lift -1.51134、elbow +1.66938、wrist_flex +0.50941、roll -0.07135、gripper +0.01645。`~/ros2_so101/data/start_pose.log`。今は使わない。）
 
   | 関節 | 出発点の値 [rad] |
   |---|---|
@@ -235,11 +235,11 @@ ros2 launch so_arm101_bringup bringup.launch.py mock:=false read_only:=false use
 - 起動（**W3.5 と W4 は同じ起動のまま続けて行う**。開いた姿勢で Ctrl-C しないため）。W4 は初めての MoveIt の実行なので `torque_limit:=500`（pan と wrist_roll に効く。lift / elbow_flex / wrist_flex は常に 1000）を付ける。RViz あり、ここでは RViz を操作しない。ログは `write_W4.log`:
   ```bash
   ros2 launch so_arm101_bringup bringup.launch.py mock:=false read_only:=false use_rviz:=true \
-    torque_limit:=500 2>&1 | tee -i ~/ros2_so-arm101/data/write_W4.log
+    torque_limit:=500 2>&1 | tee -i ~/ros2_so101/data/write_W4.log
   ```
 - 別の端末で、elbow_flex に **-0.10 を 2 回**（1 回ごとに動きが止まってから `/joint_states` で実測を確認してから次へ）:
   ```bash
-  python3 ~/ros2_so-arm101/tools/send_joint_delta.py elbow_flex -0.1 --seconds 4
+  python3 ~/ros2_so101/tools/send_joint_delta.py elbow_flex -0.1 --seconds 4
   ros2 topic echo /joint_states --once    # elbow_flex の実測。出発点 +1.69009 との差を計算する
   ```
 - 開く向き（自重に逆らう向き）は、目標の約 0.04 rad 手前で止まる（W3・W3.5 の実測。旧校正の座標の出発点（+1.66938）での W3.5 では -0.10 を 2 回で出発点から約 -0.12、実測 +1.5620 になった。閉じる向きは約 3 tick）。実測の変化量で判断する:
@@ -258,14 +258,14 @@ ros2 launch so_arm101_bringup bringup.launch.py mock:=false read_only:=false use
 - **注意（事実）: Joints タブのスライダーは整数の度**。目標の姿勢は**全関節が整数の度**になるため、動かしていない関節も目標が最大 約 0.5° 変わる（W4 の実測: 実行後の実機が pan +2.33°、lift −86.07°、elbow +90.29°、wrist_flex +29.54° のとき、スライダーは 2、−86、90、30）。MoveIt と arm_controller は渡された目標どおりに動いている。
 - **注意: 閉じる向き（重力に沿う向き）に変わる関節は、落ちるように動くことがある。** W4 では elbow_flex が約 88.5° → 90°（約 1.8°）と閉じる向きに変わり、1 回の Execute で「カタン」と落ちる動きがあった（推測: 閉じる向きの目標でギアの摩擦から外れて自重で動いた）。Plan の前に、閉じる向きに変わる関節が無いかを Plan のアニメーションで見る。
 - **目標の作り方の注意**: 出発点の elbow_flex は URDF のリミット（+1.69）を**約 0.00009 rad 超えている**（C3 の後の新座標。OUT。旧校正の座標では 0.021 rad の余裕があった）。OMPL は計画要求アダプタ `FixStartStateBounds`（`start_state_max_bounds_error: 0.1`）で扱えるので、この姿勢から Plan & Execute できる見込み（モックの move_group で計画の成功を確認。**実機は C4 で確認**）。**W4 の目標は elbow_flex を + に動かさない（現在より大きくしない）ものにする。** shoulder_lift も出発点付近でリミットに近い向き（−側）へは動かさない。
-- **MotionPlanning では OMPL を使い、Pilz を選ばない**（開始状態が URDF の範囲をわずかに超えると、Pilz は計画を拒否する（`INVALID_ROBOT_STATE`）ため。出発点の elbow_flex は約 0.00009 rad 超えている）。**Pilz を使うときや、W3.5 を飛ばして起動直後に計画するときは、先に `python3 ~/ros2_so-arm101/tools/send_joint_delta.py elbow_flex -0.10 --seconds 4` で elbow_flex を開く**（開く向きは目標の約 0.04 rad 手前で止まるので、約 -0.05 動く。開いた姿勢のまま Ctrl-C しない）。
+- **MotionPlanning では OMPL を使い、Pilz を選ばない**（開始状態が URDF の範囲をわずかに超えると、Pilz は計画を拒否する（`INVALID_ROBOT_STATE`）ため。出発点の elbow_flex は約 0.00009 rad 超えている）。**Pilz を使うときや、W3.5 を飛ばして起動直後に計画するときは、先に `python3 ~/ros2_so101/tools/send_joint_delta.py elbow_flex -0.10 --seconds 4` で elbow_flex を開く**（開く向きは目標の約 0.04 rad 手前で止まるので、約 -0.05 動く。開いた姿勢のまま Ctrl-C しない）。
 - 見ること: 計画どおりに滑らかに動く／終点で止まる／`step limit` の WARN が arm 関節で出ない／`FAULT` なし。pan の向き（+ で上から見て時計回り）が RViz の表示と実機で一致するか。
 - **止め方**: **開いた姿勢のまま Ctrl-C すると腕が落ちる。** 戻す先は**その起動のときの実測値**（起動直後に控えたもの。W3.5 の表の値は目安で、毎回少しずれる）。ただし elbow_flex は +1.69009 を超える値には戻さない。戻しは RViz を使わず、`send_joint_delta.py` で 1 関節ずつ行う（理由: RViz では関節ごとの目標値を数値で指定する操作が分かりにくく、計画の衝突判定で中止される可能性もある。`send_joint_delta.py` は差分を直接指定でき、1 回ごとに実測で確認できる）。
   1. 動きが止まっていることを確認。
   2. `ros2 topic echo /joint_states --once` で各関節の実測を読む。
   3. 動かした関節ごとに、**「戻し先（起動時の実測値） − 現在の実測値」**を計算して送る（`send_joint_delta.py` は現在の実測値から目標を計算するため）。1 回の |delta| は 0.5 rad 以下。超える場合は分けて送る。順番は pan → wrist_roll → wrist_flex → shoulder_lift（動かしていれば）→ **elbow_flex を最後**。
      ```bash
-     python3 ~/ros2_so-arm101/tools/send_joint_delta.py <関節名> <出発点 - 実測> --seconds 4
+     python3 ~/ros2_so101/tools/send_joint_delta.py <関節名> <出発点 - 実測> --seconds 4
      ```
   4. elbow_flex は「戻し先 − 現在値」を 1 回で送る（戻し先は起動時の実測値。ただし +1.69009 を上限にする）。たとえば +1.69009 の場合（目標の +1.69009 は URDF リミット +1.69 を約 0.00009 rad 超える。`send_joint_delta.py` は URDF の範囲を見ず、ドライバは校正した範囲（±1.7192）でクランプするので、送れる。たたみ切った機械的な止まりなので、折りたたむ向きは差が約 3 tick）。
   5. 再び `/joint_states` を読み、**各関節が出発点から約 0.02 rad 以内**であることを確認する。
@@ -297,16 +297,16 @@ ros2 launch so_arm101_bringup bringup.launch.py mock:=false read_only:=false use
 | `[deactivate] ... could NOT confirm ...` | 終了でトルク OFF／Lock=1 を確認できなかった | 腕を支えてサーボの電源を切る |
 
 ## 報告してほしいもの（段階ごと）
-- ログのパス（`~/ros2_so-arm101/data/write_<段階>.log`）
+- ログのパス（`~/ros2_so101/data/write_<段階>.log`）
 - 段階ごとの抜き出しの出力（W3.5 は W4 のログに含まれる）:
   ```bash
   P='WRITE mode\|write mode active\|\[probe\]\|FAULT\|COMMUNICATION\|step limit\|activation failed\|\[deactivate\]\|deactivated\|ERROR\|retrying\|startup_read_retries'
-  grep -a "$P" ~/ros2_so-arm101/data/write_W0.log | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-300
-  grep -a "\[diag\]\|ERROR" ~/ros2_so-arm101/data/write_W0_after.log | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-300   # 停止後の読み取り専用
-  grep -a "$P" ~/ros2_so-arm101/data/write_W1.log | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-300
-  grep -a "$P" ~/ros2_so-arm101/data/write_W2.log | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-300
-  grep -a "$P" ~/ros2_so-arm101/data/write_W3.log | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-300
-  grep -a "$P" ~/ros2_so-arm101/data/write_W4.log | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-300
+  grep -a "$P" ~/ros2_so101/data/write_W0.log | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-300
+  grep -a "\[diag\]\|ERROR" ~/ros2_so101/data/write_W0_after.log | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-300   # 停止後の読み取り専用
+  grep -a "$P" ~/ros2_so101/data/write_W1.log | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-300
+  grep -a "$P" ~/ros2_so101/data/write_W2.log | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-300
+  grep -a "$P" ~/ros2_so101/data/write_W3.log | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-300
+  grep -a "$P" ~/ros2_so101/data/write_W4.log | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-300
   ```
   （該当する段階の行だけ実行する。W5 は W0 と同じ形式で `write_W5.log`）
 - 想定と違う挙動（トルクが入った瞬間に動いた、沈んだ、異音、止まらなかった、など）

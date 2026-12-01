@@ -41,7 +41,7 @@ NAMES = ex.ANGLE_JOINTS
 DELTA_DEG = -6.3
 
 # The 13 measured angles of C2 (rad), copied as values from the q_ columns of
-# ~/ros2_so-arm101/data/camera_20261116_C2/c2_points.csv (sha256
+# ~/ros2_so101/data/camera_20261116_C2/c2_points.csv (sha256
 # 8a4fc4b80bd3192ecd7e0bc9fc10f4da9dba5462457175769e238a201d30a229). The test does not read that
 # file. The points are spread enough to pass every gate (the smallest spread was 31.8 mm).
 POSES = [

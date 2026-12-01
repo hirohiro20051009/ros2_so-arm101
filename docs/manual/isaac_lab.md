@@ -17,10 +17,10 @@ ROS 2 を直接つながず UDP で中継するのは、Python の版（ホス�
 `rmw_cyclonedds_cpp`）、環境変数の衝突（`PYTHONPATH`・`LD_LIBRARY_PATH`）を避けるため。ホストの `rclpy` は 3.12 から読めない
 （確かめた: C 拡張が cpython-310 用）。UDP にすると、どちらの側も相手の環境を気にしなくてよい。
 
-## ros2_so-arm101 の側で必要なこと
+## ros2_so101 の側で必要なこと
 
 - **bringup だけ**（`ros2 launch so_arm101_bringup bringup.launch.py mock:=false`。`read_only` は既定の `true` のままでよい。腕は動かない）。
-- ros2_so-arm101 の launch・設定は変えない。受け側は `/joint_states` を購読するだけ。
+- ros2_so101 の launch・設定は変えない。受け側は `/joint_states` を購読するだけ。
 - 関節名は `shoulder_pan, shoulder_lift, elbow_flex, wrist_flex, wrist_roll, gripper`。elbow の `zero_offset_deg` はドライバが
   `/joint_states` に反映済みなので、シミュレーター側では足さない。
 

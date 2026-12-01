@@ -14,7 +14,7 @@
 - ビルドと source:
 
 ```bash
-cd ~/ros2_so-arm101
+cd ~/ros2_so101
 source /opt/ros/humble/setup.bash
 colcon build --symlink-install
 source install/setup.bash
@@ -49,7 +49,7 @@ source install/setup.bash
 端末 A（腕。これが先）:
 
 ```bash
-cd ~/ros2_so-arm101
+cd ~/ros2_so101
 source /opt/ros/humble/setup.bash
 source install/setup.bash
 # 実機（書き込みモード。腕が動く。トルク ON）
@@ -67,7 +67,7 @@ ros2 launch so_arm101_bringup bringup.launch.py mock:=true
 端末 B（追従ノード。何も操作しない）:
 
 ```bash
-cd ~/ros2_so-arm101
+cd ~/ros2_so101
 source /opt/ros/humble/setup.bash
 source install/setup.bash
 ros2 launch so_arm101_ik vr_follow.launch.py scale:=0.5
@@ -86,7 +86,7 @@ ros2 launch so_arm101_ik vr_follow.launch.py scale:=0.5
 - **ik_move の 2 段**（折りたたみから T への 1 回は、各関節 1.0 rad の上限で拒否されるため、中間の姿勢 M を経由）。各段の前に `--dry-run`（何も送らない）を見る。腕を支える:
 
 ```bash
-cd ~/ros2_so-arm101
+cd ~/ros2_so101
 source /opt/ros/humble/setup.bash
 source install/setup.bash
 python3 -u tools/ik_move_run.py --dry-run --joints-deg 0 -55 60 40 0
@@ -153,7 +153,7 @@ VR 側が出す（トピック名は `config/vr_follow.yaml` の `joy_topic`・`
 状態は、端末 D で見る:
 
 ```bash
-cd ~/ros2_so-arm101
+cd ~/ros2_so101
 source /opt/ros/humble/setup.bash
 source install/setup.bash
 ros2 topic echo --no-daemon /vr_follow/status

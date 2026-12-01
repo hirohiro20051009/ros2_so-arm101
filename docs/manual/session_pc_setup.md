@@ -65,11 +65,11 @@ sudo apt-get install librealsense2-udev-rules
 
 ```bash
 cd ~
-git clone https://github.com/hirohiro20051009/ros2_so-arm101.git
-cd ~/ros2_so-arm101
+git clone https://github.com/hirohiro20051009/ros2_so101.git
+cd ~/ros2_so101
 ```
 
-フォルダの名前は変えない（`~/ros2_so-arm101`）。
+フォルダの名前は変えない（`~/ros2_so101`）。
 
 ## 7. 依存を入れる
 
@@ -83,7 +83,7 @@ rosdep install --from-paths src --ignore-src -r -y --skip-keys warehouse_ros_mon
 ## 8. build
 
 ```bash
-cd ~/ros2_so-arm101
+cd ~/ros2_so101
 colcon build --symlink-install
 ```
 
@@ -95,13 +95,13 @@ colcon build --symlink-install
 端末を新しく開くたびに、次を実行する。
 
 ```bash
-source ~/ros2_so-arm101/scripts/so_arm101_env.sh
+source ~/ros2_so101/scripts/so_arm101_env.sh
 ```
 
 ## 10. データの置き場所
 
 ```bash
-mkdir -p ~/ros2_so-arm101/data
+mkdir -p ~/ros2_so101/data
 ```
 
 道具が、記録をここへ書く（フォルダを自分では作らない道具がある）。
@@ -111,7 +111,7 @@ data/ は記録の置き場所で、git では追跡しない。消えても、�
 ## 11. 事前確認（preflight）
 
 ```bash
-cd ~/ros2_so-arm101
+cd ~/ros2_so101
 python3 scripts/so_arm101_preflight.py 2>&1 | tee ~/preflight_$(date +%Y%m%d-%H%M%S).txt
 ```
 

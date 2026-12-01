@@ -4,7 +4,7 @@
 sim.step(render=True) を 1 回回す。重力は切ってある。Fabric（描画が読むもの）への形状の送りはステップで起きるため、
 sim.forward() → sim.render() だけでは画面に届かない（README の「確認したこと」）。
 
-起動（~/ros2_so-arm101/isaac_sync で）: ~/work/IsaacLab/isaaclab.sh -p isaac/mirror_scene.py --viz kit   （画面なしは --viz を付けない）
+起動（~/ros2_so101/isaac_sync で）: ~/work/IsaacLab/isaaclab.sh -p isaac/mirror_scene.py --viz kit   （画面なしは --viz を付けない）
 """
 import argparse
 import os

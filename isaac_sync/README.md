@@ -1,12 +1,12 @@
 # isaac_sync（Isaac Lab との連動 A）
 
-ros2_so-arm101 の直下にある。ROS のパッケージではなく、colcon の対象外（`COLCON_IGNORE`）。relay はホストの python3、mirror は Isaac Lab の `.venv`（Python 3.12）で直接起動する。
+ros2_so101 の直下にある。ROS のパッケージではなく、colcon の対象外（`COLCON_IGNORE`）。relay はホストの python3、mirror は Isaac Lab の `.venv`（Python 3.12）で直接起動する。
 
 SO-ARM101 の実機の関節角を、Isaac Lab のシミュレーターの SO-101 に写す（A: 実機 → シミュレーター）。
 見た目の連動だけ。物理のステップは回すが、毎周期、受けた関節角を直接書き込んで上書きする（重力なし。実機への指令は出さない）。
 
 ```
-実機 → ros2_so-arm101 の bringup → /joint_states (50 Hz)
+実機 → ros2_so101 の bringup → /joint_states (50 Hz)
   → ros_relay/joint_state_udp_relay.py（ホスト: Python 3.10、ROS 2 Humble）
   → UDP 127.0.0.1:47101（JSON 1 パケット = 1 メッセージ）
   → isaac/mirror_scene.py（Isaac Lab: Python 3.12。ROS は import しない）
@@ -14,7 +14,7 @@ SO-ARM101 の実機の関節角を、Isaac Lab のシミュレーターの SO-10
 
 ## 前提
 
-- ros2_so-arm101 の bringup が動いていて、`/joint_states` が出ていること（読み取り専用の `read_only:=true` で足りる）。
+- ros2_so101 の bringup が動いていて、`/joint_states` が出ていること（読み取り専用の `read_only:=true` で足りる）。
 - ホスト側は ROS 2 Humble、`RMW_IMPLEMENTATION=rmw_cyclonedds_cpp`、`ROS_DOMAIN_ID` は bringup と同じ。
 - Isaac Lab は `~/work/IsaacLab`（3.0.0、`.venv` は Python 3.12、isaacsim 6.0.1.0）。
 - SO-101 の USD はネットから取る（Isaac Sim 6.0 のアセット置き場。初回は約 23 MB のダウンロードが走る）。
@@ -22,22 +22,22 @@ SO-ARM101 の実機の関節角を、Isaac Lab のシミュレーターの SO-10
 
 ## 起動の順番
 
-1. 実機の bringup（ros2_so-arm101 の側。腕を動かさないなら `read_only` は既定の `true` のまま）
+1. 実機の bringup（ros2_so101 の側。腕を動かさないなら `read_only` は既定の `true` のまま）
 2. 中継（端末 2）
 3. mirror_scene（端末 3）
 
 ```bash
 # 1. bringup
-source ~/ros2_so-arm101/scripts/so_arm101_env.sh
+source ~/ros2_so101/scripts/so_arm101_env.sh
 ros2 launch so_arm101_bringup bringup.launch.py mock:=false
 
 # 2. 中継
-source ~/ros2_so-arm101/scripts/so_arm101_env.sh
-python3 ~/ros2_so-arm101/isaac_sync/ros_relay/joint_state_udp_relay.py
+source ~/ros2_so101/scripts/so_arm101_env.sh
+python3 ~/ros2_so101/isaac_sync/ros_relay/joint_state_udp_relay.py
 
 # 3. シミュレーター（画面を出す。画面なしは --viz を付けない）
 source ~/work/IsaacLab/.venv/bin/activate
-cd ~/ros2_so-arm101/isaac_sync && ~/work/IsaacLab/isaaclab.sh -p isaac/mirror_scene.py --viz kit
+cd ~/ros2_so101/isaac_sync && ~/work/IsaacLab/isaaclab.sh -p isaac/mirror_scene.py --viz kit
 ```
 
 `isaaclab.sh` は、`.venv` を有効にしていないと システムの python3 を使って `tomllib` が無いと失敗する。必ず `source .../.venv/bin/activate` の後に起動する。
@@ -54,8 +54,8 @@ bringup の代わりに bag を流す（ドメインは実機と分けるため�
 ```bash
 source /opt/ros/humble/setup.bash
 export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp ROS_DOMAIN_ID=87
-python3 ~/ros2_so-arm101/isaac_sync/ros_relay/joint_state_udp_relay.py &     # 別端末なら & は不要
-ros2 bag play ~/ros2_so-arm101/data/gripper_20261130/gripper_run1 --topics /joint_states
+python3 ~/ros2_so101/isaac_sync/ros_relay/joint_state_udp_relay.py &     # 別端末なら & は不要
+ros2 bag play ~/ros2_so101/data/gripper_20261130/gripper_run1 --topics /joint_states
 ```
 mirror_scene は上の 3 のとおり。止めるのは、自分で起動したプロセスに Ctrl-C（または `kill -INT`）。
 
@@ -64,7 +64,7 @@ mirror_scene は上の 3 のとおり。止めるのは、自分で起動した�
 Isaac Lab の `.venv` の Python（3.12）で、`isaac_sync/` から回す。joint_map の計算だけを確かめる（標準ライブラリのみ。colcon の試験とは別）。
 
 ```bash
-cd ~/ros2_so-arm101/isaac_sync
+cd ~/ros2_so101/isaac_sync
 ~/work/IsaacLab/.venv/bin/python -m pytest -q tests
 ```
 
@@ -104,10 +104,10 @@ cd ~/ros2_so-arm101/isaac_sync
   - 中継を止めて再起動した試験: 受信の途絶の WARN が 1 回、再開で「受信が戻りました」が 1 回出た（途絶は約 5 秒）。
 
 ### 実機での確認（2026-11-30）
-ros2_so-arm101 の bringup（`read_only`、トルクなし）で腕を手で動かし、画面（`--viz kit`）の SO-101 が追従することを目視で確かめた。
+ros2_so101 の bringup（`read_only`、トルクなし）で腕を手で動かし、画面（`--viz kit`）の SO-101 が追従することを目視で確かめた。
 グリッパーの開き具合は、実機とシミュレーターで差があった。原因は 0 点: 実機のドライバの gripper の値は閉じきりで約 0.0118 rad、
 NVIDIA の USD（元の URDF と同じ 0 点）で爪が閉じきるのは約 −0.21 rad だった（`docs/joint_map.md` の 2.1）。
-直し方: ドライバ・校正は変えず、モデルの側をずらした。ros2_so-arm101 の URDF は gripper 関節の origin を回して 0 点を合わせ、
+直し方: ドライバ・校正は変えず、モデルの側をずらした。ros2_so101 の URDF は gripper 関節の origin を回して 0 点を合わせ、
 このリポジトリでは `isaac/joint_map.py` の gripper に −0.21 rad のオフセットを入れた。書き込む値は関節の範囲に切り詰める。
 gripper は USD の下限 −0.1745 rad で止まるので、**閉じきりでも 2〜3 mm のすき間が残る**（USD は変えない）。
 実機での見た目の確認は、直した後はまだしていない。

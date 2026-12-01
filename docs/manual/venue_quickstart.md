@@ -30,8 +30,8 @@
 3. 新しい端末（conda を activate していない端末）で:
 
 ```bash
-source ~/ros2_so-arm101/scripts/so_arm101_env.sh
-cd ~/ros2_so-arm101
+source ~/ros2_so101/scripts/so_arm101_env.sh
+cd ~/ros2_so101
 python3 scripts/so_arm101_preflight.py 2>&1 | tee ~/preflight_$(date +%Y%m%d-%H%M%S).txt
 ```
 
@@ -48,7 +48,7 @@ python3 scripts/so_arm101_preflight.py 2>&1 | tee ~/preflight_$(date +%Y%m%d-%H%
 ### 2.1 始める前に
 
 ```bash
-cd ~/ros2_so-arm101
+cd ~/ros2_so101
 git status --short
 ```
 
@@ -60,11 +60,11 @@ git pull
 git status --short
 ```
 
-もう一度、出力が空であること。`git pull` で `config/` の下にファイルが増えたら、`colcon build --symlink-install` をやり直す（そのあと `source ~/ros2_so-arm101/scripts/so_arm101_env.sh`）。
+もう一度、出力が空であること。`git pull` で `config/` の下にファイルが増えたら、`colcon build --symlink-install` をやり直す（そのあと `source ~/ros2_so101/scripts/so_arm101_env.sh`）。
 
 ### 2.2 キャリブレーション
 
-`docs/manual/calibration_new_arm_remote.md` の 0 章から 8 章までを、書いてある順に実行する（backup、measure を 1 回、apply、読み取り専用で起動して `[diag]` を確かめる、停止）。**その手順書の `CAL=~/ros2_so-arm101/data` は、校正のログの置き場所**（この文書のセッションの `D` とは別の変数）。腕は、校正の間は手で動かす（トルク OFF）。
+`docs/manual/calibration_new_arm_remote.md` の 0 章から 8 章までを、書いてある順に実行する（backup、measure を 1 回、apply、読み取り専用で起動して `[diag]` を確かめる、停止）。**その手順書の `CAL=~/ros2_so101/data` は、校正のログの置き場所**（この文書のセッションの `D` とは別の変数）。腕は、校正の間は手で動かす（トルク OFF）。
 
 - 校正が終わると、`src/so_arm101_hardware/config/follower_calibration.yaml` がこの腕の値に書き換わる（`git diff` で差分が出る。`git stash` した変更は戻さない）。
 - apply は、全関節を書くとき、yaml の `zero_offset_deg` を持ち越さず、`elbow_flex` に既定値 −5.1 を書き、ほかの関節は 0 にする（キーを書かない）。
@@ -78,8 +78,8 @@ git status --short
 
 - 使うタグが、**リポジトリの値と同じ大きさ**（公称 60 mm）なら、タグを印刷したら**一辺を測る**:
   1. 黒い正方形の外縁の一辺を、縦・横とも測る（ノギス）。平均 ÷ 公称（0.060 m = 60 mm）が `scale`（例: 平均 59.6 mm → 0.9933）。
-  2. `~/ros2_so-arm101/src/so_arm101_camera/config/tags.yaml` の、印刷した役割（`arm` = ID 0（グリッパーのタグ）、`ground` = ID 1（机の台紙））の **`scale:` の 1 行と、`measured:` の 4 行**（縦・横・日付・メモ）を書き換える。ほかのファイルは変えない。
-  3. **build は要らない**（`--symlink-install`）。確かめ: `ls -l ~/ros2_so-arm101/install/so_arm101_camera/share/so_arm101_camera/config/tags.yaml` の行に `->` が出る。次の launch（4 章）が、書き換えた値を読む。
+  2. `~/ros2_so101/src/so_arm101_camera/config/tags.yaml` の、印刷した役割（`arm` = ID 0（グリッパーのタグ）、`ground` = ID 1（机の台紙））の **`scale:` の 1 行と、`measured:` の 4 行**（縦・横・日付・メモ）を書き換える。ほかのファイルは変えない。
+  3. **build は要らない**（`--symlink-install`）。確かめ: `ls -l ~/ros2_so101/install/so_arm101_camera/share/so_arm101_camera/config/tags.yaml` の行に `->` が出る。次の launch（4 章）が、書き換えた値を読む。
 - **グリッパーのタグ（ID 0）の取り付け**は、`src/so_arm101_camera/config/tag_mount.yaml`（値と軸の説明: `docs/reference/tag_mount/README.md`）。リポジトリの値は、今の取り付けのもの。**同じ取り付けなら、変えない。**
 - **タグの大きさが違う、取り付けが違うとき**は、この章の最後の「別のサイズのタグ」を見る。
 - **3 セッションの途中で、`tags.yaml`・`tag_mount.yaml` を変えない。**
@@ -115,8 +115,8 @@ git status --short
 **どの端末でも、最初に**（毎回）:
 
 ```bash
-source ~/ros2_so-arm101/scripts/so_arm101_env.sh
-cd ~/ros2_so-arm101
+source ~/ros2_so101/scripts/so_arm101_env.sh
+cd ~/ros2_so101
 echo "ROS_DOMAIN_ID=[${ROS_DOMAIN_ID-unset}]"
 ```
 
@@ -125,7 +125,7 @@ echo "ROS_DOMAIN_ID=[${ROS_DOMAIN_ID-unset}]"
 **1 つ目のセッションのディレクトリを作る**（端末 A・B・C・D で同じ値にする。`<日付>` は実行する日。例 `20261127`）:
 
 ```bash
-D=$HOME/ros2_so-arm101/data/venue_<日付>_s1
+D=$HOME/ros2_so101/data/venue_<日付>_s1
 ls -d $D
 mkdir -p $D
 ```
@@ -161,7 +161,7 @@ ros2 launch so_arm101_camera camera.launch.py use_apriltag:=true publish_extrins
 **セッションごとに、新しいディレクトリ**（`_s1`・`_s2`・`_s3`）を使う。**カメラも、`tags.yaml` も、校正の yaml も、3 セッションの間は動かさない・変えない。** ID 1 の台紙は、セッションごとに置く。
 
 **2・3 回目の始まり**は、次のようにする:
-1. 端末 C・D で、`D=$HOME/ros2_so-arm101/data/venue_<日付>_s2`（3 回目は `_s3`）にして、`ls -d $D`、`mkdir -p $D`。
+1. 端末 C・D で、`D=$HOME/ros2_so101/data/venue_<日付>_s2`（3 回目は `_s3`）にして、`ls -d $D`、`mkdir -p $D`。
 2. **腕は、前のセッションの `auto` の後、R にいる。** coarse は T から始まるので、**5.1 の「R から T へ」を先にやる。**
 3. A と B の launch は、そのまま動かしておく。2・3 回目は、端末 C の道具が **`WARNING calibration: …`**（`$D` に A の launch のログが無い、の意味）を出して続けることがある。A と B のログは、1 回目の `_s1` に書き続けるので、`_s2`・`_s3` には `a_arm_launch*.log` も `b_camera_launch.log` も無い。**これは正常で、止める理由ではない**（道具は続ける。校正の突き合わせは、5.3 の 2-c が代わりにする）。
 
@@ -212,7 +212,7 @@ python3 -u tools/camera_auto_run.py coarse --session $D 2>&1 | tee -i $D/s2_coar
 ### 5.3 校正値の確認（2-c。端末 D。腕は動かさない）
 
 ```bash
-sha256sum "${SO_ARM101_CALIBRATION_FILE:-$HOME/ros2_so-arm101/install/so_arm101_hardware/share/so_arm101_hardware/config/follower_calibration.yaml}"
+sha256sum "${SO_ARM101_CALIBRATION_FILE:-$HOME/ros2_so101/install/so_arm101_hardware/share/so_arm101_hardware/config/follower_calibration.yaml}"
 grep follower_calibration_sha256 $D/id0.csv.meta.yaml
 ```
 
@@ -356,12 +356,12 @@ ls $D/SHA256SUMS_all.txt
 `$D` の中身が確定してから、最後に 1 回（`ls $D/SHA256SUMS_all.txt` は `No such file or directory` が正常）。道具が書く `SHA256SUMS.txt` とは別のファイル（ログも入る）。
 
 4. **渡すもの**:
-   - 3 セッションのディレクトリ一式（`~/ros2_so-arm101/data/venue_<日付>_s1` など。ログ、`state.json`、`id0.csv`、`id1.csv`、`events.log`、`SHA256SUMS_all.txt` を含む）
+   - 3 セッションのディレクトリ一式（`~/ros2_so101/data/venue_<日付>_s1` など。ログ、`state.json`、`id0.csv`、`id1.csv`、`events.log`、`SHA256SUMS_all.txt` を含む）
    - 端末の出力（各コマンドの `exit=` の行を含む。ログに残らない行は、端末から貼る）
    - preflight の出力（`~/preflight_….txt`）
-   - 校正のログ（`~/ros2_so-arm101/data/calib_new_*.log` と、`calibration_new_arm_remote.md` の「終わった後の連絡事項」の 6 項目）
+   - 校正のログ（`~/ros2_so101/data/calib_new_*.log` と、`calibration_new_arm_remote.md` の「終わった後の連絡事項」の 6 項目）
    - 気づいたこと（表示の見にくさ、想定外の表示、置き直しの回数と出た警告、カメラの置き方）。**文章は `$D` には書かず、別のファイルか、メッセージに書く。**
-5. **`~/ros2_so-arm101/data` は、渡すまで消さない。**
+5. **`~/ros2_so101/data` は、渡すまで消さない。**
 
 ## 8. カメラだけが動いたとき（センターキャリブレーションを飛ばして、TF だけ求め直す）
 
@@ -374,12 +374,12 @@ ls $D/SHA256SUMS_all.txt
 次の 1 つでも満たさなければ、この章は使わない（2 章からやる）:
 
 - **同じ腕、同じ PC、同じ校正 yaml。** 腕を組み直した、サーボを外した、別の腕にした、校正をやり直したときは使わない。
-- `cd ~/ros2_so-arm101; git status --short` の出力が空。
+- `cd ~/ros2_so101; git status --short` の出力が空。
 - 校正 yaml の sha256 が、**前のセッションの `id0.csv.meta.yaml` の `follower_calibration_sha256` と同じ**:
 
 ```bash
-source ~/ros2_so-arm101/scripts/so_arm101_env.sh
-cd ~/ros2_so-arm101
+source ~/ros2_so101/scripts/so_arm101_env.sh
+cd ~/ros2_so101
 sha256sum src/so_arm101_hardware/config/follower_calibration.yaml
 grep follower_calibration_sha256 <前のセッションの $D>/id0.csv.meta.yaml
 ```

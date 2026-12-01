@@ -1,4 +1,4 @@
-# ros2_so-arm101
+# ros2_so101
 
 SO-ARM101 を ROS 2 Humble + MoveIt 2 で動かす。LeRobot には依存しない。
 
@@ -13,7 +13,7 @@ Ubuntu 22.04 と ROS 2 Humble を、ホストに直接インストールする�
 動かした版の表は [docs/reference/versions.md](docs/reference/versions.md)、準備の手順は
 [docs/manual/session_pc_setup.md](docs/manual/session_pc_setup.md)。
 
-リポジトリは ~/ros2_so-arm101 に clone する（手順書のコマンドとコードの既定値は、この場所が前提）。
+リポジトリは ~/ros2_so101 に clone する（手順書のコマンドとコードの既定値は、この場所が前提）。
 
 ビルド（`--symlink-install` を付ける。設定ファイルが `src` へのリンクになる）:
 

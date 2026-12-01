@@ -1,5 +1,5 @@
 # so_arm101 の端末の設定。全部の端末で、これを source するだけにする（実行ではなく source）:
-#   source ~/ros2_so-arm101/scripts/so_arm101_env.sh
+#   source ~/ros2_so101/scripts/so_arm101_env.sh
 # 中身: ROS 2 Humble の source、このワークスペースの install の source、RMW。
 # source されるので、set -e・set -u・exit は使わない（呼んだ端末を壊さないため）。
 # ROS_DOMAIN_ID は設定しない。conda は activate しない。

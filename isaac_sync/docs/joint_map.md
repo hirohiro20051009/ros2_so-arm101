@@ -4,7 +4,7 @@
 - USD: `https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.0/Isaac/Robots/RobotStudio/so101_new_calib/so101_new_calib.usd`
   （`isaaclab.utils.assets.ISAAC_NUCLEUS_DIR` + `/Robots/RobotStudio/so101_new_calib/so101_new_calib.usd`。HTTP 200 で取得。
   本体は `configuration/so101_new_calib_{base,physics,robot,sensor}.usd` の 4 つに分かれ、合計 約 23 MB。リポジトリには入れていない）
-- URDF: `~/ros2_so-arm101/src/so_arm101_description/third_party/SO-ARM100/so101_new_calib.urdf`
+- URDF: `~/ros2_so101/src/so_arm101_description/third_party/SO-ARM100/so101_new_calib.urdf`
 
 ## 1. 関節の一覧（pxr で読んだ。USD の範囲は度なので rad に直して比べた）
 
@@ -44,7 +44,7 @@ elbow_flex の zero_offset（-5.1°）はドライバが `/joint_states` に反�
 実機のドライバの gripper の値は、0〜100 % の開き具合を 0〜1.745 rad にしたもので、**閉じきりで約 0.0118 rad**。
 元の URDF（NVIDIA の USD も同じ 0 点）では、爪が閉じきるのは q ≈ −0.21 rad で、q = 0 は閉じきりから約 0.21 rad 開いた姿勢。
 そのため、そのまま写すと、シミュレーターのグリッパーは実機より開いて見える（数値は次の 2.1 のとおり）。
-ros2_so-arm101 の URDF は 0 点を −0.21 rad ずらして実機に合わせた（`cmake/gripper_zero_shift.cmake`）。
+ros2_so101 の URDF は 0 点を −0.21 rad ずらして実機に合わせた（`cmake/gripper_zero_shift.cmake`）。
 USD は NVIDIA のアセットで変えないので、ここでは **書き込む値 = 受けた値 − 0.21** にする（`JOINT_CALIB` の gripper は (+1, −0.21)）。
 
 シミュレーターの関節の範囲（Isaac Lab が読んだ下限・上限）に切り詰めてから書き込む（`isaac/mirror_scene.py`、`clamp_to_limits`）。

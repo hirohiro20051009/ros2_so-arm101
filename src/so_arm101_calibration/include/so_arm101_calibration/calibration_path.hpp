@@ -15,7 +15,7 @@ inline constexpr const char * kCalibrationEnv = "SO_ARM101_CALIBRATION_FILE";
 /// 名前を変えるときは、ここの 1 か所だけを直す。home が無ければ "."。
 inline std::string data_dir(const char * home)
 {
-  return std::string((home != nullptr && home[0] != '\0') ? home : ".") + "/ros2_so-arm101/data";
+  return std::string((home != nullptr && home[0] != '\0') ? home : ".") + "/ros2_so101/data";
 }
 
 /// 引数があればそれ。無ければ環境変数（空でなければ）。それも無ければ installed。
